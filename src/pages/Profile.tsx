@@ -424,7 +424,7 @@ export default function Profile() {
 
   useEffect(() => {
     if (isAddFundsOpen) {
-      import("@/lib/cache").then(mod => mod.getCachedSettings(true)).then(settings => {
+      import("@/lib/cache").then(mod => mod.getCachedSettings(false)).then(settings => {
         if (settings) {
           setPaymentSettings(settings);
           const isInstant = settings.instantQrEnabled !== false;
@@ -579,7 +579,7 @@ export default function Profile() {
         setIsAddFundsOpen(true);
         try {
           const { getCachedSettings } = await import("@/lib/cache");
-          const settingsData = await getCachedSettings(true); // Force-refresh settings on open
+          const settingsData = await getCachedSettings(false);
           if (settingsData) {
             setPaymentSettings(settingsData);
             const hasAuto = !!(settingsData.razorpayEnabled || settingsData.phonepeEnabled || settingsData.paytmEnabled || settingsData.qrAutoEnabled);

@@ -131,10 +131,55 @@ export async function initTursoSchema(client?: Client): Promise<boolean> {
       );
     `);
 
+    const indexStmts = [
+      `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_upd ON smm_documents(collection, updated_at DESC);`,
+      `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uid ON smm_documents(collection, json_extract(data, '$.userId'));`,
+      `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uid2 ON smm_documents(collection, json_extract(data, '$.user_id'));`,
+      `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uemail ON smm_documents(collection, lower(json_extract(data, '$.userEmail')));`,
+      `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_email ON smm_documents(collection, lower(json_extract(data, '$.email')));`,
+      `CREATE INDEX IF NOT EXISTS idx_smm_orders_uid_created ON smm_orders(user_id, created_at DESC);`,
+      `CREATE INDEX IF NOT EXISTS idx_smm_orders_created ON smm_orders(created_at DESC);`,
+      `CREATE INDEX IF NOT EXISTS idx_smm_orders_uemail ON smm_orders(lower(json_extract(data, '$.userEmail')));`,
+      `CREATE INDEX IF NOT EXISTS idx_smm_deposits_uid_created ON smm_deposits(user_id, created_at DESC);`,
+      `CREATE INDEX IF NOT EXISTS idx_smm_deposits_created ON smm_deposits(created_at DESC);`,
+      `CREATE INDEX IF NOT EXISTS idx_smm_deposits_tx ON smm_deposits(transaction_id);`,
+      `CREATE INDEX IF NOT EXISTS idx_smm_deposits_uemail ON smm_deposits(lower(json_extract(data, '$.userEmail')));`,
+      `CREATE INDEX IF NOT EXISTS idx_smm_users_email ON smm_users(lower(email));`
+    ];
+    for (const stmt of indexStmts) {
+      await cli.execute(stmt).catch(() => {});
+    }
+
     return true;
   } catch (err: any) {
     console.error("[TURSO-INIT-ERR]", err.message);
     return false;
+  }
+}
+
+let tursoIndexesEnsured = false;
+export async function ensureTursoIndexes(client?: Client): Promise<void> {
+  if (tursoIndexesEnsured) return;
+  const cli = client || getTursoClient();
+  if (!cli) return;
+  tursoIndexesEnsured = true;
+  const indexStmts = [
+    `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_upd ON smm_documents(collection, updated_at DESC);`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uid ON smm_documents(collection, json_extract(data, '$.userId'));`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uid2 ON smm_documents(collection, json_extract(data, '$.user_id'));`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uemail ON smm_documents(collection, lower(json_extract(data, '$.userEmail')));`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_email ON smm_documents(collection, lower(json_extract(data, '$.email')));`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_orders_uid_created ON smm_orders(user_id, created_at DESC);`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_orders_created ON smm_orders(created_at DESC);`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_orders_uemail ON smm_orders(lower(json_extract(data, '$.userEmail')));`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_deposits_uid_created ON smm_deposits(user_id, created_at DESC);`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_deposits_created ON smm_deposits(created_at DESC);`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_deposits_tx ON smm_deposits(transaction_id);`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_deposits_uemail ON smm_deposits(lower(json_extract(data, '$.userEmail')));`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_users_email ON smm_users(lower(email));`
+  ];
+  for (const stmt of indexStmts) {
+    await cli.execute(stmt).catch(() => {});
   }
 }
 

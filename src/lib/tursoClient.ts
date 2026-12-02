@@ -8,10 +8,10 @@ import { formatApiUrl } from "./apiConfig";
  * guaranteeing strict server-side authentication, role enforcement, and balance protection.
  */
 
-export async function clientTursoGetDoc(collection: string, id: string): Promise<any | null> {
+export async function clientTursoGetDoc(collection: string, id: string, options?: { fresh?: boolean }): Promise<any | null> {
   if (!collection || !id) return null;
   try {
-    const res = await axios.post(formatApiUrl('/api/db/get'), { collection, id, fresh: true }, { timeout: 8000 });
+    const res = await axios.post(formatApiUrl('/api/db/get'), { collection, id, fresh: !!options?.fresh }, { timeout: 8000 });
     if (res.data && res.data.success && res.data.data) {
       return { id, ...res.data.data };
     }
@@ -21,10 +21,10 @@ export async function clientTursoGetDoc(collection: string, id: string): Promise
   return null;
 }
 
-export async function clientTursoGetDocs(collection: string, limitCount = 100): Promise<any[]> {
+export async function clientTursoGetDocs(collection: string, limitCount = 100, options?: { fresh?: boolean }): Promise<any[]> {
   if (!collection) return [];
   try {
-    const res = await axios.post(formatApiUrl('/api/db/list'), { collection, limit: limitCount, fresh: true }, { timeout: 8000 });
+    const res = await axios.post(formatApiUrl('/api/db/list'), { collection, limit: limitCount, fresh: !!options?.fresh }, { timeout: 8000 });
     if (res.data && res.data.success && Array.isArray(res.data.data)) {
       return res.data.data;
     }

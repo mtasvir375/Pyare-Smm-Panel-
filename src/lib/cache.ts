@@ -4,7 +4,13 @@ import { formatApiUrl } from "./apiConfig";
 
 let cachedCourses: any = null;
 let lastCoursesFetch = 0;
-const CACHE_DURATION = 30 * 1000;
+const COURSES_CACHE_DURATION = 8 * 60 * 1000; // 8 minutes cache for services
+const SETTINGS_CACHE_DURATION = 3 * 60 * 1000; // 3 minutes cache for global settings
+const PROVIDERS_CACHE_DURATION = 10 * 60 * 1000; // 10 minutes cache for providers
+
+let pendingCoursesPromise: Promise<any[]> | null = null;
+let pendingSettingsPromise: Promise<any> | null = null;
+let pendingProvidersPromise: Promise<any[]> | null = null;
 
 // Clear cache (useful for admin when they update something)
 export const clearCache = () => {
@@ -64,7 +70,7 @@ export const sortServicesList = (list: any[]): any[] => {
 
 export const getCachedCourses = async (forceRefresh = false) => {
   const now = Date.now();
-  const LOCAL_TTL = 5 * 1000; // 5 seconds TTL to eliminate stale content flash
+  const LOCAL_TTL = COURSES_CACHE_DURATION;
   
   if (forceRefresh) {
     cachedCourses = null;
@@ -75,11 +81,11 @@ export const getCachedCourses = async (forceRefresh = false) => {
     } catch(e) {}
   } else {
     // 1. Check in-memory first (fastest)
-    if (cachedCourses && (now - lastCoursesFetch < CACHE_DURATION)) {
+    if (cachedCourses && (now - lastCoursesFetch < COURSES_CACHE_DURATION)) {
       return cachedCourses;
     }
 
-    // 2. Check localStorage with very strict TTL
+    // 2. Check localStorage TTL (8 minutes)
     try {
       const lsData = localStorage.getItem("cached_courses");
       const lsTime = localStorage.getItem("cached_courses_time");
@@ -89,12 +95,16 @@ export const getCachedCourses = async (forceRefresh = false) => {
           const parsed = JSON.parse(lsData);
           if (Array.isArray(parsed) && parsed.length > 0) {
             cachedCourses = sortServicesList(parsed);
-            lastCoursesFetch = now;
+            lastCoursesFetch = parseInt(lsTime) || now;
             return cachedCourses;
           }
         }
       }
     } catch (e) {}
+  }
+
+  if (!forceRefresh && pendingCoursesPromise) {
+    return pendingCoursesPromise;
   }
 
   // Helper mapper
@@ -119,54 +129,61 @@ export const getCachedCourses = async (forceRefresh = false) => {
     }));
   };
 
-  // 1. Primary path: Fetch from API Gateway
-  try {
-    const res = await axios.get(formatApiUrl(`/api/courses?force=${forceRefresh}&t=${now}`), { timeout: 4000 });
-    if (Array.isArray(res.data) && res.data.length > 0) {
-      cachedCourses = sortServicesList(mapServiceList(res.data));
-      lastCoursesFetch = now;
+  const runFetch = async () => {
+    try {
+      // 1. Primary path: Fetch from API Gateway
       try {
-        localStorage.setItem("cached_courses_time", now.toString());
-        localStorage.setItem("cached_courses", JSON.stringify(cachedCourses));
-      } catch(e) {}
-      return cachedCourses;
-    }
-  } catch (apiErr) {
-    console.warn("[CACHE] API /api/courses call failed:", apiErr);
-  }
-
-  // 2. Direct Turso Database fallback (Always connects directly from client browser)
-  try {
-    const { clientTursoGetDocs } = await import("./tursoClient");
-    const tursoList = await clientTursoGetDocs("courses", 200);
-    if (Array.isArray(tursoList) && tursoList.length > 0) {
-      cachedCourses = sortServicesList(mapServiceList(tursoList));
-      lastCoursesFetch = now;
-      try {
-        localStorage.setItem("cached_courses_time", now.toString());
-        localStorage.setItem("cached_courses", JSON.stringify(cachedCourses));
-      } catch(e) {}
-      return cachedCourses;
-    }
-  } catch (tursoErr) {
-    console.warn("[CACHE] Direct Turso courses query error:", tursoErr);
-  }
-
-
-
-  // 4. Fallback to existing localStorage safety net (NEVER RETURN EMPTY IF LOCALSTORAGE HAS DATA)
-  try {
-    const lsData = localStorage.getItem("cached_courses");
-    if (lsData) {
-      const parsed = JSON.parse(lsData);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        cachedCourses = sortServicesList(parsed);
-        return cachedCourses;
+        const res = await axios.get(formatApiUrl(`/api/courses${forceRefresh ? `?force=true&t=${now}` : ""}`), { timeout: 5000 });
+        if (Array.isArray(res.data) && res.data.length > 0) {
+          cachedCourses = sortServicesList(mapServiceList(res.data));
+          lastCoursesFetch = Date.now();
+          try {
+            localStorage.setItem("cached_courses_time", lastCoursesFetch.toString());
+            localStorage.setItem("cached_courses", JSON.stringify(cachedCourses));
+          } catch(e) {}
+          return cachedCourses;
+        }
+      } catch (apiErr) {
+        console.warn("[CACHE] API /api/courses call failed:", apiErr);
       }
-    }
-  } catch(e) {}
 
-  return cachedCourses && Array.isArray(cachedCourses) ? sortServicesList(mapServiceList(cachedCourses)) : [];
+      // 2. Direct Turso Database fallback
+      try {
+        const { clientTursoGetDocs } = await import("./tursoClient");
+        const tursoList = await clientTursoGetDocs("courses", 200, { fresh: forceRefresh });
+        if (Array.isArray(tursoList) && tursoList.length > 0) {
+          cachedCourses = sortServicesList(mapServiceList(tursoList));
+          lastCoursesFetch = Date.now();
+          try {
+            localStorage.setItem("cached_courses_time", lastCoursesFetch.toString());
+            localStorage.setItem("cached_courses", JSON.stringify(cachedCourses));
+          } catch(e) {}
+          return cachedCourses;
+        }
+      } catch (tursoErr) {
+        console.warn("[CACHE] Direct Turso courses query error:", tursoErr);
+      }
+
+      // 3. Fallback to existing localStorage safety net
+      try {
+        const lsData = localStorage.getItem("cached_courses");
+        if (lsData) {
+          const parsed = JSON.parse(lsData);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            cachedCourses = sortServicesList(parsed);
+            return cachedCourses;
+          }
+        }
+      } catch(e) {}
+
+      return cachedCourses && Array.isArray(cachedCourses) ? sortServicesList(mapServiceList(cachedCourses)) : [];
+    } finally {
+      pendingCoursesPromise = null;
+    }
+  };
+
+  pendingCoursesPromise = runFetch();
+  return pendingCoursesPromise;
 };
 
 let cachedSettings: any = null;
@@ -182,108 +199,135 @@ export const getCachedSettings = async (forceRefresh = false) => {
       localStorage.removeItem("cached_settings");
       localStorage.removeItem("cached_settings_time");
     } catch(e) {}
-  }
-
-  // 1. Primary path: Fetch from SQLite backend API proxy
-  try {
-    const url = formatApiUrl(forceRefresh ? `/api/settings?fresh=1&t=${now}` : `/api/settings?t=${now}`);
-    const res = await axios.get(url);
-    if (res.data && typeof res.data === "object" && Object.keys(res.data).length > 0) {
-      const settingsData = {
-        ...DEFAULT_SETTINGS,
-        ...res.data,
-        upiId: (res.data.upiId && String(res.data.upiId).trim()) ? String(res.data.upiId).trim() : DEFAULT_SETTINGS.upiId,
-        paymentQrUrl: res.data.paymentQrUrl || "",
-        merchantName: res.data.merchantName !== undefined ? res.data.merchantName : DEFAULT_SETTINGS.merchantName,
-        razorpayEnabled: !!res.data.razorpayEnabled,
-        razorpayKeyId: res.data.razorpayKeyId || "",
-        razorpayKeySecret: res.data.razorpayKeySecret || "",
-        phonepeEnabled: !!res.data.phonepeEnabled,
-        phonepeMerchantId: res.data.phonepeMerchantId || "",
-        phonepeSaltKey: res.data.phonepeSaltKey || "",
-        phonepeSaltIndex: res.data.phonepeSaltIndex || "1",
-        phonepeEnv: res.data.phonepeEnv || "sandbox",
-        paytmEnabled: !!res.data.paytmEnabled,
-        paytmMid: res.data.paytmMid || "",
-        paytmMerchantKey: res.data.paytmMerchantKey || "",
-        paytmEnv: res.data.paytmEnv || "sandbox",
-        whatsappLink: res.data.whatsappLink || DEFAULT_SETTINGS.whatsappLink,
-        whatsappChatNumber: res.data.whatsappChatNumber || DEFAULT_SETTINGS.whatsappChatNumber,
-        backendApiUrl: res.data.backendApiUrl || "",
-        qrAutoEnabled: !!res.data.qrAutoEnabled,
-        instantQrEnabled: res.data.instantQrEnabled !== undefined ? !!res.data.instantQrEnabled : true,
-        manualQrEnabled: res.data.manualQrEnabled !== undefined ? !!res.data.manualQrEnabled : true,
-        selectedTheme: (res.data.selectedTheme === "charcoal" || !res.data.selectedTheme) ? "amber" : res.data.selectedTheme,
-        selectedFestivalTheme: res.data.selectedFestivalTheme || "none",
-        mobileOnlyMode: res.data.mobileOnlyMode !== undefined ? !!res.data.mobileOnlyMode : false,
-      };
-
-      cachedSettings = settingsData;
-      lastSettingsFetch = now;
-      try {
-        localStorage.setItem("cached_settings_time", now.toString());
-        localStorage.setItem("cached_settings", JSON.stringify(cachedSettings));
-        if (settingsData.selectedTheme) {
-          localStorage.setItem("cached_theme", settingsData.selectedTheme);
-          document.documentElement.setAttribute("data-theme", settingsData.selectedTheme);
-        }
-      } catch(e) {}
+  } else {
+    if (cachedSettings && (now - lastSettingsFetch < SETTINGS_CACHE_DURATION)) {
       return cachedSettings;
     }
-  } catch (apiErr) {
-    console.warn("[CACHE] API /api/settings call failed:", apiErr);
-  }
-
-  // 2. Direct Turso Database fallback
-  try {
-    const { clientTursoGetDoc } = await import("./tursoClient");
-    const tursoSettings = await clientTursoGetDoc("settings", "payment");
-    if (tursoSettings && typeof tursoSettings === "object" && Object.keys(tursoSettings).length > 0) {
-      const settingsData = {
-        ...DEFAULT_SETTINGS,
-        ...tursoSettings,
-        upiId: (tursoSettings.upiId && String(tursoSettings.upiId).trim()) ? String(tursoSettings.upiId).trim() : DEFAULT_SETTINGS.upiId,
-        merchantName: tursoSettings.merchantName !== undefined ? tursoSettings.merchantName : DEFAULT_SETTINGS.merchantName,
-        selectedTheme: (tursoSettings.selectedTheme === "charcoal" || !tursoSettings.selectedTheme) ? "amber" : tursoSettings.selectedTheme,
-        selectedFestivalTheme: tursoSettings.selectedFestivalTheme || "none",
-      };
-      cachedSettings = settingsData;
-      lastSettingsFetch = now;
-      try {
-        localStorage.setItem("cached_settings_time", now.toString());
-        localStorage.setItem("cached_settings", JSON.stringify(cachedSettings));
-        if (settingsData.selectedTheme) {
-          localStorage.setItem("cached_theme", settingsData.selectedTheme);
-          document.documentElement.setAttribute("data-theme", settingsData.selectedTheme);
+    try {
+      const lsData = localStorage.getItem("cached_settings");
+      const lsTime = localStorage.getItem("cached_settings_time");
+      if (lsData && lsTime && (now - parseInt(lsTime) < SETTINGS_CACHE_DURATION)) {
+        const parsed = JSON.parse(lsData);
+        if (parsed && typeof parsed === "object") {
+          cachedSettings = parsed;
+          lastSettingsFetch = parseInt(lsTime) || now;
+          return cachedSettings;
         }
-      } catch(e) {}
-      return cachedSettings;
-    }
-  } catch (tursoErr) {}
-
-
-
-  // Use localStorage cache if API proxy failed temporarily
-  try {
-    const lsData = localStorage.getItem("cached_settings");
-    if (lsData) {
-      const parsed = JSON.parse(lsData);
-      if (parsed && typeof parsed === "object") {
-        cachedSettings = parsed;
-        if (parsed.selectedTheme) {
-          localStorage.setItem("cached_theme", parsed.selectedTheme);
-          document.documentElement.setAttribute("data-theme", parsed.selectedTheme);
-        }
-        return cachedSettings;
       }
-    }
-  } catch(e) {}
+    } catch(e) {}
+  }
 
-  const existingTheme = typeof window !== "undefined" ? localStorage.getItem("cached_theme") : null;
-  return {
-    ...DEFAULT_SETTINGS,
-    selectedTheme: (existingTheme === "charcoal" || !existingTheme) ? "amber" : existingTheme
+  if (!forceRefresh && pendingSettingsPromise) {
+    return pendingSettingsPromise;
+  }
+
+  const runSettingsFetch = async () => {
+    try {
+      // 1. Primary path: Fetch from API proxy
+      try {
+        const url = formatApiUrl(forceRefresh ? `/api/settings?fresh=1&t=${now}` : `/api/settings`);
+        const res = await axios.get(url, { timeout: 5000 });
+        if (res.data && typeof res.data === "object" && Object.keys(res.data).length > 0) {
+          const settingsData = {
+            ...DEFAULT_SETTINGS,
+            ...res.data,
+            upiId: (res.data.upiId && String(res.data.upiId).trim()) ? String(res.data.upiId).trim() : DEFAULT_SETTINGS.upiId,
+            paymentQrUrl: res.data.paymentQrUrl || "",
+            merchantName: res.data.merchantName !== undefined ? res.data.merchantName : DEFAULT_SETTINGS.merchantName,
+            razorpayEnabled: !!res.data.razorpayEnabled,
+            razorpayKeyId: res.data.razorpayKeyId || "",
+            razorpayKeySecret: res.data.razorpayKeySecret || "",
+            phonepeEnabled: !!res.data.phonepeEnabled,
+            phonepeMerchantId: res.data.phonepeMerchantId || "",
+            phonepeSaltKey: res.data.phonepeSaltKey || "",
+            phonepeSaltIndex: res.data.phonepeSaltIndex || "1",
+            phonepeEnv: res.data.phonepeEnv || "sandbox",
+            paytmEnabled: !!res.data.paytmEnabled,
+            paytmMid: res.data.paytmMid || "",
+            paytmMerchantKey: res.data.paytmMerchantKey || "",
+            paytmEnv: res.data.paytmEnv || "sandbox",
+            whatsappLink: res.data.whatsappLink || DEFAULT_SETTINGS.whatsappLink,
+            whatsappChatNumber: res.data.whatsappChatNumber || DEFAULT_SETTINGS.whatsappChatNumber,
+            backendApiUrl: res.data.backendApiUrl || "",
+            qrAutoEnabled: !!res.data.qrAutoEnabled,
+            instantQrEnabled: res.data.instantQrEnabled !== undefined ? !!res.data.instantQrEnabled : true,
+            manualQrEnabled: res.data.manualQrEnabled !== undefined ? !!res.data.manualQrEnabled : true,
+            selectedTheme: (res.data.selectedTheme === "charcoal" || !res.data.selectedTheme) ? "amber" : res.data.selectedTheme,
+            selectedFestivalTheme: res.data.selectedFestivalTheme || "none",
+            mobileOnlyMode: res.data.mobileOnlyMode !== undefined ? !!res.data.mobileOnlyMode : false,
+          };
+
+          cachedSettings = settingsData;
+          lastSettingsFetch = Date.now();
+          try {
+            localStorage.setItem("cached_settings_time", lastSettingsFetch.toString());
+            localStorage.setItem("cached_settings", JSON.stringify(cachedSettings));
+            if (settingsData.selectedTheme) {
+              localStorage.setItem("cached_theme", settingsData.selectedTheme);
+              document.documentElement.setAttribute("data-theme", settingsData.selectedTheme);
+            }
+          } catch(e) {}
+          return cachedSettings;
+        }
+      } catch (apiErr) {
+        console.warn("[CACHE] API /api/settings call failed:", apiErr);
+      }
+
+      // 2. Direct Turso Database fallback
+      try {
+        const { clientTursoGetDoc } = await import("./tursoClient");
+        const tursoSettings = await clientTursoGetDoc("settings", "payment", { fresh: forceRefresh });
+        if (tursoSettings && typeof tursoSettings === "object" && Object.keys(tursoSettings).length > 0) {
+          const settingsData = {
+            ...DEFAULT_SETTINGS,
+            ...tursoSettings,
+            upiId: (tursoSettings.upiId && String(tursoSettings.upiId).trim()) ? String(tursoSettings.upiId).trim() : DEFAULT_SETTINGS.upiId,
+            merchantName: tursoSettings.merchantName !== undefined ? tursoSettings.merchantName : DEFAULT_SETTINGS.merchantName,
+            selectedTheme: (tursoSettings.selectedTheme === "charcoal" || !tursoSettings.selectedTheme) ? "amber" : tursoSettings.selectedTheme,
+            selectedFestivalTheme: tursoSettings.selectedFestivalTheme || "none",
+          };
+          cachedSettings = settingsData;
+          lastSettingsFetch = Date.now();
+          try {
+            localStorage.setItem("cached_settings_time", lastSettingsFetch.toString());
+            localStorage.setItem("cached_settings", JSON.stringify(cachedSettings));
+            if (settingsData.selectedTheme) {
+              localStorage.setItem("cached_theme", settingsData.selectedTheme);
+              document.documentElement.setAttribute("data-theme", settingsData.selectedTheme);
+            }
+          } catch(e) {}
+          return cachedSettings;
+        }
+      } catch (tursoErr) {}
+
+      // Use localStorage cache if API proxy failed temporarily
+      try {
+        const lsData = localStorage.getItem("cached_settings");
+        if (lsData) {
+          const parsed = JSON.parse(lsData);
+          if (parsed && typeof parsed === "object") {
+            cachedSettings = parsed;
+            if (parsed.selectedTheme) {
+              localStorage.setItem("cached_theme", parsed.selectedTheme);
+              document.documentElement.setAttribute("data-theme", parsed.selectedTheme);
+            }
+            return cachedSettings;
+          }
+        }
+      } catch(e) {}
+
+      const existingTheme = typeof window !== "undefined" ? localStorage.getItem("cached_theme") : null;
+      return {
+        ...DEFAULT_SETTINGS,
+        selectedTheme: (existingTheme === "charcoal" || !existingTheme) ? "amber" : existingTheme
+      };
+    } finally {
+      pendingSettingsPromise = null;
+    }
   };
+
+  pendingSettingsPromise = runSettingsFetch();
+  return pendingSettingsPromise;
 };
 
 let cachedProviders: any = null;
@@ -292,75 +336,87 @@ let lastProvidersFetch = 0;
 export const getCachedProviders = async (forceRefresh = false) => {
   const now = Date.now();
   
-  if (!forceRefresh && cachedProviders && (now - lastProvidersFetch < CACHE_DURATION)) {
+  if (!forceRefresh && cachedProviders && (now - lastProvidersFetch < PROVIDERS_CACHE_DURATION)) {
     return cachedProviders;
   }
 
-  // Check localStorage first
+  // Check localStorage with TTL
   let localBackup: any[] = [];
   try {
     const lsData = localStorage.getItem("cached_providers");
+    const lsTime = localStorage.getItem("cached_providers_time");
     if (lsData) {
       const parsed = JSON.parse(lsData);
       if (Array.isArray(parsed) && parsed.length > 0) {
         localBackup = parsed;
-        if (!forceRefresh) {
+        if (!forceRefresh && lsTime && (now - parseInt(lsTime) < PROVIDERS_CACHE_DURATION)) {
           cachedProviders = parsed;
-          lastProvidersFetch = now;
+          lastProvidersFetch = parseInt(lsTime) || now;
           return cachedProviders;
         }
       }
     }
   } catch(e) {}
 
-  // 1. Primary path: Fetch from API Gateway
-  try {
-    const res = await axios.get(formatApiUrl(`/api/providers?force=${forceRefresh}&t=${now}`), { timeout: 5000 });
-    if (Array.isArray(res.data) && res.data.length > 0) {
-      cachedProviders = res.data;
-      lastProvidersFetch = now;
-      try {
-        localStorage.setItem("cached_providers_time", now.toString());
-        localStorage.setItem("cached_providers", JSON.stringify(cachedProviders));
-      } catch(e) {}
-      return cachedProviders;
-    }
-  } catch (apiErr) {
-    console.warn("[CACHE] Failed to load providers from /api/providers:", apiErr);
+  if (!forceRefresh && pendingProvidersPromise) {
+    return pendingProvidersPromise;
   }
 
-  // 2. Direct Turso Database fallback
-  try {
-    const { clientTursoGetDocs } = await import("./tursoClient");
-    const tursoProviders = await clientTursoGetDocs("providers", 100);
-    if (Array.isArray(tursoProviders) && tursoProviders.length > 0) {
-      cachedProviders = tursoProviders;
-      lastProvidersFetch = now;
+  const runProvidersFetch = async () => {
+    try {
+      // 1. Primary path: Fetch from API Gateway
       try {
-        localStorage.setItem("cached_providers_time", now.toString());
-        localStorage.setItem("cached_providers", JSON.stringify(cachedProviders));
-      } catch(e) {}
-      return cachedProviders;
+        const res = await axios.get(formatApiUrl(`/api/providers${forceRefresh ? `?force=true&t=${now}` : ""}`), { timeout: 5000 });
+        if (Array.isArray(res.data) && res.data.length > 0) {
+          cachedProviders = res.data;
+          lastProvidersFetch = Date.now();
+          try {
+            localStorage.setItem("cached_providers_time", lastProvidersFetch.toString());
+            localStorage.setItem("cached_providers", JSON.stringify(cachedProviders));
+          } catch(e) {}
+          return cachedProviders;
+        }
+      } catch (apiErr) {
+        console.warn("[CACHE] Failed to load providers from /api/providers:", apiErr);
+      }
+
+      // 2. Direct Turso Database fallback
+      try {
+        const { clientTursoGetDocs } = await import("./tursoClient");
+        const tursoProviders = await clientTursoGetDocs("providers", 100, { fresh: forceRefresh });
+        if (Array.isArray(tursoProviders) && tursoProviders.length > 0) {
+          cachedProviders = tursoProviders;
+          lastProvidersFetch = Date.now();
+          try {
+            localStorage.setItem("cached_providers_time", lastProvidersFetch.toString());
+            localStorage.setItem("cached_providers", JSON.stringify(cachedProviders));
+          } catch(e) {}
+          return cachedProviders;
+        }
+      } catch (tursoErr) {}
+
+      // 3. Fallback to local backup
+      if (localBackup.length > 0) {
+        cachedProviders = localBackup;
+        return cachedProviders;
+      }
+      
+      // ULTIMATE SAFETY NET: Default rescue providers so list is never blank
+      const defaultRescueProviders = [
+        {
+          id: "z9lfdj7ByNCeGNO6WbGZ",
+          name: "Smm bin ♥️",
+          apiKey: "f55bb2dfdc035f9c3c9e737bb72922a51d64309f",
+          apiUrl: "https://www.smmbin.com/api/v2"
+        }
+      ];
+
+      return cachedProviders || defaultRescueProviders;
+    } finally {
+      pendingProvidersPromise = null;
     }
-  } catch (tursoErr) {}
+  };
 
-
-
-  // 3. Fallback to local backup (NEVER RETURN EMPTY IF LOCAL STORAGE HAD DATA)
-  if (localBackup.length > 0) {
-    cachedProviders = localBackup;
-    return cachedProviders;
-  }
-  
-  // ULTIMATE SAFETY NET: Default rescue providers so list is never blank
-  const defaultRescueProviders = [
-    {
-      id: "z9lfdj7ByNCeGNO6WbGZ",
-      name: "Smm bin ♥️",
-      apiKey: "f55bb2dfdc035f9c3c9e737bb72922a51d64309f",
-      apiUrl: "https://www.smmbin.com/api/v2"
-    }
-  ];
-
-  return cachedProviders || defaultRescueProviders;
+  pendingProvidersPromise = runProvidersFetch();
+  return pendingProvidersPromise;
 };

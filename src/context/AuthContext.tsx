@@ -239,19 +239,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  // Automatic sync when user returns to Chrome tab or focuses the website
+  // Refresh user wallet balance cleanly when returning to tab (without wiping cached services/settings)
   useEffect(() => {
     let isSyncing = false;
+    let lastSyncAt = 0;
     const handleTabReturn = async () => {
-      if (document.visibilityState === "visible" && !isSyncing) {
+      const now = Date.now();
+      if (document.visibilityState === "visible" && !isSyncing && now - lastSyncAt > 5000) {
         isSyncing = true;
-        console.log("[TAB-RETURN-SYNC] User focused/returned to tab. Refreshing services, settings & wallet balance...");
-        try {
-          const { clearCache } = await import("@/lib/cache");
-          clearCache();
-        } catch (e) {}
+        lastSyncAt = now;
 
-        // Notify active pages to re-fetch fresh services & prices
+        // Notify pages gently (pages respect their 5-10 min TTL cache)
         window.dispatchEvent(new CustomEvent("tabRefreshed"));
 
         if (auth.currentUser) {

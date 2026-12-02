@@ -5,6 +5,7 @@ const TURSO_URL = process.env.TURSO_DATABASE_URL || process.env.TURSO_URL || "li
 const TURSO_TOKEN = process.env.TURSO_AUTH_TOKEN || process.env.TURSO_TOKEN || "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3OTEwNjQ0NzgsImlkIjoiMDFhMTAzYzEtNzYwMS03NDk5LTljYWMtYzdkMDExOWU5M2ZkIiwia2lkIjoiYVFCV3BPanpQSVA2czQzcGlrZ29pbkJtVlNodDZOTmh0YndUejBpaDRGOCIsInJpZCI6IjM0MTg2ZDIxLTgwYTUtNDU1YS1hOWQ3LWJhNGQzZTJlNTIzYSJ9.MXelOKfVsMZZoYfKiflhegiqqXQD5-0HN_faUU4z7WtQdjiQQTWXpU-i8jF1DiQrRpFUUV5wol-7dikl8pW5Dw";
 
 let tursoClientInstance: Client | null = null;
+let tursoIndexesInitialized = false;
 function getTursoClient(): Client | null {
   if (!tursoClientInstance) {
     try {
@@ -14,6 +15,101 @@ function getTursoClient(): Client | null {
     }
   }
   return tursoClientInstance;
+}
+
+async function ensureTursoIndexes(client?: Client | null): Promise<void> {
+  if (tursoIndexesInitialized) return;
+  const cli = client || getTursoClient();
+  if (!cli) return;
+  tursoIndexesInitialized = true;
+  const stmts = [
+    `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_upd ON smm_documents(collection, updated_at DESC);`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uid ON smm_documents(collection, json_extract(data, '$.userId'));`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uid2 ON smm_documents(collection, json_extract(data, '$.user_id'));`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uemail ON smm_documents(collection, lower(json_extract(data, '$.userEmail')));`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_email ON smm_documents(collection, lower(json_extract(data, '$.email')));`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_orders_uid_created ON smm_orders(user_id, created_at DESC);`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_orders_created ON smm_orders(created_at DESC);`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_orders_uemail ON smm_orders(lower(json_extract(data, '$.userEmail')));`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_deposits_uid_created ON smm_deposits(user_id, created_at DESC);`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_deposits_created ON smm_deposits(created_at DESC);`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_deposits_tx ON smm_deposits(transaction_id);`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_deposits_uemail ON smm_deposits(lower(json_extract(data, '$.userEmail')));`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_users_email ON smm_users(lower(email));`
+  ];
+  for (const stmt of stmts) {
+    await cli.execute(stmt).catch(() => {});
+  }
+}
+
+async function fetchUserOrderRowsFromTurso(client: Client, targetUid: string, targetEmail: string, limitCount = 150) {
+  await ensureTursoIndexes(client);
+  const docSubQueries: string[] = [];
+  const docArgs: any[] = [];
+  if (targetUid && targetUid !== "undefined" && targetUid !== "null") {
+    docSubQueries.push(`SELECT id, data FROM smm_documents WHERE collection = 'orders' AND json_extract(data, '$.userId') = ?`);
+    docArgs.push(targetUid);
+  }
+  if (targetEmail) {
+    docSubQueries.push(`SELECT id, data FROM smm_documents WHERE collection = 'orders' AND lower(json_extract(data, '$.userEmail')) = ?`);
+    docArgs.push(targetEmail.toLowerCase());
+  }
+
+  const ordSubQueries: string[] = [];
+  const ordArgs: any[] = [];
+  if (targetUid && targetUid !== "undefined" && targetUid !== "null") {
+    ordSubQueries.push(`SELECT id, user_id, service_id, link, quantity, charge, status, api_order_id, created_at, data FROM smm_orders WHERE user_id = ?`);
+    ordArgs.push(targetUid);
+  }
+  if (targetEmail) {
+    ordSubQueries.push(`SELECT id, user_id, service_id, link, quantity, charge, status, api_order_id, created_at, data FROM smm_orders WHERE lower(json_extract(data, '$.userEmail')) = ?`);
+    ordArgs.push(targetEmail.toLowerCase());
+  }
+
+  const docSql = docSubQueries.length > 0 ? `${docSubQueries.join(" UNION ")} LIMIT ${Math.max(limitCount * 2, 150)};` : null;
+  const ordSql = ordSubQueries.length > 0 ? `${ordSubQueries.join(" UNION ")} LIMIT ${Math.max(limitCount * 2, 150)};` : null;
+
+  const [docRes, ordRes] = await Promise.all([
+    docSql ? client.execute({ sql: docSql, args: docArgs }).catch(() => null) : Promise.resolve(null),
+    ordSql ? client.execute({ sql: ordSql, args: ordArgs }).catch(() => null) : Promise.resolve(null)
+  ]);
+
+  return { docRes, ordRes };
+}
+
+async function fetchUserDepositRowsFromTurso(client: Client, targetUid: string, targetEmail: string, limitCount = 150) {
+  await ensureTursoIndexes(client);
+  const depSubQueries: string[] = [];
+  const depArgs: any[] = [];
+  if (targetUid && targetUid !== "undefined" && targetUid !== "null") {
+    depSubQueries.push(`SELECT id, user_id, amount, status, transaction_id, data, created_at FROM smm_deposits WHERE user_id = ?`);
+    depArgs.push(targetUid);
+  }
+  if (targetEmail) {
+    depSubQueries.push(`SELECT id, user_id, amount, status, transaction_id, data, created_at FROM smm_deposits WHERE lower(json_extract(data, '$.userEmail')) = ?`);
+    depArgs.push(targetEmail.toLowerCase());
+  }
+
+  const docSubQueries: string[] = [];
+  const docArgs: any[] = [];
+  if (targetUid && targetUid !== "undefined" && targetUid !== "null") {
+    docSubQueries.push(`SELECT id, data FROM smm_documents WHERE collection = 'deposits' AND json_extract(data, '$.userId') = ?`);
+    docArgs.push(targetUid);
+  }
+  if (targetEmail) {
+    docSubQueries.push(`SELECT id, data FROM smm_documents WHERE collection = 'deposits' AND lower(json_extract(data, '$.userEmail')) = ?`);
+    docArgs.push(targetEmail.toLowerCase());
+  }
+
+  const depSql = depSubQueries.length > 0 ? `${depSubQueries.join(" UNION ")} LIMIT ${Math.max(limitCount * 2, 150)};` : null;
+  const docSql = docSubQueries.length > 0 ? `${docSubQueries.join(" UNION ")} LIMIT ${Math.max(limitCount * 2, 150)};` : null;
+
+  const [depRes, docRes] = await Promise.all([
+    depSql ? client.execute({ sql: depSql, args: depArgs }).catch(() => null) : Promise.resolve(null),
+    docSql ? client.execute({ sql: docSql, args: docArgs }).catch(() => null) : Promise.resolve(null)
+  ]);
+
+  return { depRes, docRes };
 }
 
 // Self-contained fast in-memory store
@@ -745,15 +841,18 @@ async function queryProviderOrderStatus(apiUrl: string, apiKey: string, provider
     try { resData = JSON.parse(resData); } catch (e) {}
   }
 
-  const rawStatus = resData?.status || resData?.data?.status;
+  const keyedObj = (resData && typeof resData === "object" && resData[providerOrderId] && typeof resData[providerOrderId] === "object")
+    ? resData[providerOrderId]
+    : null;
+  const rawStatus = resData?.status || resData?.data?.status || keyedObj?.status;
   if (!rawStatus) {
-    return { status: "", error: resData?.error || resData?.message || "No status returned by provider" };
+    return { status: "", error: resData?.error || resData?.message || keyedObj?.error || "No status returned by provider" };
   }
 
   return {
     status: normalizeProviderStatus(rawStatus),
-    remains: resData?.remains,
-    start_count: resData?.start_count
+    remains: resData?.remains ?? keyedObj?.remains,
+    start_count: resData?.start_count ?? keyedObj?.start_count
   };
 }
 
@@ -822,6 +921,7 @@ async function persistSyncedOrderStatus(order: any, nextStatus: string, meta?: {
   };
 
   setLocalDoc("orders", orderId, updatedOrder);
+  memAdminOrdersCache = null;
   await setTursoDoc("orders", orderId, updatedOrder).catch(() => {});
 
   const client = getTursoClient();
@@ -1032,6 +1132,7 @@ async function refundOrderIfEligible(
     };
 
     setLocalDoc("orders", orderId, updatedOrder);
+    memAdminOrdersCache = null;
     await setTursoDoc("orders", orderId, updatedOrder).catch(() => {});
 
     if (client) {
@@ -1045,7 +1146,9 @@ async function refundOrderIfEligible(
   });
 }
 
-async function syncSingleOrderStatus(orderOrId: string | any): Promise<{ success: boolean; status: string; updated: boolean; upToDate?: boolean; refundedAmount?: number; newBalance?: number; order?: any; error?: string }> {
+const memOrderLastSyncCheck = new Map<string, number>();
+
+async function syncSingleOrderStatus(orderOrId: string | any, forceSync = false): Promise<{ success: boolean; status: string; updated: boolean; upToDate?: boolean; refundedAmount?: number; newBalance?: number; order?: any; error?: string }> {
   const orderId = typeof orderOrId === "string" ? orderOrId : String(orderOrId?.id || "");
   if (!orderId) return { success: false, status: "", updated: false, error: "Missing orderId" };
 
@@ -1077,6 +1180,13 @@ async function syncSingleOrderStatus(orderOrId: string | any): Promise<{ success
   if (!rawPOrderId || rawPOrderId === "PENDING" || rawPOrderId === "SUCCESS" || rawPOrderId === "SENT_NO_ID" || rawPOrderId === "N/A") {
     return { success: true, status: currentStatus, updated: false, order };
   }
+
+  // Quota & rate-limit protection: skip re-hitting provider within 45s unless forced
+  const lastCheckMs = memOrderLastSyncCheck.get(orderId) || 0;
+  if (!forceSync && Date.now() - lastCheckMs < 45 * 1000) {
+    return { success: true, status: currentStatus, updated: false, order };
+  }
+  memOrderLastSyncCheck.set(orderId, Date.now());
 
   const { apiUrl, apiKey } = await resolveProviderCredentialsForOrder(order);
 
@@ -1144,6 +1254,37 @@ async function syncSingleOrderStatus(orderOrId: string | any): Promise<{ success
     ...(refundedAmount > 0 ? { refundedAmount, newBalance } : {}),
     order: currentOrderObj
   };
+}
+
+async function syncOrdersListInPlace(ordersList: any[], maxSyncCount = 25, forceSync = false): Promise<any[]> {
+  if (!Array.isArray(ordersList) || ordersList.length === 0) return ordersList;
+  const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const targets = ordersList
+    .filter((o: any) => {
+      if (!o || !o.id) return false;
+      const st = String(o.status || "").toLowerCase();
+      const pId = String(o.providerOrderId || o.provider_order_id || "").trim();
+      const needsStatusSync = pId && !["pending", "n/a", "success", "sent_no_id"].includes(pId.toLowerCase()) && !TERMINAL_ORDER_STATUSES.has(st);
+      const needsRefundSync = ["canceled", "cancelled", "refunded", "partial"].includes(st) && !o.balanceRefunded && Number(o.totalPrice || o.total_price || o.charge || 0) > 0 && new Date(o.createdAt || o.created_at || 0).getTime() > thirtyDaysAgo;
+      return needsStatusSync || needsRefundSync;
+    })
+    .slice(0, maxSyncCount);
+
+  if (targets.length === 0) return ordersList;
+
+  const syncedById = new Map<string, any>();
+  for (let i = 0; i < targets.length; i += 5) {
+    const chunk = targets.slice(i, i + 5);
+    const chunkRes = await Promise.allSettled(chunk.map((item) => syncSingleOrderStatus(item, forceSync)));
+    chunkRes.forEach((r) => {
+      if (r.status === "fulfilled" && r.value?.order?.id) {
+        syncedById.set(String(r.value.order.id), r.value.order);
+      }
+    });
+  }
+
+  if (syncedById.size === 0) return ordersList;
+  return ordersList.map((o: any) => (o?.id && syncedById.has(String(o.id)) ? syncedById.get(String(o.id)) : o));
 }
 
 // --- MASTER VERCEL SERVERLESS FUNCTION HANDLER ---
@@ -1308,7 +1449,8 @@ export default async function handler(req: any, res: any) {
     if (pathname === "/api/settings") {
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0");
       res.setHeader("Pragma", "no-cache");
-      const isFresh = req.query?.force === "true";
+      const now = Date.now();
+      const isFresh = req.query?.force === "true" || req.query?.fresh === "1" || req.query?.fresh === "true";
       if (req.method === "POST") {
         memSettingsCache = null;
         const updated = { ...body, updatedAt: new Date().toISOString() };
@@ -1316,7 +1458,13 @@ export default async function handler(req: any, res: any) {
         await setRestDoc("settings", "payment", updated);
         return res.status(200).json({ success: true, message: "Settings saved", settings: updated });
       }
-      const settings = await getRestDoc("settings", "payment", true) || {};
+      if (!isFresh && memSettingsCache && (now - memSettingsCache.time < 5 * 60 * 1000)) {
+        return res.status(200).json(memSettingsCache.data);
+      }
+      const settings = await getRestDoc("settings", "payment", isFresh) || {};
+      if (settings && Object.keys(settings).length > 0) {
+        memSettingsCache = { data: settings, time: now };
+      }
       return res.status(200).json(settings);
     }
 
@@ -1333,8 +1481,15 @@ export default async function handler(req: any, res: any) {
     if (pathname === "/api/courses") {
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0");
       res.setHeader("Pragma", "no-cache");
-      const isFresh = true;
+      const now = Date.now();
+      const isFresh = req.query?.force === "true" || req.query?.fresh === "1" || req.query?.fresh === "true";
+      if (!isFresh && memCoursesCache && (now - memCoursesCache.time < 8 * 60 * 1000)) {
+        return res.status(200).json(memCoursesCache.data);
+      }
       const localCourses = await listRestDocs("courses", 500, isFresh);
+      if (Array.isArray(localCourses) && localCourses.length > 0) {
+        memCoursesCache = { data: localCourses, time: now };
+      }
       return res.status(200).json(localCourses);
     }
 
@@ -1342,8 +1497,15 @@ export default async function handler(req: any, res: any) {
     if (pathname === "/api/providers") {
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0");
       res.setHeader("Pragma", "no-cache");
-      const isFresh = true;
+      const now = Date.now();
+      const isFresh = req.query?.force === "true" || req.query?.fresh === "1" || req.query?.fresh === "true";
+      if (!isFresh && memProvidersCache && (now - memProvidersCache.time < 10 * 60 * 1000)) {
+        return res.status(200).json(memProvidersCache.data);
+      }
       const localProviders = await listRestDocs("providers", 200, isFresh);
+      if (Array.isArray(localProviders) && localProviders.length > 0) {
+        memProvidersCache = { data: localProviders, time: now };
+      }
       return res.status(200).json(localProviders);
     }
 
@@ -1351,15 +1513,63 @@ export default async function handler(req: any, res: any) {
     if (pathname === "/api/admin/all-orders") {
       const now = Date.now();
       const isFresh = req.query?.force === "true";
-      if (!isFresh && memAdminOrdersCache && (now - memAdminOrdersCache.time < 5 * 60 * 1000)) {
+      if (!isFresh && memAdminOrdersCache && (now - memAdminOrdersCache.time < 30 * 1000)) {
         return res.status(200).json(memAdminOrdersCache.data);
       }
       try {
         const queryLimit = parseInt(String(req.query?.limit || "50"), 10) || 50;
-        const orders = await listRestDocs("orders", queryLimit);
+        const ordersMap = new Map<string, any>();
+        const client = getTursoClient();
+        if (client) {
+          const [docRes, ordRes] = await Promise.all([
+            client.execute("SELECT id, data FROM smm_documents WHERE collection = 'orders' ORDER BY updated_at DESC LIMIT 200;").catch(() => null),
+            client.execute("SELECT id, user_id, service_id, link, quantity, charge, status, api_order_id, created_at, data FROM smm_orders ORDER BY created_at DESC LIMIT 200;").catch(() => null)
+          ]);
+          if (docRes?.rows) {
+            for (const r of docRes.rows) {
+              try {
+                const ord = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
+                if (ord) {
+                  const id = String(ord.id || r.id);
+                  ordersMap.set(id, { id, ...ord });
+                }
+              } catch (e) {}
+            }
+          }
+          if (ordRes?.rows) {
+            for (const r of ordRes.rows) {
+              try {
+                let parsed: any = {};
+                if (typeof r.data === "string") { try { parsed = JSON.parse(r.data); } catch (e) {} }
+                const id = String(r.id || parsed.id);
+                if (!ordersMap.has(id)) {
+                  ordersMap.set(id, {
+                    id,
+                    userId: r.user_id || parsed.userId || "",
+                    serviceId: r.service_id || parsed.serviceId || "",
+                    targetLink: r.link || parsed.targetLink || "",
+                    quantity: Number(r.quantity || parsed.quantity || 0),
+                    totalPrice: Number(r.charge || parsed.totalPrice || 0),
+                    status: parsed.status || r.status || "Pending",
+                    providerOrderId: parsed.providerOrderId || r.api_order_id || "",
+                    createdAt: parsed.createdAt || r.created_at || new Date().toISOString(),
+                    ...parsed
+                  });
+                }
+              } catch (e) {}
+            }
+          }
+        }
+        let orders = Array.from(ordersMap.values());
+        if (orders.length === 0) {
+          orders = await listRestDocs("orders", queryLimit);
+        }
         orders.sort((a, b) => new Date(b.createdAt || b.created_at || 0).getTime() - new Date(a.createdAt || a.created_at || 0).getTime());
-        memAdminOrdersCache = { data: orders, time: Date.now() };
-        return res.status(200).json(orders);
+        let sliced = orders.slice(0, queryLimit);
+        // Auto-sync any pending/processing/in-progress orders in-place so 2-3 day old orders never stay stuck
+        sliced = await syncOrdersListInPlace(sliced, 25, isFresh);
+        memAdminOrdersCache = { data: sliced, time: Date.now() };
+        return res.status(200).json(sliced);
       } catch (err: any) {
         return res.status(200).json(memAdminOrdersCache?.data || []);
       }
@@ -1376,14 +1586,14 @@ export default async function handler(req: any, res: any) {
 
       try {
         const client = getTursoClient();
-        const matchingOrders: any[] = [];
+        let matchingOrders: any[] = [];
         const seenOrderIds = new Set<string>();
 
-        // 1. Fetch from Turso smm_documents collection = 'orders'
+        // 1. Fetch from Turso smm_documents collection = 'orders' and smm_orders fallback using indexed user filters
         if (client) {
-          const res = await client.execute("SELECT id, data FROM smm_documents WHERE collection = 'orders';").catch(() => null);
-          if (res?.rows) {
-            for (const r of res.rows) {
+          const { docRes, ordRes } = await fetchUserOrderRowsFromTurso(client, targetUid, targetEmail, 200);
+          if (docRes?.rows) {
+            for (const r of docRes.rows) {
               try {
                 const ord = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
                 if (!ord) continue;
@@ -1396,6 +1606,32 @@ export default async function handler(req: any, res: any) {
                     seenOrderIds.add(oId);
                     matchingOrders.push({ id: oId, ...ord });
                   }
+                }
+              } catch (e) {}
+            }
+          }
+          if (ordRes?.rows) {
+            for (const r of ordRes.rows) {
+              try {
+                let parsed: any = {};
+                if (typeof r.data === "string") { try { parsed = JSON.parse(r.data); } catch (e) {} }
+                const oUid = String(r.user_id || parsed.userId || "").trim();
+                const oEmail = String(parsed.userEmail || parsed.user_email || "").trim().toLowerCase();
+                const oId = String(r.id || parsed.id);
+                if (((targetUid && oUid === targetUid) || (targetEmail && oEmail && oEmail === targetEmail)) && !seenOrderIds.has(oId)) {
+                  seenOrderIds.add(oId);
+                  matchingOrders.push({
+                    id: oId,
+                    userId: oUid,
+                    serviceId: r.service_id || parsed.serviceId || "",
+                    targetLink: r.link || parsed.targetLink || "",
+                    quantity: Number(r.quantity || parsed.quantity || 0),
+                    totalPrice: Number(r.charge || parsed.totalPrice || 0),
+                    status: parsed.status || r.status || "Pending",
+                    providerOrderId: parsed.providerOrderId || r.api_order_id || "",
+                    createdAt: parsed.createdAt || r.created_at || new Date().toISOString(),
+                    ...parsed
+                  });
                 }
               } catch (e) {}
             }
@@ -1415,6 +1651,9 @@ export default async function handler(req: any, res: any) {
           }
         }
 
+        // 2.5 Auto-sync pending/processing/unrefunded orders in-place before computing balance & returning
+        matchingOrders = await syncOrdersListInPlace(matchingOrders, 25, false);
+
         // 3. Sort chronologically (oldest to newest first to calculate running balance)
         matchingOrders.sort((a, b) => {
           const timeA = new Date(a.createdAt || a.created_at || a.updatedAt || 0).getTime();
@@ -1431,13 +1670,17 @@ export default async function handler(req: any, res: any) {
           try {
             const client = getTursoClient();
             if (client) {
-              const uR = await client.execute("SELECT data FROM smm_documents WHERE collection = 'users';");
-              for (const row of uR.rows) {
+              const [uSqlRes, uDocRes] = await Promise.all([
+                client.execute({ sql: "SELECT balance, data FROM smm_users WHERE lower(email) = ? LIMIT 1;", args: [targetEmail] }).catch(() => null),
+                client.execute({ sql: "SELECT data FROM smm_documents WHERE collection = 'users' AND lower(json_extract(data, '$.email')) = ? LIMIT 1;", args: [targetEmail] }).catch(() => null)
+              ]);
+              if (uSqlRes?.rows?.[0]) {
+                const row = uSqlRes.rows[0];
                 const u = typeof row.data === "string" ? JSON.parse(row.data) : row.data;
-                if (String(u?.email || "").toLowerCase() === targetEmail) {
-                  userCurrentBalance = Number(u?.balance || 0);
-                  break;
-                }
+                userCurrentBalance = Number(row.balance ?? u?.balance ?? 0);
+              } else if (uDocRes?.rows?.[0]) {
+                const u = typeof uDocRes.rows[0].data === "string" ? JSON.parse(uDocRes.rows[0].data) : uDocRes.rows[0].data;
+                userCurrentBalance = Number(u?.balance ?? 0);
               }
             }
           } catch (e) {}
@@ -2775,8 +3018,15 @@ export default async function handler(req: any, res: any) {
     if (pathname === "/api/db/get") {
       const { collection: colName, id } = body || {};
       if (!colName || !id) return res.status(400).json({ success: false, error: "Missing collection or id" });
-      const forceFresh = body.fresh === true || colName === "settings" || colName === "courses" || colName === "providers" || colName === "users";
+      const forceFresh = body.fresh === true;
+      const now = Date.now();
+      if (!forceFresh && colName === "settings" && id === "payment" && memSettingsCache && (now - memSettingsCache.time < 5 * 60 * 1000)) {
+        return res.status(200).json({ success: true, data: memSettingsCache.data });
+      }
       const data = await getRestDoc(colName, id, forceFresh);
+      if (colName === "settings" && id === "payment" && data && Object.keys(data).length > 0) {
+        memSettingsCache = { data, time: now };
+      }
       return res.status(200).json({ success: true, data });
     }
 
@@ -2868,28 +3118,34 @@ export default async function handler(req: any, res: any) {
     }
 
     if (pathname === "/api/db/list" || pathname === "/api/db/query") {
-      const { collection: colName, limit: queryLimit } = body || {};
+      const { collection: colName, limit: queryLimit, fresh: reqFresh } = body || {};
       if (!colName) return res.status(400).json({ success: false, error: "Missing collection" });
       
       const now = Date.now();
+      const forceFresh = reqFresh === true;
       let docs: any[] = [];
       if (colName === "courses") {
-        if (memCoursesCache && (now - memCoursesCache.time < 5 * 60 * 1000)) {
+        if (!forceFresh && memCoursesCache && (now - memCoursesCache.time < 8 * 60 * 1000)) {
           docs = memCoursesCache.data;
         } else {
           docs = await listRestDocs("courses", queryLimit || 500, true);
-          memCoursesCache = { data: docs, time: now };
+          if (docs.length > 0) memCoursesCache = { data: docs, time: now };
         }
       } else if (colName === "providers") {
-        if (memProvidersCache && (now - memProvidersCache.time < 5 * 60 * 1000)) {
+        if (!forceFresh && memProvidersCache && (now - memProvidersCache.time < 10 * 60 * 1000)) {
           docs = memProvidersCache.data;
         } else {
           docs = await listRestDocs("providers", queryLimit || 200, true);
-          memProvidersCache = { data: docs, time: now };
+          if (docs.length > 0) memProvidersCache = { data: docs, time: now };
         }
       } else if (colName === "settings") {
-        const settings = await getRestDoc("settings", "payment", true) || {};
-        docs = [settings];
+        if (!forceFresh && memSettingsCache && (now - memSettingsCache.time < 5 * 60 * 1000)) {
+          docs = [memSettingsCache.data];
+        } else {
+          const settings = await getRestDoc("settings", "payment", true) || {};
+          if (settings && Object.keys(settings).length > 0) memSettingsCache = { data: settings, time: now };
+          docs = [settings];
+        }
       } else {
         docs = await listRestDocs(colName, queryLimit || 100, false);
       }
@@ -2974,7 +3230,7 @@ export default async function handler(req: any, res: any) {
       // 1. Get/refresh users list EXCLUSIVELY from Turso Database
       const now = Date.now();
       let usersList: any[] = [];
-      if (memAllUsersCache && (now - memAllUsersCache.time < 30 * 1000)) {
+      if (memAllUsersCache && (now - memAllUsersCache.time < 120 * 1000)) {
         usersList = memAllUsersCache.data;
       } else {
         const userMap = new Map<string, any>();
@@ -3012,7 +3268,7 @@ export default async function handler(req: any, res: any) {
           console.warn("[SEARCH-USERS-TURSO-WARN]", tErr.message);
         }
 
-        // B. Fetch from Turso smm_documents table for collection = 'users'
+        // B. Fetch from Turso smm_documents table for collection = 'users' (single call, no duplicate listRestDocs)
         try {
           const docs = await listTursoDocs("users", 500);
           if (Array.isArray(docs)) {
@@ -3034,29 +3290,6 @@ export default async function handler(req: any, res: any) {
             }
           }
         } catch (fetchErr: any) {}
-
-        // C. Fetch from REST docs users collection
-        try {
-          const restUsers = await listRestDocs("users", 500);
-          if (Array.isArray(restUsers)) {
-            for (const d of restUsers) {
-              const uId = String(d.id || d.uid || "").trim();
-              if (uId && !userMap.has(uId)) {
-                const known = KNOWN_USER_EMAILS[uId];
-                const finalEmail = String(d.email || d.userEmail || known?.email || "").trim().toLowerCase();
-                userMap.set(uId, {
-                  ...d,
-                  id: uId,
-                  uid: uId,
-                  email: finalEmail,
-                  userEmail: finalEmail,
-                  displayName: d.displayName || d.name || known?.name || (finalEmail ? finalEmail.split("@")[0] : "User"),
-                  balance: Number(d.balance ?? d.walletBalance ?? 0)
-                });
-              }
-            }
-          }
-        } catch (e) {}
 
         // D. Always ensure known registry users are present
         for (const [kUid, kInfo] of Object.entries(KNOWN_USER_EMAILS)) {
@@ -3280,58 +3513,39 @@ export default async function handler(req: any, res: any) {
 
         if (client) {
           try {
-            const depResult = await client.execute({
-              sql: `SELECT id, user_id, amount, status, transaction_id, data, created_at FROM smm_deposits;`
-            });
-            if (depResult?.rows) {
-              for (const r of depResult.rows) {
+            const { depRes, docRes } = await fetchUserDepositRowsFromTurso(client, targetUid, targetEmail, limitCount);
+            if (depRes?.rows) {
+              for (const r of depRes.rows) {
                 try {
                   let dep = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
                   if (!dep) dep = {};
                   const dUid = String(r.user_id || dep.userId || dep.user_id || "").trim();
-                  const dEmail = String(dep.userEmail || dep.user_email || "").trim().toLowerCase();
                   const dId = String(r.id || dep.id);
-
-                  const matchesId = targetUid && targetUid !== "undefined" && targetUid !== "null" && dUid === targetUid;
-                  const matchesEmail = targetEmail && dEmail && dEmail === targetEmail;
-
-                  if (matchesId || matchesEmail) {
-                    depositsMap.set(dId, {
-                      id: dId,
-                      userId: dUid,
-                      amount: Number(r.amount ?? dep.amount ?? 0),
-                      status: r.status || dep.status || "approved",
-                      utr: r.transaction_id || dep.utr || dep.orderRef || dId,
-                      createdAt: r.created_at || dep.createdAt || dep.verifiedAt || new Date().toISOString(),
-                      ...dep
-                    });
-                  }
+                  depositsMap.set(dId, {
+                    id: dId,
+                    userId: dUid,
+                    amount: Number(r.amount ?? dep.amount ?? 0),
+                    status: r.status || dep.status || "approved",
+                    utr: r.transaction_id || dep.utr || dep.orderRef || dId,
+                    createdAt: r.created_at || dep.createdAt || dep.verifiedAt || new Date().toISOString(),
+                    ...dep
+                  });
                 } catch (e) {}
               }
             }
-          } catch (tErr) {}
-
-          try {
-            const res = await client.execute("SELECT id, data FROM smm_documents WHERE collection = 'deposits';");
-            if (res?.rows) {
-              for (const r of res.rows) {
+            if (docRes?.rows) {
+              for (const r of docRes.rows) {
                 try {
                   const dep = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
                   if (!dep) continue;
-                  const dUid = String(dep.userId || dep.user_id || "").trim();
-                  const dEmail = String(dep.userEmail || dep.user_email || "").trim().toLowerCase();
                   const dId = String(dep.id || r.id);
-
-                  const matchesId = targetUid && targetUid !== "undefined" && targetUid !== "null" && dUid === targetUid;
-                  const matchesEmail = targetEmail && dEmail && dEmail === targetEmail;
-
-                  if ((matchesId || matchesEmail) && !depositsMap.has(dId)) {
+                  if (!depositsMap.has(dId)) {
                     depositsMap.set(dId, { id: dId, ...dep });
                   }
                 } catch (e) {}
               }
             }
-          } catch (e) {}
+          } catch (tErr) {}
         }
 
         if (targetUid) {
@@ -3395,54 +3609,44 @@ export default async function handler(req: any, res: any) {
         const ordersMap = new Map<string, any>();
         const client = getTursoClient();
 
-        // 1. Fetch from Turso database orders collection
+        // 1. Fetch from Turso database orders collection & smm_orders using indexed user filters
         if (client) {
-          const res = await client.execute("SELECT id, data FROM smm_documents WHERE collection = 'orders';");
-          if (res?.rows) {
-            for (const r of res.rows) {
+          const { docRes, ordRes } = await fetchUserOrderRowsFromTurso(client, targetUid, targetEmail, limitCount);
+          if (docRes?.rows) {
+            for (const r of docRes.rows) {
               try {
                 const ord = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
                 if (!ord) continue;
-                const oUid = String(ord.userId || ord.user_id || "").trim();
-                const oEmail = String(ord.userEmail || ord.user_email || "").trim().toLowerCase();
                 const oId = String(ord.id || r.id);
-
-                if ((targetUid && oUid === targetUid) || (targetEmail && oEmail && oEmail === targetEmail)) {
-                  ordersMap.set(oId, { id: oId, ...ord });
-                }
+                ordersMap.set(oId, { id: oId, ...ord });
               } catch (e) {}
             }
           }
 
-          // Fallback check smm_orders table
-          try {
-            const ordRows = await client.execute("SELECT id, user_id, service_id, link, quantity, charge, status, api_order_id, created_at, data FROM smm_orders;");
-            if (ordRows?.rows) {
-              for (const r of ordRows.rows) {
-                try {
-                  let parsed: any = {};
-                  if (typeof r.data === "string") { try { parsed = JSON.parse(r.data); } catch (e) {} }
-                  const oUid = String(r.user_id || parsed.userId || "").trim();
-                  const oEmail = String(parsed.userEmail || parsed.user_email || "").trim().toLowerCase();
-                  const oId = String(r.id || parsed.id);
-                  if (((targetUid && oUid === targetUid) || (targetEmail && oEmail && oEmail === targetEmail)) && !ordersMap.has(oId)) {
-                    ordersMap.set(oId, {
-                      id: oId,
-                      userId: oUid,
-                      serviceId: r.service_id || parsed.serviceId || "",
-                      targetLink: r.link || parsed.targetLink || "",
-                      quantity: Number(r.quantity || parsed.quantity || 0),
-                      totalPrice: Number(r.charge || parsed.totalPrice || 0),
-                      status: parsed.status || r.status || "Pending",
-                      providerOrderId: parsed.providerOrderId || r.api_order_id || "",
-                      createdAt: parsed.createdAt || r.created_at || new Date().toISOString(),
-                      ...parsed
-                    });
-                  }
-                } catch (e) {}
-              }
+          if (ordRes?.rows) {
+            for (const r of ordRes.rows) {
+              try {
+                let parsed: any = {};
+                if (typeof r.data === "string") { try { parsed = JSON.parse(r.data); } catch (e) {} }
+                const oUid = String(r.user_id || parsed.userId || "").trim();
+                const oId = String(r.id || parsed.id);
+                if (!ordersMap.has(oId)) {
+                  ordersMap.set(oId, {
+                    id: oId,
+                    userId: oUid,
+                    serviceId: r.service_id || parsed.serviceId || "",
+                    targetLink: r.link || parsed.targetLink || "",
+                    quantity: Number(r.quantity || parsed.quantity || 0),
+                    totalPrice: Number(r.charge || parsed.totalPrice || 0),
+                    status: parsed.status || r.status || "Pending",
+                    providerOrderId: parsed.providerOrderId || r.api_order_id || "",
+                    createdAt: parsed.createdAt || r.created_at || new Date().toISOString(),
+                    ...parsed
+                  });
+                }
+              } catch (e) {}
             }
-          } catch (e) {}
+          }
         }
 
         // 2. Also check User Profile latestOrders
@@ -3472,7 +3676,8 @@ export default async function handler(req: any, res: any) {
           return timeB - timeA;
         });
 
-        return res.status(200).json(sorted.slice(0, limitCount));
+        const topOrders = await syncOrdersListInPlace(sorted.slice(0, limitCount), 25, false);
+        return res.status(200).json(topOrders);
       } catch (e: any) {
         return res.status(200).json([]);
       }
@@ -3723,7 +3928,7 @@ export default async function handler(req: any, res: any) {
         if (!order) return res.status(404).json({ success: false, error: "Order not found" });
         return res.status(200).json({ success: true, status: order.status || "Pending", order });
       }
-      const syncRes = await syncSingleOrderStatus(String(orderId));
+      const syncRes = await syncSingleOrderStatus(String(orderId), true);
       if (!syncRes.success && syncRes.error === "Order not found") {
         return res.status(404).json({ success: false, error: "Order not found" });
       }
@@ -3740,20 +3945,25 @@ export default async function handler(req: any, res: any) {
 
     // 18.1 Batch Sync Order Statuses: /api/sync-orders
     if (pathname === "/api/sync-orders") {
-      const { orderIds, orders: inlineOrders } = body || {};
+      const { orderIds, orders: inlineOrders, force } = body || {};
       const itemsToSync: Array<string | any> = [];
 
       if (Array.isArray(inlineOrders) && inlineOrders.length > 0) {
-        itemsToSync.push(...inlineOrders.slice(0, 15));
+        itemsToSync.push(...inlineOrders.slice(0, 30));
       } else if (Array.isArray(orderIds) && orderIds.length > 0) {
-        itemsToSync.push(...orderIds.slice(0, 15).map((id: any) => String(id)));
+        itemsToSync.push(...orderIds.slice(0, 30).map((id: any) => String(id)));
       }
 
       if (itemsToSync.length === 0) {
         return res.status(200).json({ success: true, updates: {}, updatedCount: 0, refundedTotal: 0, refundedOrders: {} });
       }
 
-      const results = await Promise.allSettled(itemsToSync.map((item) => syncSingleOrderStatus(item)));
+      const results: PromiseSettledResult<any>[] = [];
+      for (let i = 0; i < itemsToSync.length; i += 5) {
+        const chunk = itemsToSync.slice(i, i + 5);
+        const chunkResults = await Promise.allSettled(chunk.map((item) => syncSingleOrderStatus(item, !!force)));
+        results.push(...chunkResults);
+      }
       const updates: Record<string, string> = {};
       const refundedOrders: Record<string, number> = {};
       let updatedCount = 0;
@@ -3875,9 +4085,10 @@ export default async function handler(req: any, res: any) {
         const map = new Map<string, any>();
         const client = getTursoClient();
         if (client) {
+          await ensureTursoIndexes(client);
           const [docRes, ordRes] = await Promise.all([
-            client.execute("SELECT id, data FROM smm_documents WHERE collection = 'orders';").catch(() => null),
-            client.execute("SELECT id, user_id, service_id, link, quantity, charge, status, api_order_id, created_at, data FROM smm_orders;").catch(() => null)
+            client.execute("SELECT id, data FROM smm_documents WHERE collection = 'orders' ORDER BY updated_at DESC LIMIT 300;").catch(() => null),
+            client.execute("SELECT id, user_id, service_id, link, quantity, charge, status, api_order_id, created_at, data FROM smm_orders ORDER BY created_at DESC LIMIT 300;").catch(() => null)
           ]);
           if (docRes?.rows) {
             for (const r of docRes.rows) {
@@ -4246,6 +4457,11 @@ export default async function handler(req: any, res: any) {
       if (!isReqAdmin()) {
         return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
       }
+      const nowUsers = Date.now();
+      const forceUsers = req.query?.force === "true";
+      if (!forceUsers && memAllUsersCache && (nowUsers - memAllUsersCache.time < 120 * 1000)) {
+        return res.status(200).json({ success: true, users: memAllUsersCache.data });
+      }
       const userMap = new Map<string, any>();
       try {
         const client = getTursoClient();
@@ -4299,28 +4515,6 @@ export default async function handler(req: any, res: any) {
         }
       } catch (e) {}
 
-      try {
-        const restUsers = await listRestDocs("users", 500);
-        if (Array.isArray(restUsers)) {
-          for (const d of restUsers) {
-            const uId = String(d.id || d.uid || "").trim();
-            if (uId && !userMap.has(uId)) {
-              const known = KNOWN_USER_EMAILS[uId];
-              const finalEmail = String(d.email || d.userEmail || known?.email || "").trim().toLowerCase();
-              userMap.set(uId, {
-                ...d,
-                id: uId,
-                uid: uId,
-                email: finalEmail,
-                userEmail: finalEmail,
-                displayName: d.displayName || d.name || known?.name || (finalEmail ? finalEmail.split("@")[0] : "User"),
-                balance: Number(d.balance ?? d.walletBalance ?? 0)
-              });
-            }
-          }
-        }
-      } catch (e) {}
-
       for (const [kUid, kInfo] of Object.entries(KNOWN_USER_EMAILS)) {
         if (!userMap.has(kUid)) {
           userMap.set(kUid, {
@@ -4336,6 +4530,7 @@ export default async function handler(req: any, res: any) {
       }
 
       const usersList = Array.from(userMap.values());
+      memAllUsersCache = { data: usersList, time: nowUsers };
       return res.status(200).json({ success: true, users: usersList });
     }
 
@@ -4703,11 +4898,21 @@ export default async function handler(req: any, res: any) {
           let hasPriorActivityInDb = false;
           if (tursoClient) {
             try {
-              const actRes = await tursoClient.execute({
-                sql: `SELECT id FROM smm_documents WHERE collection IN ('orders', 'deposits') AND data LIKE ? LIMIT 1;`,
-                args: [`%"${cleanUid}"%`]
-              });
-              if (actRes.rows.length > 0) hasPriorActivityInDb = true;
+              await ensureTursoIndexes(tursoClient);
+              const [oCheck, dCheck, ordDocCheck, depDocCheck] = await Promise.all([
+                tursoClient.execute({ sql: `SELECT id FROM smm_orders WHERE user_id = ? LIMIT 1;`, args: [cleanUid] }).catch(() => null),
+                tursoClient.execute({ sql: `SELECT id FROM smm_deposits WHERE user_id = ? LIMIT 1;`, args: [cleanUid] }).catch(() => null),
+                tursoClient.execute({ sql: `SELECT id FROM smm_documents WHERE collection = 'orders' AND json_extract(data, '$.userId') = ? LIMIT 1;`, args: [cleanUid] }).catch(() => null),
+                tursoClient.execute({ sql: `SELECT id FROM smm_documents WHERE collection = 'deposits' AND json_extract(data, '$.userId') = ? LIMIT 1;`, args: [cleanUid] }).catch(() => null)
+              ]);
+              if (
+                (oCheck?.rows?.length || 0) > 0 ||
+                (dCheck?.rows?.length || 0) > 0 ||
+                (ordDocCheck?.rows?.length || 0) > 0 ||
+                (depDocCheck?.rows?.length || 0) > 0
+              ) {
+                hasPriorActivityInDb = true;
+              }
             } catch (e) {}
           }
           if (!hasPriorActivityInDb) {

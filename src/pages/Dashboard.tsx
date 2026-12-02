@@ -107,8 +107,10 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
-    fetchUserDeposits();
-  }, [viewMode, user, userProfile]);
+    if (viewMode === "payments" && user) {
+      fetchUserDeposits();
+    }
+  }, [viewMode, user?.uid]);
 
   // Helper to parse dates/timestamps robustly in both ISO, Epoch, and DD/MM/YYYY formats
   const getTimestampMs = (val: any): number => {
@@ -188,7 +190,7 @@ export default function Dashboard() {
               const pId = order.providerOrderId || order.provider_order_id;
               const isFailedAborted = order.status?.toLowerCase() === 'failed' && (!pId || pId === 'N/A');
               if (!isFailedAborted) {
-                const key = order.id || pId || order.createdAt || order.created_at;
+                const key = String(order.id || pId || order.createdAt || order.created_at || "");
                 if (key) {
                   mergedMap.set(key, order);
                 }
@@ -327,7 +329,7 @@ export default function Dashboard() {
           getTimestampMs(order?.createdAt || order?.created_at) > thirtyDaysAgo;
         return needsStatusSync || needsRefundSync;
       })
-      .slice(0, 15);
+      .slice(0, 30);
 
     if (ordersToProcess.length === 0) {
       if (force) {
@@ -347,8 +349,8 @@ export default function Dashboard() {
       try {
         const batchRes = await axios.post(
           formatApiUrl("/api/sync-orders"),
-          { orders: ordersToProcess },
-          { timeout: 15000 }
+          { orders: ordersToProcess, force },
+          { timeout: 25000 }
         );
         if (batchRes.data?.success && batchRes.data?.updates) {
           Object.assign(updates, batchRes.data.updates);
@@ -444,6 +446,7 @@ export default function Dashboard() {
     if (!hasActiveOrders) return;
 
     statusIntervalRef.current = setInterval(() => {
+      if (typeof document !== "undefined" && (document.hidden || document.visibilityState === "hidden")) return;
       checkOrdersStatus(false);
     }, 20000);
 

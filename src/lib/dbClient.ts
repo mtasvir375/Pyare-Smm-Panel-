@@ -38,7 +38,7 @@ export const dbClient = {
     // 1. Direct Turso read via verified proxy
     try {
       const { clientTursoGetDoc } = await import('./tursoClient');
-      const tursoDoc = await clientTursoGetDoc(table, id);
+      const tursoDoc = await clientTursoGetDoc(table, id, { fresh: forceFresh });
       if (tursoDoc && Object.keys(tursoDoc).length > 0) {
         return { id, ...tursoDoc };
       }
@@ -312,10 +312,17 @@ export const dbClient = {
   },
 
   async getProviders(forceRefresh = false): Promise<any[]> {
-    // 1. Direct Turso read
+    // 1. Check 10-minute cache first when not force-refreshing
+    try {
+      const { getCachedProviders } = await import('@/lib/cache');
+      const cached = await getCachedProviders(forceRefresh);
+      if (Array.isArray(cached) && cached.length > 0) return cached;
+    } catch (e) {}
+
+    // 2. Direct Turso fallback
     try {
       const { clientTursoGetDocs } = await import('./tursoClient');
-      const docsList = await clientTursoGetDocs('providers', 50);
+      const docsList = await clientTursoGetDocs('providers', 50, { fresh: forceRefresh });
       if (Array.isArray(docsList) && docsList.length > 0) {
         try {
           localStorage.setItem("cached_providers", JSON.stringify(docsList));
@@ -323,13 +330,6 @@ export const dbClient = {
         } catch (e) {}
         return docsList;
       }
-    } catch (e) {}
-
-    // 2. Try cache & API Gateway
-    try {
-      const { getCachedProviders } = await import('@/lib/cache');
-      const cached = await getCachedProviders(forceRefresh);
-      if (Array.isArray(cached) && cached.length > 0) return cached;
     } catch (e) {}
 
     // 3. Fallback to API Gateway directly
@@ -410,10 +410,17 @@ export const dbClient = {
       } catch (e) {}
     }
 
-    // 1. Direct Turso read
+    // 1. Check 8-minute cache first when not force-refreshing
+    try {
+      const { getCachedCourses } = await import('@/lib/cache');
+      const cached = await getCachedCourses(forceRefresh);
+      if (Array.isArray(cached) && cached.length > 0) return cached;
+    } catch (e) {}
+
+    // 2. Direct Turso fallback
     try {
       const { clientTursoGetDocs } = await import('./tursoClient');
-      const docsList = await clientTursoGetDocs('courses', 150);
+      const docsList = await clientTursoGetDocs('courses', 150, { fresh: forceRefresh });
       if (Array.isArray(docsList) && docsList.length > 0) {
         try {
           localStorage.setItem("cached_courses", JSON.stringify(docsList));
@@ -421,13 +428,6 @@ export const dbClient = {
         } catch (e) {}
         return docsList;
       }
-    } catch (e) {}
-
-    // 2. Try cache & API Gateway
-    try {
-      const { getCachedCourses } = await import('@/lib/cache');
-      const cached = await getCachedCourses(forceRefresh);
-      if (Array.isArray(cached) && cached.length > 0) return cached;
     } catch (e) {}
 
     // 3. Fallback to API Gateway directly
@@ -439,9 +439,9 @@ export const dbClient = {
     return [];
   },
 
-  async getOrdersAdmin(l = 50): Promise<any[]> {
+  async getOrdersAdmin(l = 50, forceRefresh = false): Promise<any[]> {
     try {
-      const response = await axios.get(formatApiUrl(`/api/admin/all-orders?limit=${l}`), { timeout: 4000 });
+      const response = await axios.get(formatApiUrl(`/api/admin/all-orders?limit=${l}${forceRefresh ? "&force=true" : ""}`), { timeout: 15000 });
       if (Array.isArray(response.data) && response.data.length > 0) return response.data;
     } catch (e) {}
 

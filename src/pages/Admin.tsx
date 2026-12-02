@@ -219,6 +219,7 @@ export default function Admin() {
   const [qrFile, setQrFile] = useState<File | null>(null);
   const [userSearch, setUserSearch] = useState("");
   const [orderSearch, setOrderSearch] = useState("");
+  const [syncingAdminOrders, setSyncingAdminOrders] = useState(false);
   const [editingUser, setEditingUser] = useState<any>(null);
   const [newBalance, setNewBalance] = useState("");
   const [addBalanceAmount, setAddBalanceAmount] = useState("");
@@ -2627,23 +2628,48 @@ export default function Admin() {
 
               <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                 <h2 className="text-lg font-bold">Latest User Orders (पेंडिंग और सफल ऑर्डर्स)</h2>
-                <div className="relative w-full md:w-72">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
-                  <Input 
-                    placeholder="Search by email, order ID or link..." 
-                    className="pl-9 pr-8 rounded-xl bg-white w-full"
-                    value={orderSearch}
-                    onChange={(e) => setOrderSearch(e.target.value)}
-                  />
-                  {orderSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setOrderSearch("")}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs font-bold"
-                    >
-                      ✕
-                    </button>
-                  )}
+                <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={syncingAdminOrders}
+                    onClick={async () => {
+                      setSyncingAdminOrders(true);
+                      try {
+                        const freshOrders = await dbClient.getOrdersAdmin(50, true);
+                        if (Array.isArray(freshOrders)) {
+                          setOrders(freshOrders);
+                          toast.success("Pending orders live-synced with providers!");
+                        }
+                      } catch (e: any) {
+                        toast.error("Failed to sync orders");
+                      } finally {
+                        setSyncingAdminOrders(false);
+                      }
+                    }}
+                    className="rounded-xl bg-white text-xs font-bold h-10 px-3 shrink-0"
+                  >
+                    <RefreshCw className={cn("w-3.5 h-3.5 mr-1.5", syncingAdminOrders && "animate-spin")} />
+                    {syncingAdminOrders ? "Syncing..." : "Live Sync & Refresh"}
+                  </Button>
+                  <div className="relative flex-1 md:w-72">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+                    <Input 
+                      placeholder="Search by email, order ID or link..." 
+                      className="pl-9 pr-8 rounded-xl bg-white w-full"
+                      value={orderSearch}
+                      onChange={(e) => setOrderSearch(e.target.value)}
+                    />
+                    {orderSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setOrderSearch("")}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs font-bold"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 

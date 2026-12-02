@@ -2633,23 +2633,59 @@ export async function startServer() {
       const ordersMap = new Map<string, any>();
       const client = getTursoClient();
 
-      // 1. Fetch from Turso database smm_documents (collection = 'orders')
+      // 1. Fetch from Turso database smm_documents (collection = 'orders') & smm_orders using indexed user filters
       if (client) {
         try {
-          const result = await client.execute("SELECT id, data FROM smm_documents WHERE collection = 'orders';");
-          if (result?.rows) {
-            for (const r of result.rows) {
-              try {
-                const ord = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
-                if (!ord) continue;
-                const oUid = String(ord.userId || ord.user_id || "").trim();
-                const oEmail = String(ord.userEmail || ord.user_email || "").trim().toLowerCase();
-                const oId = String(ord.id || r.id);
-
-                if ((userId && oUid === userId) || (qEmail && oEmail && oEmail === qEmail)) {
+          const docSubQ: string[] = [];
+          const docArgs: any[] = [];
+          if (userId && userId !== "undefined" && userId !== "null") {
+            docSubQ.push(`SELECT id, data FROM smm_documents WHERE collection = 'orders' AND json_extract(data, '$.userId') = ?`);
+            docArgs.push(userId);
+          }
+          if (qEmail) {
+            docSubQ.push(`SELECT id, data FROM smm_documents WHERE collection = 'orders' AND lower(json_extract(data, '$.userEmail')) = ?`);
+            docArgs.push(qEmail);
+          }
+          if (docSubQ.length > 0) {
+            const result = await client.execute({ sql: `${docSubQ.join(" UNION ")} LIMIT 200;`, args: docArgs });
+            if (result?.rows) {
+              for (const r of result.rows) {
+                try {
+                  const ord = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
+                  if (!ord) continue;
+                  const oId = String(ord.id || r.id);
                   ordersMap.set(oId, { id: oId, ...ord });
-                }
-              } catch (e) {}
+                } catch (e) {}
+              }
+            }
+          }
+          if (userId && userId !== "undefined" && userId !== "null") {
+            const ordRows = await client.execute({
+              sql: `SELECT id, user_id, service_id, link, quantity, charge, status, api_order_id, created_at, data FROM smm_orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 150;`,
+              args: [userId]
+            }).catch(() => null);
+            if (ordRows?.rows) {
+              for (const r of ordRows.rows) {
+                try {
+                  let parsed: any = {};
+                  if (typeof r.data === "string") { try { parsed = JSON.parse(r.data); } catch (e) {} }
+                  const oId = String(r.id || parsed.id);
+                  if (!ordersMap.has(oId)) {
+                    ordersMap.set(oId, {
+                      id: oId,
+                      userId: String(r.user_id || parsed.userId || ""),
+                      serviceId: r.service_id || parsed.serviceId || "",
+                      targetLink: r.link || parsed.targetLink || "",
+                      quantity: Number(r.quantity || parsed.quantity || 0),
+                      totalPrice: Number(r.charge || parsed.totalPrice || 0),
+                      status: parsed.status || r.status || "Pending",
+                      providerOrderId: parsed.providerOrderId || r.api_order_id || "",
+                      createdAt: parsed.createdAt || r.created_at || new Date().toISOString(),
+                      ...parsed
+                    });
+                  }
+                } catch (e) {}
+              }
             }
           }
         } catch (tursoErr: any) {
@@ -2696,15 +2732,26 @@ export async function startServer() {
         });
       }
 
-      // Auto-sync any pending/processing/in-progress orders with providerOrderId instantly
+      // Auto-sync any pending/processing/in-progress orders with providerOrderId instantly (batches of 5) & merge in-place
       const preFetchedOrders = Array.from(ordersMap.values());
+      const thirtyDaysAgoServer = Date.now() - 30 * 24 * 60 * 60 * 1000;
       const pendingOrdersToSync = preFetchedOrders.filter((o: any) => {
         const st = String(o.status || "").toLowerCase();
-        const pId = o.providerOrderId || o.provider_order_id;
-        return (st === "pending" || st === "processing" || st === "in progress") && pId && pId !== "N/A";
-      });
+        const pId = String(o.providerOrderId || o.provider_order_id || "").trim();
+        const needsSync = (st === "pending" || st === "processing" || st === "in progress") && pId && !["pending", "n/a", "success", "sent_no_id"].includes(pId.toLowerCase());
+        const needsRefund = ["canceled", "cancelled", "refunded", "partial"].includes(st) && !o.balanceRefunded && Number(o.totalPrice || o.total_price || o.charge || 0) > 0 && new Date(o.createdAt || o.created_at || 0).getTime() > thirtyDaysAgoServer;
+        return needsSync || needsRefund;
+      }).slice(0, 25);
       if (pendingOrdersToSync.length > 0) {
-        await Promise.allSettled(pendingOrdersToSync.map((o: any) => syncOrderStatusServer(String(o.id || o.orderId), req.headers.authorization as string)));
+        for (let i = 0; i < pendingOrdersToSync.length; i += 5) {
+          const chunk = pendingOrdersToSync.slice(i, i + 5);
+          const syncResChunk = await Promise.allSettled(chunk.map((o: any) => syncOrderStatusServer(String(o.id || o.orderId), req.headers.authorization as string)));
+          syncResChunk.forEach((r) => {
+            if (r.status === "fulfilled" && r.value?.order?.id) {
+              ordersMap.set(String(r.value.order.id), r.value.order);
+            }
+          });
+        }
       }
 
       const allOrders = Array.from(ordersMap.values()).map(item => {
@@ -2749,25 +2796,28 @@ export async function startServer() {
       const depositsMap = new Map<string, any>();
       const client = getTursoClient();
 
-      // 1. Fetch from Turso database smm_deposits table
+      // 1. Fetch from Turso database smm_deposits & smm_documents using indexed user filters
       if (client) {
         try {
-          const depResult = await client.execute({
-            sql: `SELECT id, user_id, amount, status, transaction_id, data, created_at FROM smm_deposits;`
-          });
-          if (depResult?.rows) {
-            for (const r of depResult.rows) {
-              try {
-                let dep = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
-                if (!dep) dep = {};
-                const dUid = String(r.user_id || dep.userId || dep.user_id || "").trim();
-                const dEmail = String(dep.userEmail || dep.user_email || "").trim().toLowerCase();
-                const dId = String(r.id || dep.id);
-
-                const matchesId = userId && userId !== "undefined" && userId !== "null" && dUid === userId;
-                const matchesEmail = qEmail && dEmail && dEmail === qEmail;
-
-                if (matchesId || matchesEmail) {
+          const depSubQ: string[] = [];
+          const depArgs: any[] = [];
+          if (userId && userId !== "undefined" && userId !== "null") {
+            depSubQ.push(`SELECT id, user_id, amount, status, transaction_id, data, created_at FROM smm_deposits WHERE user_id = ?`);
+            depArgs.push(userId);
+          }
+          if (qEmail) {
+            depSubQ.push(`SELECT id, user_id, amount, status, transaction_id, data, created_at FROM smm_deposits WHERE lower(json_extract(data, '$.userEmail')) = ?`);
+            depArgs.push(qEmail);
+          }
+          if (depSubQ.length > 0) {
+            const depResult = await client.execute({ sql: `${depSubQ.join(" UNION ")} LIMIT 200;`, args: depArgs });
+            if (depResult?.rows) {
+              for (const r of depResult.rows) {
+                try {
+                  let dep = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
+                  if (!dep) dep = {};
+                  const dUid = String(r.user_id || dep.userId || dep.user_id || "").trim();
+                  const dId = String(r.id || dep.id);
                   depositsMap.set(dId, {
                     id: dId,
                     userId: dUid,
@@ -2777,33 +2827,38 @@ export async function startServer() {
                     createdAt: r.created_at || dep.createdAt || dep.verifiedAt || new Date().toISOString(),
                     ...dep
                   });
-                }
-              } catch (e) {}
+                } catch (e) {}
+              }
             }
           }
         } catch (tursoErr: any) {
           console.warn("[USER-DEPOSITS-TURSO-WARN]:", tursoErr.message);
         }
 
-        // Also check smm_documents (collection = 'deposits')
         try {
-          const docResult = await client.execute("SELECT id, data FROM smm_documents WHERE collection = 'deposits';");
-          if (docResult?.rows) {
-            for (const r of docResult.rows) {
-              try {
-                const dep = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
-                if (!dep) continue;
-                const dUid = String(dep.userId || dep.user_id || "").trim();
-                const dEmail = String(dep.userEmail || dep.user_email || "").trim().toLowerCase();
-                const dId = String(dep.id || r.id);
-
-                const matchesId = userId && userId !== "undefined" && userId !== "null" && dUid === userId;
-                const matchesEmail = qEmail && dEmail && dEmail === qEmail;
-
-                if ((matchesId || matchesEmail) && !depositsMap.has(dId)) {
-                  depositsMap.set(dId, { id: dId, ...dep });
-                }
-              } catch (e) {}
+          const docSubQ: string[] = [];
+          const docArgs: any[] = [];
+          if (userId && userId !== "undefined" && userId !== "null") {
+            docSubQ.push(`SELECT id, data FROM smm_documents WHERE collection = 'deposits' AND json_extract(data, '$.userId') = ?`);
+            docArgs.push(userId);
+          }
+          if (qEmail) {
+            docSubQ.push(`SELECT id, data FROM smm_documents WHERE collection = 'deposits' AND lower(json_extract(data, '$.userEmail')) = ?`);
+            docArgs.push(qEmail);
+          }
+          if (docSubQ.length > 0) {
+            const docResult = await client.execute({ sql: `${docSubQ.join(" UNION ")} LIMIT 200;`, args: docArgs });
+            if (docResult?.rows) {
+              for (const r of docResult.rows) {
+                try {
+                  const dep = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
+                  if (!dep) continue;
+                  const dId = String(dep.id || r.id);
+                  if (!depositsMap.has(dId)) {
+                    depositsMap.set(dId, { id: dId, ...dep });
+                  }
+                } catch (e) {}
+              }
             }
           }
         } catch (e) {}
@@ -2972,9 +3027,94 @@ export async function startServer() {
     }
   });
 
-  app.get("/api/admin/all-orders", (req, res) => {
-    console.log(`[API] Fetching all memory orders for admin`);
-    res.json(serverCache.latestOrders.slice(0, 50));
+  app.get("/api/admin/all-orders", async (req, res) => {
+    try {
+      const limitNum = Math.min(parseInt(String(req.query.limit || "50"), 10) || 50, 200);
+      const isForce = req.query.force === "true";
+      const client = getTursoClient();
+      const ordersMap = new Map<string, any>();
+
+      if (client) {
+        const [docRes, ordRes] = await Promise.all([
+          client.execute("SELECT id, data FROM smm_documents WHERE collection = 'orders' ORDER BY updated_at DESC LIMIT 200;").catch(() => null),
+          client.execute("SELECT id, user_id, service_id, link, quantity, charge, status, api_order_id, created_at, data FROM smm_orders ORDER BY created_at DESC LIMIT 200;").catch(() => null)
+        ]);
+        if (docRes?.rows) {
+          for (const r of docRes.rows) {
+            try {
+              const ord = typeof r.data === "string" ? JSON.parse(r.data as string) : r.data;
+              if (ord) {
+                const id = String(ord.id || r.id);
+                ordersMap.set(id, { id, ...ord });
+              }
+            } catch (e) {}
+          }
+        }
+        if (ordRes?.rows) {
+          for (const r of ordRes.rows) {
+            try {
+              let parsed: any = {};
+              if (typeof r.data === "string") { try { parsed = JSON.parse(r.data); } catch (e) {} }
+              const id = String(r.id || parsed.id);
+              if (!ordersMap.has(id)) {
+                ordersMap.set(id, {
+                  id,
+                  userId: r.user_id || parsed.userId || "",
+                  serviceId: r.service_id || parsed.serviceId || "",
+                  targetLink: r.link || parsed.targetLink || "",
+                  quantity: Number(r.quantity || parsed.quantity || 0),
+                  totalPrice: Number(r.charge || parsed.totalPrice || 0),
+                  status: parsed.status || r.status || "Pending",
+                  providerOrderId: parsed.providerOrderId || r.api_order_id || "",
+                  createdAt: parsed.createdAt || r.created_at || new Date().toISOString(),
+                  ...parsed
+                });
+              }
+            } catch (e) {}
+          }
+        }
+      }
+
+      for (const ord of serverCache.latestOrders || []) {
+        if (ord?.id && !ordersMap.has(String(ord.id))) {
+          ordersMap.set(String(ord.id), ord);
+        }
+      }
+
+      let allList = Array.from(ordersMap.values());
+      allList.sort((a, b) => new Date(b.createdAt || b.created_at || 0).getTime() - new Date(a.createdAt || a.created_at || 0).getTime());
+      let sliced = allList.slice(0, limitNum);
+
+      // Sync active/unrefunded orders in-place (batches of 5, 45s cooldown protected unless force=true)
+      const thirtyDaysAgoSrv = Date.now() - 30 * 24 * 60 * 60 * 1000;
+      const toSync = sliced.filter((o: any) => {
+        const st = String(o.status || "").toLowerCase();
+        const pId = String(o.providerOrderId || o.provider_order_id || "").trim();
+        const needsSync = (st === "pending" || st === "processing" || st === "in progress") && pId && !["pending", "n/a", "success", "sent_no_id"].includes(pId.toLowerCase());
+        const needsRefund = ["canceled", "cancelled", "refunded", "partial"].includes(st) && !o.balanceRefunded && Number(o.totalPrice || o.total_price || o.charge || 0) > 0 && new Date(o.createdAt || o.created_at || 0).getTime() > thirtyDaysAgoSrv;
+        return needsSync || needsRefund;
+      }).slice(0, 25);
+
+      if (toSync.length > 0) {
+        const syncedMap = new Map<string, any>();
+        for (let i = 0; i < toSync.length; i += 5) {
+          const chunk = toSync.slice(i, i + 5);
+          const syncResChunk = await Promise.allSettled(chunk.map((o: any) => syncOrderStatusServer(String(o.id), req.headers.authorization as string, isForce)));
+          syncResChunk.forEach((r) => {
+            if (r.status === "fulfilled" && r.value?.order?.id) {
+              syncedMap.set(String(r.value.order.id), r.value.order);
+            }
+          });
+        }
+        if (syncedMap.size > 0) {
+          sliced = sliced.map((o: any) => (o?.id && syncedMap.has(String(o.id)) ? syncedMap.get(String(o.id)) : o));
+        }
+      }
+
+      res.json(sliced);
+    } catch (e: any) {
+      res.json(serverCache.latestOrders.slice(0, 50));
+    }
   });
 
   app.all("/api/admin/user-orders", async (req, res) => {
@@ -2990,23 +3130,30 @@ export async function startServer() {
       const matchingOrders: any[] = [];
       const seenOrderIds = new Set<string>();
 
-      // 1. Fetch from Turso smm_documents where collection = 'orders'
+      // 1. Fetch from Turso smm_documents collection = 'orders' using indexed user filters
       if (client) {
-        const result = await client.execute("SELECT id, data FROM smm_documents WHERE collection = 'orders';").catch(() => null);
+        const docSubQ: string[] = [];
+        const docArgs: any[] = [];
+        if (targetUid) {
+          docSubQ.push(`SELECT id, data FROM smm_documents WHERE collection = 'orders' AND json_extract(data, '$.userId') = ?`);
+          docArgs.push(targetUid);
+        }
+        if (targetEmail) {
+          docSubQ.push(`SELECT id, data FROM smm_documents WHERE collection = 'orders' AND lower(json_extract(data, '$.userEmail')) = ?`);
+          docArgs.push(targetEmail);
+        }
+        const result = docSubQ.length > 0
+          ? await client.execute({ sql: `${docSubQ.join(" UNION ")} LIMIT 250;`, args: docArgs }).catch(() => null)
+          : null;
         if (result?.rows) {
           for (const r of result.rows) {
             try {
               const ord = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
               if (!ord) continue;
-              const oUid = String(ord.userId || ord.user_id || "").trim();
-              const oEmail = String(ord.userEmail || ord.user_email || "").trim().toLowerCase();
               const oId = String(ord.id || r.id);
-
-              if ((targetUid && oUid === targetUid) || (targetEmail && oEmail && oEmail === targetEmail)) {
-                if (!seenOrderIds.has(oId)) {
-                  seenOrderIds.add(oId);
-                  matchingOrders.push({ id: oId, ...ord });
-                }
+              if (!seenOrderIds.has(oId)) {
+                seenOrderIds.add(oId);
+                matchingOrders.push({ id: oId, ...ord });
               }
             } catch (e) {}
           }
@@ -3042,14 +3189,34 @@ export async function startServer() {
         }
       }
 
-      // Auto-sync any pending/processing/in-progress orders with providerOrderId instantly
+      // Auto-sync any pending/processing/in-progress or unrefunded orders with providerOrderId & merge in-place
+      const thirtyDaysAgoUod = Date.now() - 30 * 24 * 60 * 60 * 1000;
       const adminPendingOrdersToSync = matchingOrders.filter((o: any) => {
         const st = String(o.status || "").toLowerCase();
-        const pId = o.providerOrderId || o.provider_order_id;
-        return (st === "pending" || st === "processing" || st === "in progress") && pId && pId !== "N/A";
-      });
+        const pId = String(o.providerOrderId || o.provider_order_id || "").trim();
+        const needsSync = (st === "pending" || st === "processing" || st === "in progress") && pId && !["pending", "n/a", "success", "sent_no_id"].includes(pId.toLowerCase());
+        const needsRefund = ["canceled", "cancelled", "refunded", "partial"].includes(st) && !o.balanceRefunded && Number(o.totalPrice || o.total_price || o.charge || 0) > 0 && new Date(o.createdAt || o.created_at || 0).getTime() > thirtyDaysAgoUod;
+        return needsSync || needsRefund;
+      }).slice(0, 25);
       if (adminPendingOrdersToSync.length > 0) {
-        await Promise.allSettled(adminPendingOrdersToSync.map((o: any) => syncOrderStatusServer(String(o.id || o.orderId), req.headers.authorization as string)));
+        const syncedUodMap = new Map<string, any>();
+        for (let i = 0; i < adminPendingOrdersToSync.length; i += 5) {
+          const chunk = adminPendingOrdersToSync.slice(i, i + 5);
+          const syncResChunk = await Promise.allSettled(chunk.map((o: any) => syncOrderStatusServer(String(o.id || o.orderId), req.headers.authorization as string)));
+          syncResChunk.forEach((r) => {
+            if (r.status === "fulfilled" && r.value?.order?.id) {
+              syncedUodMap.set(String(r.value.order.id), r.value.order);
+            }
+          });
+        }
+        if (syncedUodMap.size > 0) {
+          for (let i = 0; i < matchingOrders.length; i++) {
+            const mId = String(matchingOrders[i]?.id || "");
+            if (mId && syncedUodMap.has(mId)) {
+              matchingOrders[i] = syncedUodMap.get(mId);
+            }
+          }
+        }
       }
 
       // 4. Sort chronologically
@@ -3067,13 +3234,17 @@ export async function startServer() {
       } else if (targetEmail) {
         try {
           if (client) {
-            const uR = await client.execute("SELECT data FROM smm_documents WHERE collection = 'users';");
-            for (const row of uR.rows) {
+            const [uSqlRes, uDocRes] = await Promise.all([
+              client.execute({ sql: "SELECT balance, data FROM smm_users WHERE lower(email) = ? LIMIT 1;", args: [targetEmail] }).catch(() => null),
+              client.execute({ sql: "SELECT data FROM smm_documents WHERE collection = 'users' AND lower(json_extract(data, '$.email')) = ? LIMIT 1;", args: [targetEmail] }).catch(() => null)
+            ]);
+            if (uSqlRes?.rows?.[0]) {
+              const row = uSqlRes.rows[0];
               const u = typeof row.data === "string" ? JSON.parse(row.data) : row.data;
-              if (String(u?.email || "").toLowerCase() === targetEmail) {
-                userCurrentBalance = Number(u?.balance || 0);
-                break;
-              }
+              userCurrentBalance = Number(row.balance ?? u?.balance ?? 0);
+            } else if (uDocRes?.rows?.[0]) {
+              const u = typeof uDocRes.rows[0].data === "string" ? JSON.parse(uDocRes.rows[0].data) : uDocRes.rows[0].data;
+              userCurrentBalance = Number(u?.balance ?? 0);
             }
           }
         } catch (e) {}
@@ -5147,11 +5318,20 @@ export async function startServer() {
           let hasPriorActivityInDb = false;
           if (tursoClient) {
             try {
-              const actRes = await tursoClient.execute({
-                sql: `SELECT id FROM smm_documents WHERE collection IN ('orders', 'deposits') AND data LIKE ? LIMIT 1;`,
-                args: [`%"${cleanUid}"%`]
-              });
-              if (actRes.rows.length > 0) hasPriorActivityInDb = true;
+              const [oCheck, dCheck, ordDocCheck, depDocCheck] = await Promise.all([
+                tursoClient.execute({ sql: `SELECT id FROM smm_orders WHERE user_id = ? LIMIT 1;`, args: [cleanUid] }).catch(() => null),
+                tursoClient.execute({ sql: `SELECT id FROM smm_deposits WHERE user_id = ? LIMIT 1;`, args: [cleanUid] }).catch(() => null),
+                tursoClient.execute({ sql: `SELECT id FROM smm_documents WHERE collection = 'orders' AND json_extract(data, '$.userId') = ? LIMIT 1;`, args: [cleanUid] }).catch(() => null),
+                tursoClient.execute({ sql: `SELECT id FROM smm_documents WHERE collection = 'deposits' AND json_extract(data, '$.userId') = ? LIMIT 1;`, args: [cleanUid] }).catch(() => null)
+              ]);
+              if (
+                (oCheck?.rows?.length || 0) > 0 ||
+                (dCheck?.rows?.length || 0) > 0 ||
+                (ordDocCheck?.rows?.length || 0) > 0 ||
+                (depDocCheck?.rows?.length || 0) > 0
+              ) {
+                hasPriorActivityInDb = true;
+              }
             } catch (e) {}
           }
           if (!hasPriorActivityInDb) {
@@ -8455,7 +8635,9 @@ export async function startServer() {
     return String(raw).trim().replace(/\b\w/g, (c) => c.toUpperCase());
   };
 
-  const syncOrderStatusServer = async (orderId: string, authHeader?: string) => {
+  const memServerOrderLastSyncCheck = (globalThis as any).__smmServerOrderLastSyncCheck || ((globalThis as any).__smmServerOrderLastSyncCheck = new Map<string, number>());
+
+  const syncOrderStatusServer = async (orderId: string, authHeader?: string, forceSync = false) => {
     const oS = await getDocSafe("orders", orderId);
     let order = oS?.exists ? oS.data() : null;
     const tursoClient = getTursoClient();
@@ -8598,6 +8780,12 @@ export async function startServer() {
       return { success: true, status: currentStatus, updated: false, message: "No provider ID yet", order };
     }
 
+    const lastSrvCheckMs = memServerOrderLastSyncCheck.get(orderId) || 0;
+    if (!forceSync && Date.now() - lastSrvCheckMs < 45 * 1000) {
+      return { success: true, status: currentStatus, updated: false, order };
+    }
+    memServerOrderLastSyncCheck.set(orderId, Date.now());
+
     // Resolve provider credentials
     let pUrl = "";
     let pKey = "";
@@ -8677,16 +8865,22 @@ export async function startServer() {
 
     if (subIds.length === 1) {
       const rData = await queryOne(subIds[0]);
-      pStatus = normalizeProviderStatusServer(rData?.status || rData?.data?.status);
-      if (rData?.remains !== undefined) latestMeta.remains = rData.remains;
-      if (rData?.start_count !== undefined) latestMeta.startCount = rData.start_count;
+      const keyed = (rData && typeof rData === "object" && rData[subIds[0]] && typeof rData[subIds[0]] === "object") ? rData[subIds[0]] : null;
+      pStatus = normalizeProviderStatusServer(rData?.status || rData?.data?.status || keyed?.status);
+      if (rData?.remains !== undefined || keyed?.remains !== undefined) latestMeta.remains = rData?.remains ?? keyed?.remains;
+      if (rData?.start_count !== undefined || keyed?.start_count !== undefined) latestMeta.startCount = rData?.start_count ?? keyed?.start_count;
       if (!pStatus) {
-        return { success: false, status: currentStatus, updated: false, error: rData?.error || "Failed to fetch status" };
+        return { success: false, status: currentStatus, updated: false, error: rData?.error || keyed?.error || "Failed to fetch status" };
       }
     } else {
       const results = await Promise.allSettled(subIds.map((id) => queryOne(id)));
       const statuses = results
-        .map((r) => (r.status === "fulfilled" ? normalizeProviderStatusServer(r.value?.status || r.value?.data?.status) : ""))
+        .map((r, idx) => {
+          if (r.status !== "fulfilled") return "";
+          const v = r.value;
+          const keyed = (v && typeof v === "object" && v[subIds[idx]] && typeof v[subIds[idx]] === "object") ? v[subIds[idx]] : null;
+          return normalizeProviderStatusServer(v?.status || v?.data?.status || keyed?.status);
+        })
         .filter(Boolean);
       if (statuses.length === 0) {
         return { success: false, status: currentStatus, updated: false, error: "Failed to fetch status" };
@@ -8784,7 +8978,7 @@ export async function startServer() {
     try {
       const { orderId } = req.body || {};
       if (!orderId) return res.status(400).json({ error: "orderId required" });
-      const result: any = await syncOrderStatusServer(String(orderId), req.headers.authorization as string);
+      const result: any = await syncOrderStatusServer(String(orderId), req.headers.authorization as string, true);
       if (result.notFound) return res.status(404).json({ error: "Order not found" });
       if (!result.success) return res.status(400).json({ error: result.error || "Failed to fetch status" });
       return res.json(result);
@@ -8796,17 +8990,22 @@ export async function startServer() {
   // Batch Sync Order Statuses
   app.post("/api/sync-orders", async (req, res) => {
     try {
-      const { orderIds, orders: inlineOrders } = req.body || {};
+      const { orderIds, orders: inlineOrders, force } = req.body || {};
       const ids: string[] = Array.isArray(inlineOrders) && inlineOrders.length > 0
-        ? inlineOrders.slice(0, 15).map((o: any) => String(o?.id || "")).filter(Boolean)
-        : (Array.isArray(orderIds) ? orderIds.slice(0, 15).map((id: any) => String(id)).filter(Boolean) : []);
+        ? inlineOrders.slice(0, 30).map((o: any) => String(o?.id || "")).filter(Boolean)
+        : (Array.isArray(orderIds) ? orderIds.slice(0, 30).map((id: any) => String(id)).filter(Boolean) : []);
 
       if (ids.length === 0) {
         return res.json({ success: true, updates: {}, updatedCount: 0, refundedTotal: 0, refundedOrders: {} });
       }
 
       const authHeader = req.headers.authorization as string;
-      const results = await Promise.allSettled(ids.map((id) => syncOrderStatusServer(id, authHeader)));
+      const results: PromiseSettledResult<any>[] = [];
+      for (let i = 0; i < ids.length; i += 5) {
+        const chunk = ids.slice(i, i + 5);
+        const chunkRes = await Promise.allSettled(chunk.map((id) => syncOrderStatusServer(id, authHeader, !!force)));
+        results.push(...chunkRes);
+      }
       const updates: Record<string, string> = {};
       const refundedOrders: Record<string, number> = {};
       let updatedCount = 0;
@@ -8964,8 +9163,8 @@ export async function startServer() {
         const map = new Map<string, any>();
         if (tursoClient) {
           const [docRes, ordRes] = await Promise.all([
-            tursoClient.execute("SELECT id, data FROM smm_documents WHERE collection = 'orders';").catch(() => null),
-            tursoClient.execute("SELECT id, user_id, service_id, link, quantity, charge, status, api_order_id, created_at, data FROM smm_orders;").catch(() => null)
+            tursoClient.execute("SELECT id, data FROM smm_documents WHERE collection = 'orders' ORDER BY updated_at DESC LIMIT 300;").catch(() => null),
+            tursoClient.execute("SELECT id, user_id, service_id, link, quantity, charge, status, api_order_id, created_at, data FROM smm_orders ORDER BY created_at DESC LIMIT 300;").catch(() => null)
           ]);
           if (docRes?.rows) {
             for (const r of docRes.rows) {

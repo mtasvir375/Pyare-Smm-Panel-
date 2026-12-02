@@ -166,16 +166,13 @@ export default function Courses() {
     fetchCourses(false);
 
     const handleTabRefresh = () => {
-      console.log("[COURSES] Tab refreshed/focused: Fetching fresh services and prices from server...");
-      fetchCourses(true);
+      fetchCourses(false);
     };
 
     window.addEventListener("tabRefreshed", handleTabRefresh);
-    window.addEventListener("focus", handleTabRefresh);
 
     return () => {
       window.removeEventListener("tabRefreshed", handleTabRefresh);
-      window.removeEventListener("focus", handleTabRefresh);
     };
   }, [searchParams]);
 
@@ -220,7 +217,7 @@ export default function Courses() {
 
   useEffect(() => {
     if (isAddFundsOpen) {
-      import("@/lib/cache").then(mod => mod.getCachedSettings(true)).then(settings => {
+      import("@/lib/cache").then(mod => mod.getCachedSettings(false)).then(settings => {
         if (settings) {
           setPaymentSettings(settings);
           const isInstant = settings.instantQrEnabled !== false;
@@ -852,7 +849,7 @@ export default function Courses() {
                 setIsAddFundsOpen(true);
                 try {
                   const { getCachedSettings } = await import("@/lib/cache");
-                  const settingsData = await getCachedSettings(true); // Force clear/refresh on open
+                  const settingsData = await getCachedSettings(false);
                   if (settingsData) {
                     setPaymentSettings(settingsData);
                     const hasAuto = !!(settingsData.razorpayEnabled || settingsData.phonepeEnabled || settingsData.paytmEnabled);
