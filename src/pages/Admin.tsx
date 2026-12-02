@@ -229,6 +229,158 @@ export default function Admin() {
   const [processingWdId, setProcessingWdId] = useState<string | null>(null);
   const [copiedUpiId, setCopiedUpiId] = useState<string | null>(null);
 
+  // Refill Center State (Likes & Followers Only)
+  const [refillOrders, setRefillOrders] = useState<any[]>([]);
+  const [refillSummary, setRefillSummary] = useState<{ total: number; eligibleNow: number; inCooldown: number; likesCount: number; followersCount: number }>({
+    total: 0,
+    eligibleNow: 0,
+    inCooldown: 0,
+    likesCount: 0,
+    followersCount: 0
+  });
+  const [refillCategoryFilter, setRefillCategoryFilter] = useState<'all' | 'likes' | 'followers'>('all');
+  const [refillEligibilityFilter, setRefillEligibilityFilter] = useState<'all' | 'ready' | 'cooldown'>('all');
+  const [refillSearch, setRefillSearch] = useState("");
+  const [loadingRefill, setLoadingRefill] = useState(false);
+  const [runningBulkRefill, setRunningBulkRefill] = useState(false);
+  const [refillingOrderIds, setRefillingOrderIds] = useState<Set<string>>(new Set());
+  const [refillResultsMap, setRefillResultsMap] = useState<Record<string, { status: string; message: string; refillId?: string }>>({});
+  const [lastBulkSummary, setLastBulkSummary] = useState<{ requested: number; successCount: number; skippedCooldown: number; failedCount: number } | null>(null);
+
+  const fetchRefillOrders = async () => {
+    setLoadingRefill(true);
+    try {
+      const res = await axios.get(formatApiUrl("/api/admin/refill-orders?limit=250"), {
+        headers: {
+          "x-admin-email": user?.email || "mtasvir375@gmail.com",
+          "x-admin-secret": "smm_master_admin_mtasvir_secret_2026"
+        },
+        timeout: 15000
+      });
+      if (res.data?.success && Array.isArray(res.data.orders)) {
+        setRefillOrders(res.data.orders);
+        if (res.data.summary) setRefillSummary(res.data.summary);
+      }
+    } catch (e: any) {
+      toast.error(e.response?.data?.error || "Failed to load refill orders");
+    } finally {
+      setLoadingRefill(false);
+    }
+  };
+
+  const handleRunRefill = async (targetIds: string[], isBulk = false) => {
+    if (!targetIds || targetIds.length === 0) {
+      toast.info("Abhi koi eligible Likes/Followers order ready nahi hai.");
+      return;
+    }
+
+    if (isBulk) setRunningBulkRefill(true);
+    setRefillingOrderIds(prev => {
+      const next = new Set(prev);
+      targetIds.forEach(id => next.add(id));
+      return next;
+    });
+    if (isBulk) setLastBulkSummary(null);
+
+    try {
+      const aggSummary = { requested: 0, successCount: 0, skippedCooldown: 0, failedCount: 0 };
+      const allResults: any[] = [];
+
+      // Chunk in batches of 40 to prevent timeouts while staying fast
+      for (let i = 0; i < targetIds.length; i += 40) {
+        const chunkIds = targetIds.slice(i, i + 40);
+        const res = await axios.post(
+          formatApiUrl("/api/admin/refill-orders"),
+          {
+            orderIds: chunkIds,
+            categoryFilter: refillCategoryFilter,
+            adminEmail: user?.email || "mtasvir375@gmail.com",
+            adminSecret: "smm_master_admin_mtasvir_secret_2026"
+          },
+          {
+            headers: {
+              "x-admin-email": user?.email || "mtasvir375@gmail.com",
+              "x-admin-secret": "smm_master_admin_mtasvir_secret_2026"
+            },
+            timeout: 45000
+          }
+        );
+
+        if (res.data?.success) {
+          const s = res.data.summary || {};
+          aggSummary.requested += Number(s.requested || 0);
+          aggSummary.successCount += Number(s.successCount || 0);
+          aggSummary.skippedCooldown += Number(s.skippedCooldown || 0);
+          aggSummary.failedCount += Number(s.failedCount || 0);
+          if (Array.isArray(res.data.results)) allResults.push(...res.data.results);
+        }
+      }
+
+      const resultById = new Map<string, any>();
+      allResults.forEach((r) => {
+        if (r?.orderId) resultById.set(String(r.orderId), r);
+      });
+
+      setRefillResultsMap(prev => {
+        const next = { ...prev };
+        allResults.forEach((r) => {
+          if (r?.orderId) {
+            next[String(r.orderId)] = { status: r.status, message: r.message, refillId: r.refillId };
+          }
+        });
+        return next;
+      });
+
+      // Update local state immediately so already-refilled orders move to 24h cooldown without extra DB read
+      const COOLDOWN_24H_MS = 24 * 60 * 60 * 1000;
+      let newlyRefilled = 0;
+      setRefillOrders(prev =>
+        prev.map(ord => {
+          const r = resultById.get(String(ord.id));
+          if (r && r.status === "refilled") {
+            newlyRefilled++;
+            return {
+              ...ord,
+              canRefillNow: false,
+              cooldownRemainingMs: COOLDOWN_24H_MS,
+              lastRefillAt: r.lastRefillAt || new Date().toISOString(),
+              lastRefillId: r.refillId || ord.lastRefillId,
+              refillCount: Number(ord.refillCount || 0) + 1
+            };
+          }
+          return ord;
+        })
+      );
+
+      if (newlyRefilled > 0) {
+        setRefillSummary(prev => ({
+          ...prev,
+          eligibleNow: Math.max(0, prev.eligibleNow - newlyRefilled),
+          inCooldown: prev.inCooldown + newlyRefilled
+        }));
+      }
+
+      if (isBulk) setLastBulkSummary(aggSummary);
+
+      if (aggSummary.successCount > 0) {
+        toast.success(`Refill Sent: ${aggSummary.successCount} orders refilled!${aggSummary.skippedCooldown > 0 ? ` (${aggSummary.skippedCooldown} skipped - 24h cooldown)` : ""}`);
+      } else if (aggSummary.skippedCooldown > 0 && aggSummary.failedCount === 0) {
+        toast.info(`Sabhi ${aggSummary.skippedCooldown} orders abhi 24h cooldown mein hain.`);
+      } else {
+        toast.warning(`Refill check complete: ${aggSummary.failedCount} orders par provider ne refill allow nahi kiya.`);
+      }
+    } catch (e: any) {
+      toast.error(e.response?.data?.error || e.message || "Refill request failed");
+    } finally {
+      if (isBulk) setRunningBulkRefill(false);
+      setRefillingOrderIds(prev => {
+        const next = new Set(prev);
+        targetIds.forEach(id => next.delete(id));
+        return next;
+      });
+    }
+  };
+
   const fetchAdminWithdrawals = async () => {
     const res = await axios.get(formatApiUrl("/api/admin/withdrawals"), {
       headers: {
@@ -574,6 +726,8 @@ export default function Admin() {
       } else if (tab === "orders" && isAdmin) {
         const ordersList = await dbClient.getOrdersAdmin(50);
         setOrders(ordersList);
+      } else if (tab === "refill" && isAdmin) {
+        await fetchRefillOrders();
       } else if (tab === "deposits") {
         const depositsList = await dbClient.getDepositsAdmin(25);
         setDeposits(depositsList);
@@ -2012,6 +2166,10 @@ export default function Admin() {
           {isAdmin && (
             <>
               <TabsTrigger value="orders" className="rounded-xl px-6">Orders</TabsTrigger>
+              <TabsTrigger value="refill" className="rounded-xl px-6 flex items-center gap-1.5 font-bold">
+                <RefreshCw className="w-3.5 h-3.5 text-emerald-600" />
+                Refill Center
+              </TabsTrigger>
               <TabsTrigger value="users" className="rounded-xl px-6">Users</TabsTrigger>
               <TabsTrigger value="providers" className="rounded-xl px-6">Providers</TabsTrigger>
               <TabsTrigger value="settings" className="rounded-xl px-6">Settings</TabsTrigger>
@@ -2665,6 +2823,274 @@ export default function Admin() {
               </div>
             </>
           )}
+        </TabsContent>
+
+        <TabsContent value="refill" className="space-y-5">
+          {!fetchedTabs.has("refill") ? (
+            renderTabPlaceholder("refill", "Refill Center")
+          ) : (() => {
+            const q = refillSearch.trim().toLowerCase();
+            const filteredRefillOrders = refillOrders.filter((ord) => {
+              if (refillCategoryFilter === "likes" && ord.refillKind !== "likes") return false;
+              if (refillCategoryFilter === "followers" && ord.refillKind !== "followers") return false;
+              if (refillEligibilityFilter === "ready" && !ord.canRefillNow) return false;
+              if (refillEligibilityFilter === "cooldown" && ord.canRefillNow) return false;
+              if (q) {
+                const email = String(ord.userEmail || ord.user_email || "").toLowerCase();
+                const id = String(ord.id || "").toLowerCase();
+                const pId = String(ord.providerOrderId || ord.provider_order_id || "").toLowerCase();
+                const link = String(ord.targetLink || ord.link || "").toLowerCase();
+                const title = String(ord.title || "").toLowerCase();
+                return email.includes(q) || id.includes(q) || pId.includes(q) || link.includes(q) || title.includes(q);
+              }
+              return true;
+            });
+
+            const readyFilteredIds = filteredRefillOrders
+              .filter((o) => o.canRefillNow)
+              .map((o) => String(o.id));
+
+            const formatCooldown = (ms: number) => {
+              if (!ms || ms <= 0) return "Ready";
+              const hrs = Math.floor(ms / (60 * 60 * 1000));
+              const mins = Math.floor((ms % (60 * 60 * 1000)) / (60 * 1000));
+              return `${hrs}h ${mins}m left`;
+            };
+
+            return (
+              <>
+                <div className="bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl flex items-start gap-3">
+                  <RefreshCw className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                  <div className="text-[11px] text-emerald-900 leading-relaxed">
+                    <p className="font-bold">Likes & Followers Smart Refill Center (Views Excluded)</p>
+                    <p>
+                      Sirf <b>Completed Likes aur Followers</b> orders yahan dikhte hain. <b>Refill All</b> dabane par jo orders eligible honge unpar ek click mein refill lag jayega; jinhe 24 ghante pure nahi hue hain woh automatically skip ho jayenge (zero extra quota).
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <Card className="border shadow-sm bg-white rounded-2xl">
+                    <CardContent className="p-3.5">
+                      <p className="text-[10px] font-bold uppercase text-gray-400">Total (Likes + Followers)</p>
+                      <p className="text-xl font-black text-gray-900 mt-0.5">{refillSummary.total}</p>
+                      <p className="text-[10px] text-gray-500 mt-0.5">
+                        ❤️ {refillSummary.likesCount} Likes · 👥 {refillSummary.followersCount} Followers
+                      </p>
+                    </CardContent>
+                  </Card>
+                  <Card className="border border-emerald-200 shadow-sm bg-emerald-50/60 rounded-2xl">
+                    <CardContent className="p-3.5">
+                      <p className="text-[10px] font-bold uppercase text-emerald-700">Ready for Refill Now</p>
+                      <p className="text-xl font-black text-emerald-700 mt-0.5">{refillSummary.eligibleNow}</p>
+                      <p className="text-[10px] text-emerald-600 mt-0.5">Ek click mein refill lag jayega</p>
+                    </CardContent>
+                  </Card>
+                  <Card className="border border-amber-200 shadow-sm bg-amber-50/60 rounded-2xl">
+                    <CardContent className="p-3.5">
+                      <p className="text-[10px] font-bold uppercase text-amber-700">In 24h Cooldown</p>
+                      <p className="text-xl font-black text-amber-700 mt-0.5">{refillSummary.inCooldown}</p>
+                      <p className="text-[10px] text-amber-600 mt-0.5">24 ghante baad ready honge</p>
+                    </CardContent>
+                  </Card>
+                </div>
+
+                <div className="bg-white border rounded-2xl p-4 shadow-sm space-y-3">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {([
+                        { id: "all", label: "All (Likes & Followers)" },
+                        { id: "likes", label: "❤️ Likes Only" },
+                        { id: "followers", label: "👥 Followers Only" }
+                      ] as const).map((cat) => (
+                        <Button
+                          key={cat.id}
+                          size="sm"
+                          variant={refillCategoryFilter === cat.id ? "default" : "outline"}
+                          className="rounded-xl text-xs h-8 font-bold"
+                          onClick={() => setRefillCategoryFilter(cat.id)}
+                        >
+                          {cat.label}
+                        </Button>
+                      ))}
+
+                      <div className="h-5 w-px bg-gray-200 mx-1 hidden sm:block" />
+
+                      {([
+                        { id: "all", label: "All Status" },
+                        { id: "ready", label: "✅ Ready Now" },
+                        { id: "cooldown", label: "⏳ 24h Cooldown" }
+                      ] as const).map((st) => (
+                        <Button
+                          key={st.id}
+                          size="sm"
+                          variant={refillEligibilityFilter === st.id ? "secondary" : "ghost"}
+                          className={cn(
+                            "rounded-xl text-xs h-8 font-semibold",
+                            refillEligibilityFilter === st.id && "bg-slate-900 text-white hover:bg-slate-800"
+                          )}
+                          onClick={() => setRefillEligibilityFilter(st.id)}
+                        >
+                          {st.label}
+                        </Button>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={fetchRefillOrders}
+                        disabled={loadingRefill || runningBulkRefill}
+                        className="rounded-xl h-9 text-xs font-bold"
+                      >
+                        <RefreshCw className={cn("w-3.5 h-3.5 mr-1.5", loadingRefill && "animate-spin")} />
+                        Refresh
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => handleRunRefill(readyFilteredIds, true)}
+                        disabled={runningBulkRefill || loadingRefill || readyFilteredIds.length === 0}
+                        className="rounded-xl h-9 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+                      >
+                        <Zap className={cn("w-3.5 h-3.5 mr-1.5", runningBulkRefill && "animate-pulse")} />
+                        {runningBulkRefill
+                          ? "Sending Refills..."
+                          : `Refill All Eligible (${readyFilteredIds.length})`}
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+                    <Input
+                      placeholder="Search by service title, link, email, or provider order ID..."
+                      className="pl-9 pr-8 rounded-xl bg-gray-50"
+                      value={refillSearch}
+                      onChange={(e) => setRefillSearch(e.target.value)}
+                    />
+                    {refillSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setRefillSearch("")}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs font-bold"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+
+                  {lastBulkSummary && (
+                    <div className="p-3 rounded-xl bg-slate-900 text-white text-xs flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold">Last Bulk Refill Summary:</span>
+                      <div className="flex flex-wrap items-center gap-3 font-semibold">
+                        <span className="text-emerald-400">✅ Refilled: {lastBulkSummary.successCount}</span>
+                        <span className="text-amber-300">⏳ Cooldown Skipped: {lastBulkSummary.skippedCooldown}</span>
+                        <span className="text-rose-300">⚠️ Provider N/A: {lastBulkSummary.failedCount}</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {loadingRefill ? (
+                  <div className="text-center py-12 bg-white rounded-2xl border shadow-sm">
+                    <RefreshCw className="w-6 h-6 text-primary animate-spin mx-auto mb-2" />
+                    <p className="text-xs font-semibold text-gray-500">Loading Likes & Followers orders...</p>
+                  </div>
+                ) : filteredRefillOrders.length === 0 ? (
+                  <div className="text-center py-10 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+                    <p className="text-sm font-medium text-gray-500">No matching Likes or Followers orders found</p>
+                    <p className="text-xs text-gray-400 mt-1">Only Completed Likes/Followers orders with a Provider ID appear here</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {filteredRefillOrders.map((ord: any) => {
+                      const oId = String(ord.id);
+                      const isRowBusy = refillingOrderIds.has(oId);
+                      const rowResult = refillResultsMap[oId];
+                      return (
+                        <Card key={oId} className="border shadow-sm bg-white rounded-2xl overflow-hidden">
+                          <CardContent className="p-4 space-y-3">
+                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                              <div className="space-y-1 min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <Badge className={cn(
+                                    "border-none text-[10px] font-bold uppercase",
+                                    ord.refillKind === "followers" ? "bg-purple-100 text-purple-700" : "bg-rose-100 text-rose-700"
+                                  )}>
+                                    {ord.refillKind === "followers" ? "👥 Followers" : "❤️ Likes"}
+                                  </Badge>
+                                  <Badge className="bg-indigo-50 text-indigo-700 border border-indigo-100 font-mono text-[10px]">
+                                    Provider #{ord.providerOrderId || ord.provider_order_id}
+                                  </Badge>
+                                  {Number(ord.refillCount || 0) > 0 && (
+                                    <Badge className="bg-gray-100 text-gray-700 border-none text-[10px]">
+                                      Refilled {ord.refillCount}x
+                                    </Badge>
+                                  )}
+                                </div>
+                                <h3 className="font-bold text-sm text-gray-900 leading-snug">{ord.title || "Service Order"}</h3>
+                                <p className="text-[11px] text-gray-500">
+                                  User: <span className="font-semibold text-gray-700">{ord.userEmail || ord.userId || "Unknown"}</span> · Qty: <span className="font-bold text-gray-800">{ord.quantity}</span>
+                                </p>
+                                <p className="text-[10px] text-gray-400">
+                                  Ordered: {ord.createdAt ? new Date(ord.createdAt).toLocaleString() : ""}
+                                  {ord.lastRefillAt ? ` · Last Refill: ${new Date(ord.lastRefillAt).toLocaleString()}` : ""}
+                                </p>
+                              </div>
+
+                              <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
+                                {rowResult ? (
+                                  <Badge className={cn(
+                                    "border-none text-[10px] font-bold max-w-[220px] truncate",
+                                    rowResult.status === "refilled" && "bg-emerald-100 text-emerald-800",
+                                    rowResult.status === "cooldown" && "bg-amber-100 text-amber-800",
+                                    rowResult.status === "failed" && "bg-rose-100 text-rose-800"
+                                  )} title={rowResult.message}>
+                                    {rowResult.status === "refilled" ? "✅ " : rowResult.status === "cooldown" ? "⏳ " : "⚠️ "}
+                                    {rowResult.message}
+                                  </Badge>
+                                ) : ord.canRefillNow ? (
+                                  <Badge className="bg-emerald-100 text-emerald-700 border-none text-[10px] font-bold">
+                                    ✅ Ready for Refill
+                                  </Badge>
+                                ) : (
+                                  <Badge className="bg-amber-100 text-amber-700 border-none text-[10px] font-bold">
+                                    ⏳ {formatCooldown(ord.cooldownRemainingMs)}
+                                  </Badge>
+                                )}
+
+                                <Button
+                                  size="sm"
+                                  variant={ord.canRefillNow ? "default" : "outline"}
+                                  disabled={!ord.canRefillNow || isRowBusy || runningBulkRefill}
+                                  onClick={() => handleRunRefill([oId], false)}
+                                  className={cn(
+                                    "h-8 rounded-xl text-xs font-bold px-3",
+                                    ord.canRefillNow ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "text-gray-400"
+                                  )}
+                                >
+                                  <RefreshCw className={cn("w-3 h-3 mr-1.5", isRowBusy && "animate-spin")} />
+                                  {isRowBusy ? "Sending..." : ord.canRefillNow ? "Refill" : "Wait 24h"}
+                                </Button>
+                              </div>
+                            </div>
+
+                            {ord.targetLink && (
+                              <div className="bg-gray-50 px-2.5 py-1.5 rounded-lg border border-gray-100 text-[10px] text-gray-600 break-all">
+                                <span className="font-bold text-gray-400 uppercase mr-1.5">Link:</span>
+                                {ord.targetLink}
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </TabsContent>
 
         <TabsContent value="providers" className="space-y-8">

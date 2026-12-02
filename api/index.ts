@@ -3823,6 +3823,353 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ success: true, message: "Order deleted" });
     }
 
+    // 19.5 Admin Refill Center (Likes & Followers Only, Quota-Safe 24h Cooldown): /api/admin/refill-orders
+    if (pathname === "/api/admin/refill-orders") {
+      if (!isReqAdmin()) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
+
+      const REFILL_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+      const detectRefillCategory = (order: any): "likes" | "followers" | null => {
+        if (!order) return null;
+        const explicitType = String(order.type || order.serviceType || "").trim().toLowerCase();
+        const title = String(order.title || order.serviceTitle || "").toLowerCase();
+        const cat = String(order.category || "").toLowerCase();
+        const comboNames = Array.isArray(order.comboItems)
+          ? order.comboItems.map((c: any) => String(c?.name || "")).join(" ").toLowerCase()
+          : "";
+        const combined = `${title} ${cat} ${comboNames}`;
+        const isLike = explicitType === "likes" || explicitType === "like" || /likes?/i.test(combined);
+        const isFollower = explicitType === "followers" || explicitType === "follower" || /followers?/i.test(combined);
+        if (isFollower && !isLike) return "followers";
+        if (isLike && !isFollower) return "likes";
+        if (isFollower && isLike) return title.includes("follower") ? "followers" : "likes";
+        return null;
+      };
+
+      const isOrderValidForRefill = (order: any): { ok: boolean; kind: "likes" | "followers" | null; subIds: string[] } => {
+        const st = String(order?.status || "").trim().toLowerCase();
+        if (st !== "completed") return { ok: false, kind: null, subIds: [] };
+        const kind = detectRefillCategory(order);
+        if (!kind) return { ok: false, kind: null, subIds: [] };
+        const rawPId = String(order?.providerOrderId || order?.provider_order_id || "").trim();
+        if (!rawPId || rawPId === "PENDING" || rawPId === "SUCCESS" || rawPId === "SENT_NO_ID" || rawPId === "N/A") {
+          return { ok: false, kind, subIds: [] };
+        }
+        let subIds = rawPId
+          .split(/[|,]/)
+          .map((s) => s.replace(/^#/, "").trim())
+          .filter((s) => s.length > 0 && s !== "PENDING" && s !== "N/A");
+        // For combo orders containing both Views and Likes/Followers, target only Likes/Followers sub-items when aligned
+        if (Array.isArray(order.comboItems) && order.comboItems.length === subIds.length) {
+          const filtered = subIds.filter((_, idx) => {
+            const nm = String(order.comboItems[idx]?.name || "").toLowerCase();
+            return /likes?|followers?/i.test(nm);
+          });
+          if (filtered.length > 0) subIds = filtered;
+        }
+        return { ok: subIds.length > 0, kind, subIds };
+      };
+
+      const loadAllOrdersSingleQuery = async (): Promise<any[]> => {
+        const map = new Map<string, any>();
+        const client = getTursoClient();
+        if (client) {
+          const [docRes, ordRes] = await Promise.all([
+            client.execute("SELECT id, data FROM smm_documents WHERE collection = 'orders';").catch(() => null),
+            client.execute("SELECT id, user_id, service_id, link, quantity, charge, status, api_order_id, created_at, data FROM smm_orders;").catch(() => null)
+          ]);
+          if (docRes?.rows) {
+            for (const r of docRes.rows) {
+              try {
+                const parsed = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
+                if (parsed) {
+                  const id = String(parsed.id || r.id);
+                  map.set(id, { id, ...parsed });
+                }
+              } catch (e) {}
+            }
+          }
+          if (ordRes?.rows) {
+            for (const r of ordRes.rows) {
+              try {
+                let parsed: any = {};
+                if (typeof r.data === "string") { try { parsed = JSON.parse(r.data); } catch (e) {} }
+                const id = String(r.id || parsed.id);
+                if (!map.has(id)) {
+                  map.set(id, {
+                    id,
+                    userId: r.user_id || parsed.userId || "",
+                    serviceId: r.service_id || parsed.serviceId || "",
+                    targetLink: r.link || parsed.targetLink || "",
+                    quantity: Number(r.quantity || parsed.quantity || 0),
+                    totalPrice: Number(r.charge || parsed.totalPrice || 0),
+                    status: parsed.status || r.status || "Pending",
+                    providerOrderId: parsed.providerOrderId || r.api_order_id || "",
+                    createdAt: parsed.createdAt || r.created_at || new Date().toISOString(),
+                    ...parsed
+                  });
+                }
+              } catch (e) {}
+            }
+          }
+        }
+        return Array.from(map.values());
+      };
+
+      if (req.method === "GET") {
+        const catFilter = String(req.query?.category || "all").toLowerCase();
+        const limitNum = Math.min(parseInt(String(req.query?.limit || "200"), 10) || 200, 500);
+        const now = Date.now();
+
+        const allOrders = await loadAllOrdersSingleQuery();
+        const eligibleList: any[] = [];
+        let likesCount = 0;
+        let followersCount = 0;
+        let eligibleNow = 0;
+        let inCooldown = 0;
+
+        for (const ord of allOrders) {
+          const check = isOrderValidForRefill(ord);
+          if (!check.ok || !check.kind) continue;
+
+          if (check.kind === "likes") likesCount++;
+          else if (check.kind === "followers") followersCount++;
+
+          if (catFilter === "likes" && check.kind !== "likes") continue;
+          if (catFilter === "followers" && check.kind !== "followers") continue;
+
+          const lastMs = ord.lastRefillAt ? new Date(ord.lastRefillAt).getTime() : 0;
+          const elapsed = lastMs > 0 && !isNaN(lastMs) ? now - lastMs : Infinity;
+          const canRefillNow = elapsed >= REFILL_COOLDOWN_MS;
+          const cooldownRemainingMs = canRefillNow ? 0 : Math.max(0, REFILL_COOLDOWN_MS - elapsed);
+
+          if (canRefillNow) eligibleNow++;
+          else inCooldown++;
+
+          eligibleList.push({
+            ...ord,
+            refillKind: check.kind,
+            canRefillNow,
+            cooldownRemainingMs
+          });
+        }
+
+        eligibleList.sort((a, b) => new Date(b.createdAt || b.created_at || 0).getTime() - new Date(a.createdAt || a.created_at || 0).getTime());
+
+        return res.status(200).json({
+          success: true,
+          orders: eligibleList.slice(0, limitNum),
+          summary: {
+            total: eligibleList.length,
+            eligibleNow,
+            inCooldown,
+            likesCount,
+            followersCount
+          }
+        });
+      }
+
+      if (req.method === "POST") {
+        const { orderIds, categoryFilter = "all" } = body || {};
+        const reqIdsSet = Array.isArray(orderIds) && orderIds.length > 0
+          ? new Set(orderIds.map((id: any) => String(id)))
+          : null;
+
+        const allOrders = await loadAllOrdersSingleQuery();
+        const targetOrders = allOrders.filter((ord) => {
+          if (reqIdsSet && !reqIdsSet.has(String(ord.id))) return false;
+          const check = isOrderValidForRefill(ord);
+          if (!check.ok || !check.kind) return false;
+          if (!reqIdsSet && categoryFilter === "likes" && check.kind !== "likes") return false;
+          if (!reqIdsSet && categoryFilter === "followers" && check.kind !== "followers") return false;
+          return true;
+        }).slice(0, 60);
+
+        const now = Date.now();
+        const nowIso = new Date(now).toISOString();
+        const credCache = new Map<string, { apiUrl: string; apiKey: string }>();
+        const client = getTursoClient();
+
+        const results: Array<{
+          orderId: string;
+          providerOrderId: string;
+          title: string;
+          refillKind: string;
+          status: "refilled" | "cooldown" | "failed";
+          refillId?: string;
+          message: string;
+          lastRefillAt?: string;
+        }> = [];
+
+        let successCount = 0;
+        let skippedCooldown = 0;
+        let failedCount = 0;
+
+        const processOneOrder = async (ord: any) => {
+          const check = isOrderValidForRefill(ord);
+          const oId = String(ord.id);
+          const pIdStr = String(ord.providerOrderId || ord.provider_order_id || "");
+          const kind = check.kind || "likes";
+
+          const lastMs = ord.lastRefillAt ? new Date(ord.lastRefillAt).getTime() : 0;
+          const elapsed = lastMs > 0 && !isNaN(lastMs) ? now - lastMs : Infinity;
+          if (elapsed < REFILL_COOLDOWN_MS) {
+            const remMs = REFILL_COOLDOWN_MS - elapsed;
+            const hrs = Math.floor(remMs / (60 * 60 * 1000));
+            const mins = Math.floor((remMs % (60 * 60 * 1000)) / (60 * 1000));
+            skippedCooldown++;
+            results.push({
+              orderId: oId,
+              providerOrderId: pIdStr,
+              title: ord.title || "Order",
+              refillKind: kind,
+              status: "cooldown",
+              message: `24h cooldown (${hrs}h ${mins}m remaining)`,
+              lastRefillAt: ord.lastRefillAt
+            });
+            return;
+          }
+
+          const cacheKey = String(ord.providerId || ord.courseId || ord.serviceId || "default");
+          let creds = credCache.get(cacheKey);
+          if (!creds) {
+            creds = await resolveProviderCredentialsForOrder(ord);
+            credCache.set(cacheKey, creds);
+          }
+
+          let acceptedCount = 0;
+          let lastRefId = "";
+          let lastErrMsg = "";
+          let hitProviderCooldown = false;
+
+          for (const subId of check.subIds) {
+            const params = new URLSearchParams();
+            params.append("key", creds.apiKey);
+            params.append("action", "refill");
+            params.append("order", subId);
+
+            let provRes: any = null;
+            try {
+              provRes = await axios.post(creds.apiUrl, params.toString(), {
+                headers: {
+                  "Content-Type": "application/x-www-form-urlencoded",
+                  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+                },
+                timeout: 8000
+              });
+            } catch (postErr: any) {
+              try {
+                const sep = creds.apiUrl.includes("?") ? "&" : "?";
+                provRes = await axios.get(`${creds.apiUrl}${sep}${params.toString()}`, {
+                  headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" },
+                  timeout: 8000
+                });
+              } catch (getErr: any) {
+                lastErrMsg = getErr?.response?.data?.error || getErr?.message || postErr?.message || "Provider connection error";
+              }
+            }
+
+            let resData = provRes?.data;
+            if (typeof resData === "string") {
+              try { resData = JSON.parse(resData); } catch (e) {}
+            }
+
+            const errStr = resData?.error ? String(resData.error) : (resData?.message && resData?.success === false ? String(resData.message) : "");
+            const refillVal = resData?.refill;
+            const isAccepted = !errStr && (
+              (refillVal !== undefined && refillVal !== null && refillVal !== false && String(refillVal) !== "false" && String(refillVal) !== "0") ||
+              resData?.status !== undefined ||
+              resData?.success === true
+            );
+
+            if (isAccepted) {
+              acceptedCount++;
+              if (refillVal !== undefined && refillVal !== null && refillVal !== true) {
+                lastRefId = String(refillVal);
+              }
+            } else {
+              const reason = errStr || resData?.message || "Provider did not accept refill";
+              lastErrMsg = reason;
+              if (/already|wait\s*24|24\s*hour|cooldown|too\s*(soon|early)|in\s*progress|pending/i.test(reason)) {
+                hitProviderCooldown = true;
+              }
+            }
+          }
+
+          if (acceptedCount > 0) {
+            successCount++;
+            const updatedOrder = {
+              ...ord,
+              id: oId,
+              lastRefillAt: nowIso,
+              ...(lastRefId ? { lastRefillId: lastRefId } : {}),
+              refillCount: Number(ord.refillCount || 0) + 1,
+              lastRefillStatus: "Refill Requested",
+              updatedAt: nowIso
+            };
+            setLocalDoc("orders", oId, updatedOrder);
+            await setTursoDoc("orders", oId, updatedOrder).catch(() => {});
+            if (client) {
+              await client.execute({
+                sql: `UPDATE smm_orders SET data = ? WHERE id = ?;`,
+                args: [JSON.stringify(updatedOrder), oId]
+              }).catch(() => {});
+            }
+            results.push({
+              orderId: oId,
+              providerOrderId: pIdStr,
+              title: ord.title || "Order",
+              refillKind: kind,
+              status: "refilled",
+              ...(lastRefId ? { refillId: lastRefId } : {}),
+              message: lastRefId ? `Refill sent (Refill ID: #${lastRefId})` : "Refill requested successfully",
+              lastRefillAt: nowIso
+            });
+          } else if (hitProviderCooldown) {
+            skippedCooldown++;
+            results.push({
+              orderId: oId,
+              providerOrderId: pIdStr,
+              title: ord.title || "Order",
+              refillKind: kind,
+              status: "cooldown",
+              message: lastErrMsg || "Wait 24h (Provider cooldown)"
+            });
+          } else {
+            failedCount++;
+            results.push({
+              orderId: oId,
+              providerOrderId: pIdStr,
+              title: ord.title || "Order",
+              refillKind: kind,
+              status: "failed",
+              message: lastErrMsg || "Provider: Refill not available for this order"
+            });
+          }
+        };
+
+        // Process in safe concurrency batches of 5 to avoid timeouts or rate-limit spikes
+        for (let i = 0; i < targetOrders.length; i += 5) {
+          const chunk = targetOrders.slice(i, i + 5);
+          await Promise.allSettled(chunk.map((o) => processOneOrder(o)));
+        }
+
+        return res.status(200).json({
+          success: true,
+          summary: {
+            requested: targetOrders.length,
+            successCount,
+            skippedCooldown,
+            failedCount
+          },
+          results
+        });
+      }
+
+      return res.status(405).json({ success: false, error: "Method not allowed" });
+    }
+
     // 20. Admin Payment Intents: /api/admin/payment-intents
     if (pathname === "/api/admin/payment-intents") {
       if (!isReqAdmin()) {
