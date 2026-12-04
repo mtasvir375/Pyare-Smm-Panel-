@@ -14,14 +14,17 @@ import { formatApiUrl } from "@/lib/apiConfig";
 import axios from "axios";
 import { toast } from "sonner";
 
+const ORDERS_PAGE_SIZE = 25;
+
 export default function Dashboard() {
   const { user, userProfile, loading: authLoading, refreshUserProfile, updateUserProfileLocal } = useAuth();
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [checkingStatus, setCheckingStatus] = useState(false);
+  const [hasMoreOrders, setHasMoreOrders] = useState(false);
+  const [loadingMoreOrders, setLoadingMoreOrders] = useState(false);
   const statusIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const lastCheckedRef = useRef<number>(0);
-  const [renderLimit] = useState(10);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [viewMode, setViewMode] = useState<'orders' | 'payments'>('orders');
   const [userDeposits, setUserDeposits] = useState<any[]>([]);
@@ -212,7 +215,7 @@ export default function Dashboard() {
           try {
             const parsed = JSON.parse(cachedData);
             if (Array.isArray(parsed) && parsed.length > 0) {
-              initialOrders = parseOrdersList(parsed);
+              initialOrders = parseOrdersList(parsed).slice(0, ORDERS_PAGE_SIZE);
               if (isMounted && initialOrders.length > 0) {
                 setOrders(initialOrders);
                 setLoading(false);
@@ -225,25 +228,28 @@ export default function Dashboard() {
 
         // 2. If browser cache is cleared, load immediately from userProfile
         if (initialOrders.length === 0 && userProfile && Array.isArray((userProfile as any).latestOrders) && (userProfile as any).latestOrders.length > 0) {
-          initialOrders = parseOrdersList((userProfile as any).latestOrders);
+          initialOrders = parseOrdersList((userProfile as any).latestOrders).slice(0, ORDERS_PAGE_SIZE);
           if (isMounted && initialOrders.length > 0) {
             setOrders(initialOrders);
             setLoading(false);
           }
         }
 
-        // 3. Always fetch all permanent orders from Turso database to guarantee full permanent history
+        // 3. Fetch only latest 25 (+1 probe to detect View More) from Turso DB so quota is preserved
         try {
-          const fetched = await dbClient.getUserOrders(user.uid, 100, user.email || undefined);
+          const fetched = await dbClient.getUserOrders(user.uid, ORDERS_PAGE_SIZE + 1, user.email || undefined, 0);
           if (Array.isArray(fetched) && isMounted) {
-            const combined = [...initialOrders, ...fetched];
-            const freshParsed = parseOrdersList(combined);
+            const moreAvailable = fetched.length > ORDERS_PAGE_SIZE;
+            setHasMoreOrders(moreAvailable);
 
-            setOrders(freshParsed);
+            // Include newly placed local orders from initialOrders if any not yet in fetched, but cap to latest 25
+            const mergedLatest = parseOrdersList([...initialOrders.slice(0, 5), ...fetched]).slice(0, ORDERS_PAGE_SIZE);
+
+            setOrders(mergedLatest);
             setLoading(false);
 
-            // Update local/session cache with complete list
-            const jsonStr = JSON.stringify(freshParsed);
+            // Keep browser cache capped at latest 25 orders so subsequent opens stay fast and bounded
+            const jsonStr = JSON.stringify(mergedLatest);
             const nowStr = Date.now().toString();
             const keysToSave = [uidKey];
             if (emailKey) keysToSave.push(emailKey);
@@ -256,19 +262,6 @@ export default function Dashboard() {
                 sessionStorage.setItem(`${k}_time`, nowStr);
               } catch (storageErr) {}
             });
-
-            // Auto-sync live provider statuses for active or recent unrefunded canceled/refunded orders
-            const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
-            const hasActive = freshParsed.some((o: any) => {
-              const st = (o.status || "").toLowerCase();
-              const pId = String(o.providerOrderId || o.provider_order_id || "").trim();
-              const needsStatusSync = pId && !["pending", "n/a", "success", "sent_no_id"].includes(pId.toLowerCase()) && !["completed", "complete", "canceled", "cancelled", "refunded", "partial", "failed"].includes(st);
-              const needsRefundSync = ["canceled", "cancelled", "refunded", "partial"].includes(st) && !o.balanceRefunded && Number(o.totalPrice || o.total_price || 0) > 0 && getTimestampMs(o.createdAt || o.created_at) > thirtyDaysAgo;
-              return needsStatusSync || needsRefundSync;
-            });
-            if (hasActive) {
-              checkOrdersStatus(false, freshParsed);
-            }
           }
         } catch (serverErr) {
           console.warn("[DASHBOARD] Notice while fetching orders:", serverErr);
@@ -286,13 +279,43 @@ export default function Dashboard() {
     fetchOrders();
 
     return () => { isMounted = false; };
-  }, [user, renderLimit, refreshTrigger]);
+  }, [user, refreshTrigger]);
+
+  const handleLoadMoreOrders = async () => {
+    if (!user || loadingMoreOrders || !hasMoreOrders) return;
+    setLoadingMoreOrders(true);
+    try {
+      const nextChunk = await dbClient.getUserOrders(user.uid, ORDERS_PAGE_SIZE + 1, user.email || undefined, orders.length);
+      if (Array.isArray(nextChunk)) {
+        const moreAvailable = nextChunk.length > ORDERS_PAGE_SIZE;
+        setHasMoreOrders(moreAvailable);
+        const trimmedNext = nextChunk.slice(0, ORDERS_PAGE_SIZE);
+
+        setOrders((prev) => {
+          const map = new Map<string, any>();
+          [...prev, ...trimmedNext].forEach((order) => {
+            if (!order) return;
+            const pId = order.providerOrderId || order.provider_order_id;
+            const key = String(order.id || pId || order.createdAt || order.created_at || "");
+            if (key) map.set(key, order);
+          });
+          const merged = Array.from(map.values());
+          merged.sort((a, b) => getTimestampMs(b.createdAt || b.created_at) - getTimestampMs(a.createdAt || a.created_at));
+          return merged;
+        });
+      }
+    } catch (err) {
+      toast.error("Could not load older orders right now.");
+    } finally {
+      setLoadingMoreOrders(false);
+    }
+  };
 
   const persistOrdersCache = (list: any[]) => {
     if (!user || !Array.isArray(list)) return;
     const uidKey = `orders_${user.uid}`;
     const emailKey = user.email ? `orders_${user.email.toLowerCase()}` : null;
-    const jsonStr = JSON.stringify(list);
+    const jsonStr = JSON.stringify(list.slice(0, ORDERS_PAGE_SIZE));
     const nowStr = Date.now().toString();
     [uidKey, emailKey].filter(Boolean).forEach((k) => {
       try {
@@ -313,7 +336,7 @@ export default function Dashboard() {
       return;
     }
 
-    const thirtyDaysAgo = now - 30 * 24 * 60 * 60 * 1000;
+    const sevenDaysAgo = now - 7 * 24 * 60 * 60 * 1000;
     const ordersToProcess = sourceList
       .filter((order: any) => {
         const currentStatus = (order?.status || "").toLowerCase();
@@ -325,11 +348,12 @@ export default function Dashboard() {
         const needsRefundSync =
           ["canceled", "cancelled", "refunded", "partial"].includes(currentStatus) &&
           !order?.balanceRefunded &&
+          !order?.refundChecked &&
           Number(order?.totalPrice || order?.total_price || 0) > 0 &&
-          getTimestampMs(order?.createdAt || order?.created_at) > thirtyDaysAgo;
+          getTimestampMs(order?.createdAt || order?.created_at) > sevenDaysAgo;
         return needsStatusSync || needsRefundSync;
       })
-      .slice(0, 30);
+      .slice(0, 25);
 
     if (ordersToProcess.length === 0) {
       if (force) {
@@ -412,10 +436,12 @@ export default function Dashboard() {
           toast.success(`Order canceled/partial — ₹${refundedTotal.toFixed(2)} aapke wallet me wapas aa gaya!`);
         }
       } else if (force && user) {
-        const fresh = await dbClient.getUserOrders(user.uid, 100, user.email || undefined);
+        const fresh = await dbClient.getUserOrders(user.uid, ORDERS_PAGE_SIZE + 1, user.email || undefined, 0);
         if (Array.isArray(fresh) && fresh.length > 0) {
-          setOrders(fresh);
-          persistOrdersCache(fresh);
+          setHasMoreOrders(fresh.length > ORDERS_PAGE_SIZE);
+          const page = fresh.slice(0, ORDERS_PAGE_SIZE);
+          setOrders(page);
+          persistOrdersCache(page);
         }
       }
     } catch (error) {
@@ -425,7 +451,7 @@ export default function Dashboard() {
     }
   };
 
-  // Poll active (non-terminal) orders every 20s only while user is viewing Orders tab
+  // Poll ONLY active (non-terminal) orders every 30s while user is viewing Orders tab
   useEffect(() => {
     if (statusIntervalRef.current) {
       clearInterval(statusIntervalRef.current);
@@ -448,7 +474,7 @@ export default function Dashboard() {
     statusIntervalRef.current = setInterval(() => {
       if (typeof document !== "undefined" && (document.hidden || document.visibilityState === "hidden")) return;
       checkOrdersStatus(false);
-    }, 20000);
+    }, 30000);
 
     return () => {
       if (statusIntervalRef.current) {
@@ -743,6 +769,28 @@ export default function Dashboard() {
             </Card>
           </motion.div>
         ))}
+
+        {hasMoreOrders && (
+          <div className="pt-2 flex justify-center">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleLoadMoreOrders}
+              disabled={loadingMoreOrders}
+              className="rounded-xl px-5 py-2 text-xs font-bold border-gray-200 bg-white hover:bg-gray-50 text-gray-700 shadow-sm"
+            >
+              {loadingMoreOrders ? (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                  Loading...
+                </>
+              ) : (
+                "View More"
+              )}
+            </Button>
+          </div>
+        )}
       </div>
     );
   };

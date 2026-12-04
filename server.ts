@@ -2622,7 +2622,8 @@ export async function startServer() {
   app.get("/api/user-orders/:userId", async (req, res) => {
     const { userId } = req.params;
     const qEmail = String(req.query.email || req.query.userEmail || "").trim().toLowerCase();
-    const limitCount = Math.min(parseInt(req.query.limit as string) || 50, 100);
+    const limitCount = Math.min(Math.max(parseInt(req.query.limit as string) || 25, 1), 100);
+    const offsetCount = Math.max(parseInt(req.query.offset as string) || 0, 0);
     
     // Add super strict validation for invalid or placeholder user IDs
     if ((!userId || userId === "undefined" || userId === "null" || userId === "placeholder" || userId.trim() === "") && !qEmail) {
@@ -2632,22 +2633,28 @@ export async function startServer() {
     try {
       const ordersMap = new Map<string, any>();
       const client = getTursoClient();
+      const fetchWindow = Math.min(Math.max(limitCount + offsetCount + 2, 27), 500);
+      const hasUid = Boolean(userId && userId !== "undefined" && userId !== "null");
+      const hasEmail = Boolean(qEmail);
 
-      // 1. Fetch from Turso database smm_documents (collection = 'orders') & smm_orders using indexed user filters
+      // 1. Fetch from Turso database smm_documents (collection = 'orders') & smm_orders using ordered indexed user filters
       if (client) {
         try {
-          const docSubQ: string[] = [];
+          const docBranches: string[] = [];
           const docArgs: any[] = [];
-          if (userId && userId !== "undefined" && userId !== "null") {
-            docSubQ.push(`SELECT id, data FROM smm_documents WHERE collection = 'orders' AND json_extract(data, '$.userId') = ?`);
-            docArgs.push(userId);
+          if (hasUid) {
+            docBranches.push(`SELECT id, data FROM smm_documents WHERE collection = 'orders' AND json_extract(data, '$.userId') = ? ORDER BY COALESCE(json_extract(data, '$.createdAt'), updated_at) DESC LIMIT ?`);
+            docArgs.push(userId, fetchWindow);
           }
-          if (qEmail) {
-            docSubQ.push(`SELECT id, data FROM smm_documents WHERE collection = 'orders' AND lower(json_extract(data, '$.userEmail')) = ?`);
-            docArgs.push(qEmail);
+          if (hasEmail) {
+            docBranches.push(`SELECT id, data FROM smm_documents WHERE collection = 'orders' AND lower(json_extract(data, '$.userEmail')) = ? ORDER BY COALESCE(json_extract(data, '$.createdAt'), updated_at) DESC LIMIT ?`);
+            docArgs.push(qEmail, fetchWindow);
           }
-          if (docSubQ.length > 0) {
-            const result = await client.execute({ sql: `${docSubQ.join(" UNION ")} LIMIT 200;`, args: docArgs });
+          if (docBranches.length > 0) {
+            const docSql = docBranches.length === 1
+              ? `${docBranches[0]};`
+              : `${docBranches.map((b) => `SELECT id, data FROM (${b})`).join(" UNION ")};`;
+            const result = await client.execute({ sql: docSql, args: docArgs });
             if (result?.rows) {
               for (const r of result.rows) {
                 try {
@@ -2659,11 +2666,22 @@ export async function startServer() {
               }
             }
           }
-          if (userId && userId !== "undefined" && userId !== "null") {
-            const ordRows = await client.execute({
-              sql: `SELECT id, user_id, service_id, link, quantity, charge, status, api_order_id, created_at, data FROM smm_orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 150;`,
-              args: [userId]
-            }).catch(() => null);
+
+          const ordBranches: string[] = [];
+          const ordArgs: any[] = [];
+          if (hasUid) {
+            ordBranches.push(`SELECT id, user_id, service_id, link, quantity, charge, status, api_order_id, created_at, data FROM smm_orders WHERE user_id = ? ORDER BY created_at DESC LIMIT ?`);
+            ordArgs.push(userId, fetchWindow);
+          }
+          if (hasEmail) {
+            ordBranches.push(`SELECT id, user_id, service_id, link, quantity, charge, status, api_order_id, created_at, data FROM smm_orders WHERE lower(json_extract(data, '$.userEmail')) = ? ORDER BY created_at DESC LIMIT ?`);
+            ordArgs.push(qEmail, fetchWindow);
+          }
+          if (ordBranches.length > 0) {
+            const ordSql = ordBranches.length === 1
+              ? `${ordBranches[0]};`
+              : `${ordBranches.map((b) => `SELECT id, user_id, service_id, link, quantity, charge, status, api_order_id, created_at, data FROM (${b})`).join(" UNION ")};`;
+            const ordRows = await client.execute({ sql: ordSql, args: ordArgs }).catch(() => null);
             if (ordRows?.rows) {
               for (const r of ordRows.rows) {
                 try {
@@ -2693,8 +2711,8 @@ export async function startServer() {
         }
       }
 
-      // 2. Also check User Profile latestOrders
-      if (userId && userId !== "undefined" && userId !== "null") {
+      // 2. Check User Profile latestOrders & in-memory recent cache only on first page (offset === 0)
+      if (offsetCount === 0 && hasUid) {
         try {
           const uDoc = await getDocSafe("users", userId);
           const uData = uDoc?.data ? uDoc.data() : uDoc;
@@ -2711,8 +2729,7 @@ export async function startServer() {
         } catch (uErr) {}
       }
 
-      // 3. Also check serverCache.latestOrders and serverCache.orders
-      if (serverCache.orders.size > 0 || serverCache.latestOrders.length > 0) {
+      if (offsetCount === 0 && (serverCache.orders.size > 0 || serverCache.latestOrders.length > 0)) {
         const memoryOrders = [
           ...Array.from(serverCache.orders.values()).map((o: any) => o.data || o),
           ...serverCache.latestOrders
@@ -2721,8 +2738,8 @@ export async function startServer() {
           if (!item) return;
           const orderUserId = item.userId || item.user_id;
           const orderEmail = String(item.userEmail || item.user_email || "").trim().toLowerCase();
-          const matchesId = userId && userId !== "undefined" && userId !== "null" && orderUserId === userId;
-          const matchesEmail = qEmail && orderEmail && orderEmail === qEmail;
+          const matchesId = hasUid && orderUserId === userId;
+          const matchesEmail = hasEmail && orderEmail && orderEmail === qEmail;
           if (matchesId || matchesEmail) {
             const key = String(item.id || item.providerOrderId || "");
             if (key && !ordersMap.has(key)) {
@@ -2730,28 +2747,6 @@ export async function startServer() {
             }
           }
         });
-      }
-
-      // Auto-sync any pending/processing/in-progress orders with providerOrderId instantly (batches of 5) & merge in-place
-      const preFetchedOrders = Array.from(ordersMap.values());
-      const thirtyDaysAgoServer = Date.now() - 30 * 24 * 60 * 60 * 1000;
-      const pendingOrdersToSync = preFetchedOrders.filter((o: any) => {
-        const st = String(o.status || "").toLowerCase();
-        const pId = String(o.providerOrderId || o.provider_order_id || "").trim();
-        const needsSync = (st === "pending" || st === "processing" || st === "in progress") && pId && !["pending", "n/a", "success", "sent_no_id"].includes(pId.toLowerCase());
-        const needsRefund = ["canceled", "cancelled", "refunded", "partial"].includes(st) && !o.balanceRefunded && Number(o.totalPrice || o.total_price || o.charge || 0) > 0 && new Date(o.createdAt || o.created_at || 0).getTime() > thirtyDaysAgoServer;
-        return needsSync || needsRefund;
-      }).slice(0, 25);
-      if (pendingOrdersToSync.length > 0) {
-        for (let i = 0; i < pendingOrdersToSync.length; i += 5) {
-          const chunk = pendingOrdersToSync.slice(i, i + 5);
-          const syncResChunk = await Promise.allSettled(chunk.map((o: any) => syncOrderStatusServer(String(o.id || o.orderId), req.headers.authorization as string)));
-          syncResChunk.forEach((r) => {
-            if (r.status === "fulfilled" && r.value?.order?.id) {
-              ordersMap.set(String(r.value.order.id), r.value.order);
-            }
-          });
-        }
       }
 
       const allOrders = Array.from(ordersMap.values()).map(item => {
@@ -2776,7 +2771,37 @@ export async function startServer() {
       });
 
       validOrders.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-      return res.json(validOrders.slice(0, limitCount));
+      let pagedOrders = validOrders.slice(offsetCount, offsetCount + limitCount);
+
+      // Sync ONLY active non-terminal (or <7d unchecked refund) orders on first page (offset === 0)
+      if (offsetCount === 0 && pagedOrders.length > 0) {
+        const sevenDaysAgoServer = Date.now() - 7 * 24 * 60 * 60 * 1000;
+        const pendingOrdersToSync = pagedOrders.filter((o: any) => {
+          const st = String(o.status || "").toLowerCase();
+          const pId = String(o.providerOrderId || o.provider_order_id || "").trim();
+          const needsSync = !["completed", "complete", "canceled", "cancelled", "refunded", "partial", "failed"].includes(st) && pId && !["pending", "n/a", "success", "sent_no_id"].includes(pId.toLowerCase());
+          const needsRefund = ["canceled", "cancelled", "refunded", "partial"].includes(st) && !o.balanceRefunded && !o.refundChecked && Number(o.totalPrice || o.total_price || o.charge || 0) > 0 && new Date(o.createdAt || o.created_at || 0).getTime() > sevenDaysAgoServer;
+          return needsSync || needsRefund;
+        }).slice(0, 25);
+
+        if (pendingOrdersToSync.length > 0) {
+          const updatedById = new Map<string, any>();
+          for (let i = 0; i < pendingOrdersToSync.length; i += 5) {
+            const chunk = pendingOrdersToSync.slice(i, i + 5);
+            const syncResChunk = await Promise.allSettled(chunk.map((o: any) => syncOrderStatusServer(o, req.headers.authorization as string)));
+            syncResChunk.forEach((r) => {
+              if (r.status === "fulfilled" && r.value?.order?.id) {
+                updatedById.set(String(r.value.order.id), r.value.order);
+              }
+            });
+          }
+          if (updatedById.size > 0) {
+            pagedOrders = pagedOrders.map((o: any) => (o?.id && updatedById.has(String(o.id)) ? updatedById.get(String(o.id)) : o));
+          }
+        }
+      }
+
+      return res.json(pagedOrders);
     } catch (apiErr: any) {
       console.error("[API] Failed to get user orders:", userId, apiErr.message);
       return res.status(500).json({ error: "Failed to fetch orders" });
@@ -8637,10 +8662,19 @@ export async function startServer() {
 
   const memServerOrderLastSyncCheck = (globalThis as any).__smmServerOrderLastSyncCheck || ((globalThis as any).__smmServerOrderLastSyncCheck = new Map<string, number>());
 
-  const syncOrderStatusServer = async (orderId: string, authHeader?: string, forceSync = false) => {
-    const oS = await getDocSafe("orders", orderId);
-    let order = oS?.exists ? oS.data() : null;
+  const syncOrderStatusServer = async (orderOrId: string | any, authHeader?: string, forceSync = false) => {
+    const orderId = typeof orderOrId === "string" ? orderOrId : String(orderOrId?.id || orderOrId?.orderId || "");
+    if (!orderId) return { success: false, notFound: true, error: "Order not found" };
+
     const tursoClient = getTursoClient();
+    let order = (typeof orderOrId === "object" && orderOrId?.id && (orderOrId?.providerOrderId || orderOrId?.provider_order_id))
+      ? orderOrId
+      : null;
+
+    if (!order) {
+      const oS = await getDocSafe("orders", orderId);
+      order = oS?.exists ? oS.data() : null;
+    }
 
     if (!order && tursoClient) {
       try {
@@ -8672,7 +8706,7 @@ export async function startServer() {
       const oUid = String(orderObj.userId || orderObj.user_id || "").trim();
       if (!oUid) return { refunded: false, amount: 0 };
 
-      if (orderObj.balanceRefunded === true || Number(orderObj.refundedAmount || 0) > 0 || memServerRefundLocks.has(oId)) {
+      if (orderObj.balanceRefunded === true || orderObj.refundChecked === true || Number(orderObj.refundedAmount || 0) > 0 || memServerRefundLocks.has(oId)) {
         return { refunded: false, amount: 0 };
       }
 
@@ -8691,7 +8725,18 @@ export async function startServer() {
         }
       }
 
-      if (refundAmt <= 0) return { refunded: false, amount: 0 };
+      if (refundAmt <= 0) {
+        if (!orderObj.refundChecked) {
+          const checkedNow = new Date().toISOString();
+          const checkedOrd = { ...orderObj, refundChecked: true, updatedAt: checkedNow, id: oId };
+          await updateDocSafe("orders", oId, { refundChecked: true, updatedAt: checkedNow });
+          if (tursoClient) {
+            await tursoClient.execute({ sql: `UPDATE smm_orders SET data = ? WHERE id = ?;`, args: [JSON.stringify(checkedOrd), oId] }).catch(() => {});
+          }
+          return { refunded: false, amount: 0, order: checkedOrd };
+        }
+        return { refunded: false, amount: 0 };
+      }
 
       const nowIso = new Date().toISOString();
       if (tursoClient) {
@@ -8708,6 +8753,12 @@ export async function startServer() {
           });
           if (!lockRes || lockRes.rowsAffected === 0) {
             memServerRefundLocks.add(oId);
+            if (!orderObj.balanceRefunded || !orderObj.refundChecked) {
+              const healedOrd = { ...orderObj, balanceRefunded: true, refundChecked: true, updatedAt: nowIso, id: oId };
+              await updateDocSafe("orders", oId, { balanceRefunded: true, refundChecked: true, updatedAt: nowIso });
+              await tursoClient.execute({ sql: `UPDATE smm_orders SET data = ? WHERE id = ?;`, args: [JSON.stringify(healedOrd), oId] }).catch(() => {});
+              return { refunded: false, amount: 0, order: healedOrd };
+            }
             return { refunded: false, amount: 0 };
           }
         } catch (e) {}
@@ -8721,6 +8772,7 @@ export async function startServer() {
       const refundFields = {
         status: normalizeProviderStatusServer(nextStatus) || nextStatus,
         balanceRefunded: true,
+        refundChecked: true,
         refundedAmount: refundAmt,
         refundedAt: nowIso,
         updatedAt: nowIso
@@ -8765,11 +8817,14 @@ export async function startServer() {
     if (terminalStatuses.includes(currentStatus.toLowerCase())) {
       const normalizedCur = normalizeProviderStatusServer(currentStatus) || currentStatus;
       const createdMs = new Date(order.createdAt || order.created_at || 0).getTime();
-      const isRecent = !isNaN(createdMs) && Date.now() - createdMs < 30 * 24 * 60 * 60 * 1000;
-      if (isRecent && !order.balanceRefunded && ["canceled", "cancelled", "refunded", "partial"].includes(currentStatus.toLowerCase())) {
+      const isRecent = !isNaN(createdMs) && Date.now() - createdMs < 7 * 24 * 60 * 60 * 1000;
+      if (isRecent && !order.balanceRefunded && !order.refundChecked && ["canceled", "cancelled", "refunded", "partial"].includes(currentStatus.toLowerCase())) {
         const refRes = await refundOrderIfEligibleServer(order, normalizedCur, order.remains);
         if (refRes.refunded) {
           return { success: true, status: normalizedCur, upToDate: true, updated: true, refundedAmount: refRes.amount, newBalance: refRes.newBalance, order: refRes.order || order };
+        }
+        if (refRes.order) {
+          return { success: true, status: normalizedCur, upToDate: true, updated: false, order: refRes.order };
         }
       }
       return { success: true, status: normalizedCur, upToDate: true, updated: false, order };
@@ -8800,8 +8855,11 @@ export async function startServer() {
     }
 
     if (provId && provId !== "global") {
-      const pS = await getDocSafe("providers", provId, authHeader, true);
-      let pData = pS?.exists ? pS.data() : serverCache.providers.get(provId)?.data;
+      let pData = serverCache.providers.get(provId)?.data;
+      if (!pData) {
+        const pS = await getDocSafe("providers", provId, authHeader);
+        pData = pS?.exists ? pS.data() : serverCache.providers.get(provId)?.data;
+      }
       if (!pData && tursoClient) {
         try {
           const pRes = await tursoClient.execute({ sql: `SELECT api_url, api_key FROM smm_providers WHERE id = ? LIMIT 1;`, args: [provId] });
@@ -8817,8 +8875,11 @@ export async function startServer() {
     }
 
     if (!pUrl || !pKey) {
-      const sS = await getDocSafe("settings", "payment", authHeader, true);
-      const sData = sS?.data?.() || {};
+      let sData = serverCache.settings?.data;
+      if (!sData) {
+        const sS = await getDocSafe("settings", "payment", authHeader);
+        sData = sS?.data?.() || {};
+      }
       if (!pUrl) pUrl = String(sData.providerApiUrl || "").trim();
       if (!pKey) pKey = String(sData.providerApiKey || "").trim();
     }
@@ -8895,10 +8956,13 @@ export async function startServer() {
     }
 
     const nowIso = new Date().toISOString();
-    const shouldUpdate =
-      pStatus !== currentStatus ||
-      pStatus !== order.providerStatus ||
-      !order.updatedAt;
+    const normalizedCur = normalizeProviderStatusServer(currentStatus) || currentStatus;
+    const statusChanged = pStatus.toLowerCase() !== normalizedCur.toLowerCase();
+    const remainsChanged =
+      pStatus.toLowerCase() === "partial" &&
+      latestMeta.remains !== undefined &&
+      String(latestMeta.remains) !== String(order.remains ?? "");
+    const shouldUpdate = statusChanged || remainsChanged;
 
     let latestOrderObj = order;
     if (shouldUpdate) {
@@ -8961,6 +9025,8 @@ export async function startServer() {
         refundedAmount = refRes.amount;
         newBalance = refRes.newBalance;
         if (refRes.order) latestOrderObj = refRes.order;
+      } else if (refRes.order) {
+        latestOrderObj = refRes.order;
       }
     }
 
@@ -8991,19 +9057,19 @@ export async function startServer() {
   app.post("/api/sync-orders", async (req, res) => {
     try {
       const { orderIds, orders: inlineOrders, force } = req.body || {};
-      const ids: string[] = Array.isArray(inlineOrders) && inlineOrders.length > 0
-        ? inlineOrders.slice(0, 30).map((o: any) => String(o?.id || "")).filter(Boolean)
+      const itemsToSync: Array<string | any> = Array.isArray(inlineOrders) && inlineOrders.length > 0
+        ? inlineOrders.slice(0, 30).filter((o: any) => Boolean(o?.id))
         : (Array.isArray(orderIds) ? orderIds.slice(0, 30).map((id: any) => String(id)).filter(Boolean) : []);
 
-      if (ids.length === 0) {
+      if (itemsToSync.length === 0) {
         return res.json({ success: true, updates: {}, updatedCount: 0, refundedTotal: 0, refundedOrders: {} });
       }
 
       const authHeader = req.headers.authorization as string;
       const results: PromiseSettledResult<any>[] = [];
-      for (let i = 0; i < ids.length; i += 5) {
-        const chunk = ids.slice(i, i + 5);
-        const chunkRes = await Promise.allSettled(chunk.map((id) => syncOrderStatusServer(id, authHeader, !!force)));
+      for (let i = 0; i < itemsToSync.length; i += 5) {
+        const chunk = itemsToSync.slice(i, i + 5);
+        const chunkRes = await Promise.allSettled(chunk.map((item) => syncOrderStatusServer(item, authHeader, !!force)));
         results.push(...chunkRes);
       }
       const updates: Record<string, string> = {};
@@ -9016,10 +9082,12 @@ export async function startServer() {
       results.forEach((r, idx) => {
         if (r.status === "fulfilled" && r.value?.status) {
           const val: any = r.value;
-          updates[ids[idx]] = val.status;
+          const rawItem = itemsToSync[idx];
+          const itemId = typeof rawItem === "string" ? rawItem : String(rawItem?.id || "");
+          if (itemId) updates[itemId] = val.status;
           if (val.order?.userId) syncedUid = String(val.order.userId);
-          if (val.refundedAmount && val.refundedAmount > 0) {
-            refundedOrders[ids[idx]] = val.refundedAmount;
+          if (itemId && val.refundedAmount && val.refundedAmount > 0) {
+            refundedOrders[itemId] = val.refundedAmount;
             refundedTotal = Number((refundedTotal + val.refundedAmount).toFixed(2));
           }
           if (val.updated) updatedCount++;

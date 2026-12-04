@@ -134,8 +134,10 @@ export async function initTursoSchema(client?: Client): Promise<boolean> {
     const indexStmts = [
       `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_upd ON smm_documents(collection, updated_at DESC);`,
       `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uid ON smm_documents(collection, json_extract(data, '$.userId'));`,
+      `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uid_created ON smm_documents(collection, json_extract(data, '$.userId'), COALESCE(json_extract(data, '$.createdAt'), updated_at) DESC);`,
       `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uid2 ON smm_documents(collection, json_extract(data, '$.user_id'));`,
       `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uemail ON smm_documents(collection, lower(json_extract(data, '$.userEmail')));`,
+      `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uemail_created ON smm_documents(collection, lower(json_extract(data, '$.userEmail')), COALESCE(json_extract(data, '$.createdAt'), updated_at) DESC);`,
       `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_email ON smm_documents(collection, lower(json_extract(data, '$.email')));`,
       `CREATE INDEX IF NOT EXISTS idx_smm_orders_uid_created ON smm_orders(user_id, created_at DESC);`,
       `CREATE INDEX IF NOT EXISTS idx_smm_orders_created ON smm_orders(created_at DESC);`,
@@ -166,8 +168,10 @@ export async function ensureTursoIndexes(client?: Client): Promise<void> {
   const indexStmts = [
     `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_upd ON smm_documents(collection, updated_at DESC);`,
     `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uid ON smm_documents(collection, json_extract(data, '$.userId'));`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uid_created ON smm_documents(collection, json_extract(data, '$.userId'), COALESCE(json_extract(data, '$.createdAt'), updated_at) DESC);`,
     `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uid2 ON smm_documents(collection, json_extract(data, '$.user_id'));`,
     `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uemail ON smm_documents(collection, lower(json_extract(data, '$.userEmail')));`,
+    `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_uemail_created ON smm_documents(collection, lower(json_extract(data, '$.userEmail')), COALESCE(json_extract(data, '$.createdAt'), updated_at) DESC);`,
     `CREATE INDEX IF NOT EXISTS idx_smm_docs_col_email ON smm_documents(collection, lower(json_extract(data, '$.email')));`,
     `CREATE INDEX IF NOT EXISTS idx_smm_orders_uid_created ON smm_orders(user_id, created_at DESC);`,
     `CREATE INDEX IF NOT EXISTS idx_smm_orders_created ON smm_orders(created_at DESC);`,

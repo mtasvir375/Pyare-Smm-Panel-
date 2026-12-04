@@ -246,11 +246,12 @@ export const dbClient = {
     }
   },
 
-  async getUserOrders(userId: string, l = 100, email?: string): Promise<any[]> {
-    const limitCount = Math.min(l, 100);
+  async getUserOrders(userId: string, l = 25, email?: string, offset = 0): Promise<any[]> {
+    const limitCount = Math.min(Math.max(l, 1), 100);
+    const offsetCount = Math.max(offset, 0);
     try {
       const emailQuery = email ? `&email=${encodeURIComponent(email)}` : "";
-      const response = await axios.get(formatApiUrl(`/api/user-orders/${userId}?limit=${limitCount}${emailQuery}`), { timeout: 8000 });
+      const response = await axios.get(formatApiUrl(`/api/user-orders/${userId}?limit=${limitCount}&offset=${offsetCount}${emailQuery}`), { timeout: 8000 });
       if (Array.isArray(response.data)) {
         return response.data;
       }
