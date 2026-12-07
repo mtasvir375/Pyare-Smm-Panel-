@@ -305,7 +305,7 @@ export default function Courses() {
 
     const rawLink = targetLink ? targetLink.trim() : "";
     if (!rawLink || rawLink.length < 1) {
-      toast.error("Please enter a link, profile URL, or username");
+      toast.error("Please enter a link");
       return;
     }
 
@@ -1020,7 +1020,7 @@ export default function Courses() {
           <div className="space-y-1.5">
             <Label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Link</Label>
             <Input 
-              placeholder="https://... or username" 
+              placeholder="https://..." 
               className="rounded-xl h-10 bg-muted/20 border-border text-sm focus-visible:bg-card transition-all duration-300"
               value={targetLink}
               onChange={(e) => setTargetLink(e.target.value)}
