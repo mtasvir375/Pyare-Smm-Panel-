@@ -38,6 +38,7 @@ import {
   getAllLocalCollections
 } from "./api/localDb";
 import { migrateAllFromFirebase } from "./api/migrateFromFirebase";
+import { renderLandingPageHtml, generateDynamicSitemapXml } from "./api/seoRenderer";
 
 import admin from "firebase-admin";
 import { getFirestore } from "firebase-admin/firestore";
@@ -3594,6 +3595,45 @@ export async function startServer() {
     }
   });
 
+  app.get("/api/admin/seo-signups", async (req, res) => {
+    try {
+      if (!isAuthorizedAdmin(req)) {
+        return res.status(403).json({ success: false, error: "Access Denied" });
+      }
+      const client = getTursoClient();
+      const matched: any[] = [];
+      if (client) {
+        try {
+          const rs = await client.execute({
+            sql: `SELECT id, email, balance, data, updated_at FROM smm_users WHERE json_extract(data, '$.signupSourceSlug') IS NOT NULL ORDER BY updated_at DESC LIMIT 50;`,
+            args: []
+          });
+          for (const r of rs.rows || []) {
+            let d: any = {};
+            if (typeof r.data === "string") { try { d = JSON.parse(r.data); } catch {} }
+            matched.push({
+              id: r.id,
+              uid: r.id,
+              email: r.email || d.email || "",
+              displayName: d.displayName || "",
+              balance: Number(r.balance ?? d.balance ?? 0),
+              signupSourceSlug: d.signupSourceSlug,
+              signupSourceTitle: d.signupSourceTitle || d.signupSourceSlug,
+              signupSourceCategory: d.signupSourceCategory || "",
+              signupReferrer: d.signupReferrer || "direct",
+              createdAt: d.createdAt || r.updated_at
+            });
+          }
+        } catch (e: any) {
+          console.warn("[SEO-SIGNUPS-ERR]", e?.message);
+        }
+      }
+      return res.json({ success: true, users: matched });
+    } catch (e: any) {
+      return res.status(500).json({ success: false, error: e.message });
+    }
+  });
+
   app.get("/api/admin/all-deposits", async (req, res) => {
     try {
       const limitCount = Math.min(Number(req.query.limit) || 100, 100);
@@ -5247,7 +5287,7 @@ export async function startServer() {
   // User Initialization & Server-Authoritative Welcome Bonus
   app.post("/api/auth/init-user", async (req, res) => {
     try {
-      const { uid, email, displayName, photoURL, referredBy } = req.body || {};
+      const { uid, email, displayName, photoURL, referredBy, seoSource } = req.body || {};
       const cleanUid = String(uid || "").trim();
       const cleanEmail = String(email || "").trim().toLowerCase();
       if (!cleanUid) {
@@ -5305,6 +5345,7 @@ export async function startServer() {
         }
 
         const safeRef = (referredBy && referredBy !== cleanUid) ? String(referredBy).trim() : null;
+        const cleanSeoSlug = seoSource?.slug ? String(seoSource.slug).trim().slice(0, 140) : null;
         finalUser = {
           uid: cleanUid,
           id: cleanUid,
@@ -5318,6 +5359,13 @@ export async function startServer() {
           welcomeBonusCredited: bonusJustCredited,
           welcomeBonusAmount: bonusJustCredited ? startingBalance : 0,
           referredBy: safeRef,
+          ...(cleanSeoSlug ? {
+            signupSourceSlug: cleanSeoSlug,
+            signupSourceTitle: String(seoSource.title || cleanSeoSlug).trim().slice(0, 160),
+            signupSourceCategory: String(seoSource.category || "").trim().slice(0, 60),
+            signupReferrer: String(seoSource.referrer || "direct").trim().slice(0, 120),
+            signupLandedAt: seoSource.landedAt || new Date().toISOString()
+          } : {}),
           referralBalance: 0,
           totalReferrals: 0,
           referralEarningsTotal: 0,
@@ -9523,7 +9571,8 @@ export async function startServer() {
         return res.sendFile(p);
       }
     }
-    res.status(404).send("Sitemap not found");
+    res.header("Content-Type", "application/xml; charset=utf-8");
+    return res.send(generateDynamicSitemapXml("https://pyaresmmpanel.online"));
   });
 
   // Explicit Robots.txt Handler
@@ -9547,11 +9596,42 @@ export async function startServer() {
       server: { middlewareMode: true },
       appType: "spa",
     });
+
+    app.get("/p/:slug", async (req, res, next) => {
+      try {
+        const indexPath = path.join(process.cwd(), "index.html");
+        const rawHtml = fs.readFileSync(indexPath, "utf-8");
+        const transformed = await vite.transformIndexHtml(req.originalUrl, rawHtml);
+        const host = String(req.headers["x-forwarded-host"] || req.headers.host || "pyaresmmpanel.online");
+        const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "https");
+        const origin = host.includes("pyaresmmpanel.online") ? "https://pyaresmmpanel.online" : `${proto}://${host}`;
+        const seoHtml = renderLandingPageHtml(transformed, req.params.slug, origin);
+        res.status(200).set({ "Content-Type": "text/html; charset=utf-8" }).end(seoHtml);
+      } catch (e) {
+        next(e);
+      }
+    });
+
     app.use(vite.middlewares);
   } else if (!process.env.VERCEL) {
     const distPath = path.join(process.cwd(), 'dist');
+    const distIndexPath = path.join(distPath, 'index.html');
+
+    app.get("/p/:slug", (req, res) => {
+      try {
+        const rawHtml = fs.readFileSync(distIndexPath, "utf-8");
+        const host = String(req.headers["x-forwarded-host"] || req.headers.host || "pyaresmmpanel.online");
+        const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "https");
+        const origin = host.includes("pyaresmmpanel.online") ? "https://pyaresmmpanel.online" : `${proto}://${host}`;
+        const seoHtml = renderLandingPageHtml(rawHtml, req.params.slug, origin);
+        res.status(200).set({ "Content-Type": "text/html; charset=utf-8" }).end(seoHtml);
+      } catch (e) {
+        res.sendFile(distIndexPath);
+      }
+    });
+
     app.use(express.static(distPath));
-    app.get('*', (req, res) => res.sendFile(path.join(distPath, 'index.html')));
+    app.get('*', (req, res) => res.sendFile(distIndexPath));
   }
 
   if (!process.env.VERCEL) {

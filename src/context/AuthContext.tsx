@@ -118,6 +118,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           const isAdminEmail = (firebaseUser.email || '').trim().toLowerCase() === 'mtasvir375@gmail.com';
           const refParam = typeof window !== 'undefined' ? localStorage.getItem("referred_by") : null;
+          let seoSource: any = null;
+          try {
+            const seoSlug = typeof window !== 'undefined' ? localStorage.getItem("pyare_seo_source_slug") : null;
+            if (seoSlug) {
+              seoSource = {
+                slug: seoSlug,
+                title: localStorage.getItem("pyare_seo_source_title") || seoSlug,
+                category: localStorage.getItem("pyare_seo_source_category") || "",
+                referrer: localStorage.getItem("pyare_seo_referrer") || "direct",
+                landedAt: localStorage.getItem("pyare_seo_landed_at") || ""
+              };
+            }
+          } catch {}
           let profile: any = null;
 
           // Authoritative server-side init (creates user if new + safely credits configured welcome bonus in DB)
@@ -127,7 +140,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               email: firebaseUser.email || '',
               displayName: firebaseUser.displayName || 'User',
               photoURL: firebaseUser.photoURL || '',
-              referredBy: (refParam && refParam !== firebaseUser.uid) ? refParam : null
+              referredBy: (refParam && refParam !== firebaseUser.uid) ? refParam : null,
+              seoSource
             }, { timeout: 10000 });
 
             if (initRes.data?.success && initRes.data.user) {

@@ -1,0 +1,193 @@
+import { landingPages, generateLandingPageSEOContent } from "../src/data/landingPages";
+
+function escapeHtmlAttr(value: string): string {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function escapeHtmlText(value: string): string {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+export function getSeoPageBySlug(slug?: string) {
+  const clean = String(slug || "").trim().replace(/^\/+|\/+$/g, "");
+  const found = landingPages.find((p) => p.slug === clean) || landingPages[0];
+  return generateLandingPageSEOContent(found);
+}
+
+export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = "https://pyaresmmpanel.online"): string {
+  const page = getSeoPageBySlug(slug);
+  const cleanOrigin = origin.replace(/\/+$/, "");
+  const canonicalUrl = `${cleanOrigin}/p/${page.slug}`;
+  const titleEsc = escapeHtmlText(page.title);
+  const titleAttr = escapeHtmlAttr(page.title);
+  const descAttr = escapeHtmlAttr(page.metaDesc);
+  const kwAttr = escapeHtmlAttr(page.keywords.join(", "));
+  const urlAttr = escapeHtmlAttr(canonicalUrl);
+  const imageAttr = escapeHtmlAttr(`${cleanOrigin}/favicon.png`);
+
+  let html = baseHtml;
+
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${titleEsc}</title>`);
+  html = html.replace(/<meta\s+name="title"\s+content="[^"]*"\s*\/?>/i, `<meta name="title" content="${titleAttr}" />`);
+  html = html.replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${descAttr}" />`);
+  html = html.replace(/<meta\s+name="keywords"\s+content="[^"]*"\s*\/?>/i, `<meta name="keywords" content="${kwAttr}" />`);
+  html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${urlAttr}" />`);
+
+  html = html.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${urlAttr}" />`);
+  html = html.replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${titleAttr}" />`);
+  html = html.replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${descAttr}" />`);
+  html = html.replace(/<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:image" content="${imageAttr}" />`);
+
+  html = html.replace(/<meta\s+name="twitter:url"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:url" content="${urlAttr}" />`);
+  html = html.replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${titleAttr}" />`);
+  html = html.replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${descAttr}" />`);
+  html = html.replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:image" content="${imageAttr}" />`);
+
+  const serviceJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    "name": page.h1,
+    "serviceType": `${page.category} Social Media Marketing`,
+    "provider": {
+      "@type": "Organization",
+      "name": "Pyare SMM Panel",
+      "url": `${cleanOrigin}/`
+    },
+    "areaServed": {
+      "@type": "Country",
+      "name": "India"
+    },
+    "description": page.metaDesc,
+    "url": canonicalUrl
+  };
+
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Pyare SMM Panel",
+        "item": `${cleanOrigin}/`
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": page.mainKeyword,
+        "item": canonicalUrl
+      }
+    ]
+  };
+
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": page.faq.map((item: any) => ({
+      "@type": "Question",
+      "name": item.q,
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": item.a
+      }
+    }))
+  };
+
+  const structuredDataBlock = [
+    `<script type="application/ld+json">${JSON.stringify(serviceJsonLd)}</script>`,
+    `<script type="application/ld+json">${JSON.stringify(breadcrumbJsonLd)}</script>`,
+    `<script type="application/ld+json">${JSON.stringify(faqJsonLd)}</script>`
+  ].join("\n    ");
+
+  html = html.replace(/<\/head>/i, `    ${structuredDataBlock}\n  </head>`);
+
+  const currentIndex = Math.max(0, landingPages.findIndex((p) => p.slug === page.slug));
+  const relatedMap = new Map<string, typeof landingPages[number]>();
+  const addRel = (lp?: typeof landingPages[number]) => {
+    if (lp && lp.slug !== page.slug && !relatedMap.has(lp.slug)) {
+      relatedMap.set(lp.slug, lp);
+    }
+  };
+  landingPages.slice(0, 8).forEach(addRel);
+  for (let i = 1; i <= 10; i++) {
+    addRel(landingPages[(currentIndex + i) % landingPages.length]);
+  }
+  for (let i = 1; i <= 4; i++) {
+    addRel(landingPages[(currentIndex - i + landingPages.length) % landingPages.length]);
+  }
+  landingPages.filter((lp) => lp.category === page.category).slice(0, 8).forEach(addRel);
+
+  const relatedLinksHtml = Array.from(relatedMap.values())
+    .map((lp) => `<a href="/p/${escapeHtmlAttr(lp.slug)}">${escapeHtmlText(lp.mainKeyword)}</a>`)
+    .join(" | ");
+
+  const faqHtml = page.faq
+    .map(
+      (item: any) =>
+        `<article><h3>${escapeHtmlText(item.q)}</h3><p>${escapeHtmlText(item.a)}</p></article>`
+    )
+    .join("");
+
+  const ssrFallbackBody = `
+      <main id="seo-ssr-preview" style="max-width:860px;margin:0 auto;padding:32px 16px;font-family:system-ui,-apple-system,sans-serif;color:#111827;line-height:1.6;">
+        <header>
+          <p style="font-size:12px;font-weight:700;color:#6366f1;text-transform:uppercase;letter-spacing:.06em;">Pyare SMM Panel — ${escapeHtmlText(page.category)}</p>
+          <h1 style="font-size:32px;font-weight:800;margin:8px 0 12px;">${escapeHtmlText(page.h1)}</h1>
+          <p style="font-size:16px;color:#374151;">${escapeHtmlText(page.introText)}</p>
+          <p style="margin-top:16px;"><a href="/courses" style="font-weight:700;color:#4f46e5;">Place Order Now</a> &middot; <a href="/login" style="font-weight:700;color:#4f46e5;">Create Free Account</a></p>
+        </header>
+        <section style="margin-top:28px;">
+          <h2>${escapeHtmlText(page.section1_title)}</h2>
+          <p>${escapeHtmlText(page.section1_text)}</p>
+          <h2>${escapeHtmlText(page.section2_title)}</h2>
+          <p>${escapeHtmlText(page.section2_text)}</p>
+        </section>
+        <section style="margin-top:28px;">
+          <h2>Frequently Asked Questions</h2>
+          ${faqHtml}
+        </section>
+        <nav aria-label="Popular SMM Services" style="margin-top:28px;font-size:13px;color:#4b5563;">
+          ${relatedLinksHtml}
+        </nav>
+      </main>`;
+
+  html = html.replace(/<div\s+id="root"\s*><\/div>/i, `<div id="root">${ssrFallbackBody}\n    </div>`);
+
+  return html;
+}
+
+export function generateDynamicSitemapXml(origin = "https://pyaresmmpanel.online"): string {
+  const cleanOrigin = origin.replace(/\/+$/, "");
+  const today = "2026-12-09";
+  const staticUrls = [
+    { loc: `${cleanOrigin}/`, priority: "1.0", changefreq: "daily" },
+    { loc: `${cleanOrigin}/login`, priority: "0.8", changefreq: "weekly" },
+    { loc: `${cleanOrigin}/courses`, priority: "0.9", changefreq: "daily" }
+  ];
+
+  const pageUrls = landingPages.map((lp, idx) => ({
+    loc: `${cleanOrigin}/p/${lp.slug}`,
+    priority: (idx < 10 || (idx >= 500 && idx < 530)) ? "0.95" : (idx < 105 || lp.isHinglish) ? "0.9" : "0.85",
+    changefreq: "weekly"
+  }));
+
+  const entries = [...staticUrls, ...pageUrls]
+    .map(
+      (u) => `  <url>
+    <loc>${escapeHtmlText(u.loc)}</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>${u.changefreq}</changefreq>
+    <priority>${u.priority}</priority>
+  </url>`
+    )
+    .join("\n");
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
+}

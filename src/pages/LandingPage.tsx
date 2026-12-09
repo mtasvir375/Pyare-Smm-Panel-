@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import { landingPages, generateLandingPageSEOContent } from "@/data/landingPages";
+import { useAuth } from "@/context/AuthContext";
+import { isSearchCrawlerClient } from "@/lib/seoBot";
 import { 
   CheckCircle, 
   ShieldCheck, 
@@ -20,43 +22,85 @@ import { Button } from "@/components/ui/button";
 export default function LandingPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { user, loading: authLoading, isAdmin } = useAuth() as any;
   const [pageConfig, setPageConfig] = useState<any>(null);
-  
-  // Find landing page config based on slug
+  // Interactive Pricing Simulator (Strictly Client-side, no DB reads/writes!)
+  const [simQuantity, setSimQuantity] = useState(1000);
+  const [dirCategory, setDirCategory] = useState<string>("Recommended");
+  const [dirLimit, setDirLimit] = useState<number>(25);
+
+  const isPreviewMode = searchParams.get("preview") === "1";
+  const isCrawler = isSearchCrawlerClient();
+  const shouldAutoRedirect = !isCrawler && !isPreviewMode && !isAdmin;
+
+  // Find landing page config based on slug + save zero-DB-cost attribution before redirecting
   useEffect(() => {
     const found = landingPages.find(p => p.slug === slug);
-    if (found) {
-      setPageConfig(generateLandingPageSEOContent(found));
-    } else {
-      // Fallback to first page if not found
-      setPageConfig(generateLandingPageSEOContent(landingPages[0]));
-    }
+    const resolved = found ? generateLandingPageSEOContent(found) : generateLandingPageSEOContent(landingPages[0]);
+    setPageConfig(resolved);
+    setDirCategory("Recommended");
+    setDirLimit(25);
+
+    // Zero-DB-cost customer attribution: remember which SEO page brought this visitor
+    try {
+      const existingAt = localStorage.getItem("pyare_seo_landed_at");
+      const ageMs = existingAt ? Date.now() - new Date(existingAt).getTime() : Infinity;
+      if (!localStorage.getItem("pyare_seo_source_slug") || ageMs > 7 * 24 * 60 * 60 * 1000) {
+        const rawRef = typeof document !== "undefined" ? (document.referrer || "") : "";
+        let refHost = "direct";
+        if (rawRef) {
+          try {
+            refHost = new URL(rawRef).hostname || rawRef;
+          } catch {
+            refHost = rawRef.slice(0, 80);
+          }
+        }
+        localStorage.setItem("pyare_seo_source_slug", resolved.slug);
+        localStorage.setItem("pyare_seo_source_title", resolved.mainKeyword);
+        localStorage.setItem("pyare_seo_source_category", resolved.category);
+        localStorage.setItem("pyare_seo_referrer", refHost);
+        localStorage.setItem("pyare_seo_landed_at", new Date().toISOString());
+      }
+    } catch {}
   }, [slug]);
 
-  // Update document head for SEO bots dynamically without extra library dependencies
+  // Immediately navigate real visitors straight into the main website (/ or /login) via SPA router (0 extra DB reads/writes)
+  useEffect(() => {
+    if (!shouldAutoRedirect || authLoading) return;
+    navigate(user ? "/" : "/login", { replace: true });
+  }, [shouldAutoRedirect, authLoading, user, navigate]);
+
+  // Update document head & structured data for SEO bots dynamically without extra library dependencies
   useEffect(() => {
     if (!pageConfig) return;
+
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://pyaresmmpanel.online";
+    const canonicalOrigin = origin.includes("pyaresmmpanel.online") ? "https://pyaresmmpanel.online" : origin;
+    const pageUrl = `${canonicalOrigin}/p/${pageConfig.slug}`;
 
     // Update Title
     document.title = pageConfig.title;
 
-    // Update Meta Description
-    let metaDesc = document.querySelector('meta[name="description"]');
-    if (!metaDesc) {
-      metaDesc = document.createElement('meta');
-      metaDesc.setAttribute('name', 'description');
-      document.head.appendChild(metaDesc);
-    }
-    metaDesc.setAttribute('content', pageConfig.metaDesc);
+    const setMeta = (selector: string, attr: "name" | "property", key: string, content: string) => {
+      let el = document.querySelector(selector);
+      if (!el) {
+        el = document.createElement("meta");
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute("content", content);
+    };
 
-    // Update Meta Keywords
-    let metaKeywords = document.querySelector('meta[name="keywords"]');
-    if (!metaKeywords) {
-      metaKeywords = document.createElement('meta');
-      metaKeywords.setAttribute('name', 'keywords');
-      document.head.appendChild(metaKeywords);
-    }
-    metaKeywords.setAttribute('content', pageConfig.keywords.join(', '));
+    setMeta('meta[name="title"]', "name", "title", pageConfig.title);
+    setMeta('meta[name="description"]', "name", "description", pageConfig.metaDesc);
+    setMeta('meta[name="keywords"]', "name", "keywords", pageConfig.keywords.join(", "));
+    setMeta('meta[property="og:title"]', "property", "og:title", pageConfig.title);
+    setMeta('meta[property="og:description"]', "property", "og:description", pageConfig.metaDesc);
+    setMeta('meta[property="og:url"]', "property", "og:url", pageUrl);
+    setMeta('meta[name="twitter:title"]', "name", "twitter:title", pageConfig.title);
+    setMeta('meta[name="twitter:description"]', "name", "twitter:description", pageConfig.metaDesc);
+    setMeta('meta[name="twitter:url"]', "name", "twitter:url", pageUrl);
 
     // Update Canonical URL
     let canonical = document.querySelector('link[rel="canonical"]');
@@ -65,21 +109,68 @@ export default function LandingPage() {
       canonical.setAttribute('rel', 'canonical');
       document.head.appendChild(canonical);
     }
-    canonical.setAttribute('href', `https://pyaresmmpanel.online/p/${pageConfig.slug}`);
+    canonical.setAttribute('href', pageUrl);
 
-    // Update OpenGraph Title & Description
-    let ogTitle = document.querySelector('meta[property="og:title"]');
-    if (ogTitle) ogTitle.setAttribute('content', pageConfig.title);
-    
-    let ogDesc = document.querySelector('meta[property="og:description"]');
-    if (ogDesc) ogDesc.setAttribute('content', pageConfig.metaDesc);
-
-    let ogUrl = document.querySelector('meta[property="og:url"]');
-    if (ogUrl) ogUrl.setAttribute('href', `https://pyaresmmpanel.online/p/${pageConfig.slug}`);
+    // Inject dynamic Service + FAQPage Schema.org JSON-LD for this keyword page
+    const existingSchema = document.getElementById("landing-page-schema");
+    if (existingSchema) existingSchema.remove();
+    const schemaScript = document.createElement("script");
+    schemaScript.id = "landing-page-schema";
+    schemaScript.type = "application/ld+json";
+    schemaScript.textContent = JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Service",
+          "name": pageConfig.h1,
+          "serviceType": `${pageConfig.category} Social Media Marketing`,
+          "description": pageConfig.metaDesc,
+          "url": pageUrl,
+          "provider": {
+            "@type": "Organization",
+            "name": "Pyare SMM Panel",
+            "url": `${canonicalOrigin}/`
+          },
+          "areaServed": { "@type": "Country", "name": "India" }
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": pageConfig.faq.map((f: any) => ({
+            "@type": "Question",
+            "name": f.q,
+            "acceptedAnswer": { "@type": "Answer", "text": f.a }
+          }))
+        }
+      ]
+    });
+    document.head.appendChild(schemaScript);
 
     // Scroll to top of the page
     window.scrollTo({ top: 0, behavior: "smooth" });
+
+    return () => {
+      const s = document.getElementById("landing-page-schema");
+      if (s) s.remove();
+    };
   }, [pageConfig]);
+
+  if (shouldAutoRedirect) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center">
+        <div className="animate-spin rounded-full h-9 w-9 border-4 border-primary border-t-transparent" />
+        <p className="mt-3 text-sm font-semibold text-gray-500">Opening Pyare SMM Panel...</p>
+      </div>
+    );
+  }
+
+  if (shouldAutoRedirect) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center">
+        <div className="animate-spin rounded-full h-9 w-9 border-4 border-primary border-t-transparent" />
+        <p className="mt-3 text-sm font-semibold text-gray-500">Opening Pyare SMM Panel...</p>
+      </div>
+    );
+  }
 
   if (!pageConfig) {
     return (
@@ -92,8 +183,6 @@ export default function LandingPage() {
     );
   }
 
-  // Interactive Pricing Simulator (Strictly Client-side, no DB reads/writes!)
-  const [simQuantity, setSimQuantity] = useState(1000);
   const getEstimatedPrice = () => {
     const baseRatePerThousand = pageConfig.category === "Instagram" ? 18 
                              : pageConfig.category === "YouTube" ? 95 
@@ -295,28 +384,83 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 4. STATIC INTERNAL LINKING GRID FOR ALL 50 PAGES (Ensures massive page-juice flowing to all landing pages for SEO bots) */}
+      {/* 4. FILTERABLE INTERNAL LINKING DIRECTORY ACROSS ALL 500 SEO PAGES */}
       <section className="max-w-5xl mx-auto px-4 mb-20">
-        <div className="border-t border-gray-100 pt-12 text-center mb-8 space-y-2">
-          <h2 className="text-xl font-bold text-slate-900">Other SMM Services & Landing Pages</h2>
-          <p className="text-xs text-gray-400">Explore our comprehensive, high-speed wholesale networks across all networks</p>
+        <div className="border-t border-gray-100 pt-12 text-center mb-6 space-y-2">
+          <h2 className="text-xl font-bold text-slate-900">Explore All {landingPages.length} SMM Services &amp; Guides</h2>
+          <p className="text-xs text-gray-400">Browse wholesale SMM packages across Instagram, YouTube, Facebook, Telegram, Twitter (X) &amp; Indian cities</p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-          {landingPages.map((lp) => (
-            <Link 
-              key={lp.slug} 
-              to={`/p/${lp.slug}`} 
-              className={`p-2.5 rounded-lg border text-center transition text-[10px] font-semibold tracking-tight truncate ${
-                lp.slug === slug 
-                  ? "bg-primary/5 border-primary text-primary" 
-                  : "bg-white border-gray-100 hover:border-gray-300 text-gray-500 hover:text-slate-900"
+        <div className="flex flex-wrap items-center justify-center gap-2 mb-6">
+          {["Recommended", "Hinglish Guides", "Instagram", "YouTube", "Facebook", "Telegram", "Twitter", "Resellers", "All"].map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => {
+                setDirCategory(cat);
+                setDirLimit(cat === "Recommended" ? 25 : 40);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                dirCategory === cat
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "bg-white text-gray-600 border-gray-200 hover:border-gray-300"
               }`}
             >
-              {lp.title.split(" - ")[0]}
-            </Link>
+              {cat === "All" ? `All (${landingPages.length})` : cat}
+            </button>
           ))}
         </div>
+
+        {(() => {
+          const filteredPages =
+            dirCategory === "Recommended"
+              ? [
+                  ...landingPages.slice(0, 8),
+                  ...landingPages.filter((lp) => lp.isHinglish && lp.category === pageConfig.category && lp.slug !== pageConfig.slug).slice(0, 12),
+                  ...landingPages.filter((lp) => lp.category === pageConfig.category && lp.slug !== pageConfig.slug).slice(0, 15)
+                ].filter((lp, i, arr) => arr.findIndex((x) => x.slug === lp.slug) === i)
+              : dirCategory === "Hinglish Guides"
+                ? landingPages.filter((lp) => lp.isHinglish)
+                : dirCategory === "All"
+                  ? landingPages
+                  : landingPages.filter((lp) => lp.category === dirCategory);
+
+          const visiblePages = filteredPages.slice(0, dirLimit);
+
+          return (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                {visiblePages.map((lp) => (
+                  <Link
+                    key={lp.slug}
+                    to={isPreviewMode ? `/p/${lp.slug}?preview=1` : `/p/${lp.slug}`}
+                    className={`p-2.5 rounded-lg border text-center transition text-[11px] font-semibold tracking-tight truncate ${
+                      lp.slug === slug
+                        ? "bg-primary/5 border-primary text-primary"
+                        : "bg-white border-gray-100 hover:border-gray-300 text-gray-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {lp.mainKeyword}
+                  </Link>
+                ))}
+              </div>
+
+              {filteredPages.length > visiblePages.length && (
+                <div className="mt-6 text-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setDirLimit((prev) => prev + 60)}
+                    className="rounded-xl text-xs font-bold px-6"
+                  >
+                    Show More ({filteredPages.length - visiblePages.length} remaining)
+                  </Button>
+                </div>
+              )}
+            </>
+          );
+        })()}
       </section>
 
     </div>

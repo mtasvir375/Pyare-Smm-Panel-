@@ -15,6 +15,7 @@
     { "source": "/api/telegram-webhook", "destination": "/api/telegram-webhook" },
     { "source": "/api/sms-forwarder", "destination": "/api/sms-forwarder" },
     { "source": "/api/(.*)", "destination": "/api?endpoint=$1" },
+    { "source": "/p/:slug", "destination": "/api?seoSlug=:slug" },
     { "source": "/((?!api/|__).*)", "destination": "/index.html" }
   ]
 }

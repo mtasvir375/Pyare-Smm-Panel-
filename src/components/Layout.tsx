@@ -61,9 +61,14 @@ export default function Layout() {
       }
     } catch (e) {}
 
-    // 2. Fetch latest authoritative settings from backend
+    // 2. Fetch latest authoritative settings from backend (skip on /p/ for search bots to ensure 0 DB reads)
     const applyTheme = async () => {
       try {
+        const { isSearchCrawlerClient } = await import("@/lib/seoBot");
+        if (location.pathname.startsWith("/p/") && isSearchCrawlerClient()) {
+          document.documentElement.setAttribute("data-theme", "amber");
+          return;
+        }
         const { getCachedSettings } = await import("@/lib/cache");
         const settings = await getCachedSettings();
         if (settings && settings.selectedTheme) {
@@ -117,8 +122,13 @@ export default function Layout() {
     };
   }, [location.pathname]);
 
-  // While checking auth status, render a modern loading animation
-  if (loading) {
+  // Allow unrestricted access ONLY to /login and SEO Landing Pages (/p/:slug)
+  const isPublicPath = 
+    location.pathname === "/login" || 
+    location.pathname.startsWith("/p/");
+
+  // While checking auth status, render a modern loading animation (skip delay on public SEO landing pages)
+  if (loading && !location.pathname.startsWith("/p/")) {
     return (
       <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-6 text-center">
         <div className="animate-spin rounded-full h-10 w-10 border-4 border-primary border-t-transparent shadow-md"></div>
@@ -128,11 +138,6 @@ export default function Layout() {
       </div>
     );
   }
-
-  // Allow unrestricted access ONLY to /login and SEO Landing Pages (/p/:slug)
-  const isPublicPath = 
-    location.pathname === "/login" || 
-    location.pathname.startsWith("/p/");
 
   // If user is blocked by admin
   if (userProfile && (userProfile.isBlocked || userProfile.blocked) && userProfile.email !== "mtasvir375@gmail.com") {
@@ -170,6 +175,7 @@ export default function Layout() {
     userProfile?.role === "admin";
 
   const isBlockedByMobileOnly = 
+    !isPublicPath &&
     mobileOnlyMode && 
     isDesktopDevice && 
     location.pathname !== "/admin";
@@ -273,14 +279,24 @@ export default function Layout() {
         </main>
       </div>
 
-      <footer id="global-smm-footer" className="w-full bg-card border-t border-border py-6 px-4 mt-12 text-center text-xs text-gray-400 transition-colors duration-500">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+      <footer id="global-smm-footer" className="w-full bg-card border-t border-border py-5 px-4 mt-12 text-center text-xs text-gray-400 transition-colors duration-500">
+        <div className={`max-w-7xl mx-auto flex flex-col md:flex-row items-center gap-4 ${isUserAdmin ? "justify-between" : "justify-center"}`}>
           <span>© 2026 Pyare SMM Panel. All rights reserved. Wholesale Direct SMM Provider Node.</span>
-          <div className="flex flex-wrap items-center justify-center gap-3 md:gap-5 font-semibold text-gray-500">
-            <Link to="/courses" className="hover:text-gray-950 transition">Place Order</Link>
-            <span className="text-gray-300">|</span>
-            <Link to="/dashboard" className="hover:text-gray-950 transition">My Dashboard</Link>
-          </div>
+          {isUserAdmin && (
+            <div className="flex flex-wrap items-center justify-center gap-3 md:gap-4 font-semibold text-gray-500">
+              <Link to="/courses" className="hover:text-gray-950 transition">Place Order</Link>
+              <span className="text-gray-300">|</span>
+              <Link to="/dashboard" className="hover:text-gray-950 transition">My Dashboard</Link>
+              <span className="text-gray-300">|</span>
+              <Link to="/p/smm-panel-india" className="hover:text-gray-950 transition">SMM Panel India</Link>
+              <span className="text-gray-300">|</span>
+              <Link to="/p/main-smm-provider" className="hover:text-gray-950 transition">Main SMM Provider</Link>
+              <span className="text-gray-300">|</span>
+              <Link to="/p/cheapest-smm-panel" className="hover:text-gray-950 transition">Cheapest SMM Panel</Link>
+              <span className="text-gray-300">|</span>
+              <Link to="/p/instagram-followers-smm-panel" className="hover:text-gray-950 transition">Instagram Followers</Link>
+            </div>
+          )}
         </div>
       </footer>
 

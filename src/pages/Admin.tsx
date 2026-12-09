@@ -37,9 +37,11 @@ import {
   Zap,
   Terminal,
   Send,
-  Bot
+  Bot,
+  Globe
 } from "lucide-react";
 import { TelegramBotTab } from "@/components/admin/TelegramBotTab";
+import { SeoTrackerTab } from "@/components/admin/SeoTrackerTab";
 import CategoryIcon from "@/components/CategoryIcon";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -2172,6 +2174,10 @@ export default function Admin() {
                 Refill Center
               </TabsTrigger>
               <TabsTrigger value="users" className="rounded-xl px-6">Users</TabsTrigger>
+              <TabsTrigger value="seo" className="rounded-xl px-6 flex items-center gap-1.5 font-bold">
+                <Globe className="w-3.5 h-3.5 text-indigo-600" />
+                SEO (800)
+              </TabsTrigger>
               <TabsTrigger value="providers" className="rounded-xl px-6">Providers</TabsTrigger>
               <TabsTrigger value="settings" className="rounded-xl px-6">Settings</TabsTrigger>
             </>
@@ -3679,6 +3685,14 @@ export default function Admin() {
                                 <p className="text-[10px] text-gray-400">ID: <span className="font-mono">{String(u.id || "").slice(0, 8)}...</span></p>
                                 <span className="text-[10px] text-gray-400">•</span>
                                 <p className="text-[10px] text-gray-400">{activeDateStr}</p>
+                                {u.signupSourceSlug && (
+                                  <>
+                                    <span className="text-[10px] text-gray-400">•</span>
+                                    <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">
+                                      SEO: /p/{u.signupSourceSlug}
+                                    </span>
+                                  </>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -5406,6 +5420,12 @@ export default function Admin() {
             <TabsContent value="telegram-bot" className="space-y-6">
               <TelegramBotTab />
             </TabsContent>
+
+            {isAdmin && (
+              <TabsContent value="seo" className="space-y-6">
+                <SeoTrackerTab adminEmail={user?.email} />
+              </TabsContent>
+            )}
           </>
         )}
       </Tabs>
