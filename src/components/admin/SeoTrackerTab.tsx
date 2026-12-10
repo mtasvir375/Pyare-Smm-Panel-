@@ -304,7 +304,7 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
             {filteredPages.map((lp) => (
               <a
                 key={lp.slug}
-                href={`/p/${lp.slug}?preview=1`}
+                href={`/p/${lp.slug}`}
                 target="_blank"
                 rel="noreferrer"
                 className="p-3 rounded-xl border border-gray-100 hover:border-indigo-300 hover:bg-indigo-50/30 transition flex items-start justify-between gap-2 group"
