@@ -4,10 +4,15 @@ import Navbar from "./Navbar";
 import { Toaster, toast } from "sonner";
 import WhatsAppButton from "./WhatsAppButton";
 import { useAuth } from "@/context/AuthContext";
+import { landingPagesBySlug } from "@/data/landingPages";
 
 export default function Layout() {
   const location = useLocation();
   const { user, userProfile, loading } = useAuth() as any;
+  const pSlug = location.pathname.startsWith("/p/")
+    ? location.pathname.slice(3).replace(/^\/+|\/+$/g, "")
+    : "";
+  const isRoadRollerRoute = pSlug ? landingPagesBySlug.get(pSlug)?.category === "Road Roller" : false;
 
   // Mobile-Only Mode state: check local cache first for instant response
   const [mobileOnlyMode, setMobileOnlyMode] = useState<boolean>(() => {
@@ -61,9 +66,13 @@ export default function Layout() {
       }
     } catch (e) {}
 
-    // 2. Fetch latest authoritative settings from backend (skip on /p/ for search bots to ensure 0 DB reads)
+    // 2. Fetch latest authoritative settings from backend (skip on /p/ for search bots and all Road Roller routes to ensure 0 DB reads)
     const applyTheme = async () => {
       try {
+        if (isRoadRollerRoute) {
+          document.documentElement.setAttribute("data-theme", "amber");
+          return;
+        }
         const { isSearchCrawlerClient } = await import("@/lib/seoBot");
         if (location.pathname.startsWith("/p/") && isSearchCrawlerClient()) {
           document.documentElement.setAttribute("data-theme", "amber");
@@ -263,9 +272,9 @@ export default function Layout() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-colors duration-500 pb-20 md:pb-0 md:pt-16 flex flex-col justify-between">
+    <div className={`min-h-screen bg-background text-foreground transition-colors duration-500 flex flex-col justify-between ${isRoadRollerRoute ? "pb-0 md:pt-0" : "pb-20 md:pb-0 md:pt-16"}`}>
       <div>
-        {userProfile?.isFallback && (
+        {!isRoadRollerRoute && userProfile?.isFallback && (
           <div className="bg-red-600 text-white text-xs font-bold py-2.5 px-4 text-center sticky top-0 z-50 flex items-center justify-center gap-2 animate-pulse shadow-sm">
             <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
@@ -273,34 +282,69 @@ export default function Layout() {
             <span>कनेक्शन त्रुटि: ऑफ़लाइन डेटा दिखाया जा रहा है। कृपया पेज रीफ्रेश करें। (Connection Issue: Displaying offline data. Please refresh the page.)</span>
           </div>
         )}
-        <Navbar />
-        <main className={`w-full max-w-7xl mx-auto px-4 ${location.pathname.startsWith("/p/") ? "pt-2 pb-6 md:py-6" : "py-6"}`}>
+        {isRoadRollerRoute ? (
+          <header className="w-full bg-slate-950 text-white border-b border-amber-500/30 sticky top-0 z-40">
+            <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+              <Link to="/p/road-roller-rent-in-katihar" className="flex items-center gap-2.5 min-w-0">
+                <span className="w-8 h-8 rounded-lg bg-amber-500 text-slate-950 font-black text-sm flex items-center justify-center shrink-0">
+                  KR
+                </span>
+                <span className="flex flex-col leading-tight truncate">
+                  <span className="text-xs sm:text-sm font-black text-white truncate">Katihar Road Roller Service</span>
+                  <span className="text-[10px] text-amber-300 font-semibold truncate">All 16 Blocks · Bihar</span>
+                </span>
+              </Link>
+              <a
+                href="tel:+919263387819"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm transition shrink-0 tabular-nums"
+              >
+                Call 9263387819
+              </a>
+            </div>
+          </header>
+        ) : (
+          <Navbar />
+        )}
+        <main className={`w-full max-w-7xl mx-auto px-4 ${location.pathname.startsWith("/p/") ? "pt-3 pb-6 md:py-6" : "py-6"}`}>
           <Outlet />
         </main>
       </div>
 
-      <footer id="global-smm-footer" className="w-full bg-card border-t border-border py-5 px-4 mt-12 text-center text-xs text-gray-400 transition-colors duration-500">
-        <div className={`max-w-7xl mx-auto flex flex-col md:flex-row items-center gap-4 ${isUserAdmin ? "justify-between" : "justify-center"}`}>
-          <span>© 2026 Pyare SMM Panel. All rights reserved. Wholesale Direct SMM Provider Node.</span>
-          {isUserAdmin && (
-            <div className="flex flex-wrap items-center justify-center gap-3 md:gap-4 font-semibold text-gray-500">
-              <Link to="/courses" className="hover:text-gray-950 transition">Place Order</Link>
-              <span className="text-gray-300">|</span>
-              <Link to="/dashboard" className="hover:text-gray-950 transition">My Dashboard</Link>
-              <span className="text-gray-300">|</span>
-              <Link to="/p/smm-panel-india" className="hover:text-gray-950 transition">SMM Panel India</Link>
-              <span className="text-gray-300">|</span>
-              <Link to="/p/main-smm-provider" className="hover:text-gray-950 transition">Main SMM Provider</Link>
-              <span className="text-gray-300">|</span>
-              <Link to="/p/cheapest-smm-panel" className="hover:text-gray-950 transition">Cheapest SMM Panel</Link>
-              <span className="text-gray-300">|</span>
-              <Link to="/p/instagram-followers-smm-panel" className="hover:text-gray-950 transition">Instagram Followers</Link>
-            </div>
-          )}
-        </div>
-      </footer>
+      {isRoadRollerRoute ? (
+        <footer id="road-roller-footer" className="w-full bg-slate-950 border-t border-slate-800 py-6 px-4 mt-12 text-center text-xs text-slate-300">
+          <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+            <span className="font-semibold">
+              © 2026 Katihar Road Roller Rental Service · Katihar District, Bihar (All 16 Blocks)
+            </span>
+            <a href="tel:+919263387819" className="text-amber-400 font-black hover:underline tabular-nums">
+              Booking Contact: +91 9263387819
+            </a>
+          </div>
+        </footer>
+      ) : (
+        <footer id="global-smm-footer" className="w-full bg-card border-t border-border py-5 px-4 mt-12 text-center text-xs text-gray-400 transition-colors duration-500">
+          <div className={`max-w-7xl mx-auto flex flex-col md:flex-row items-center gap-4 ${isUserAdmin ? "justify-between" : "justify-center"}`}>
+            <span>© 2026 Pyare SMM Panel. All rights reserved. Wholesale Direct SMM Provider Node.</span>
+            {isUserAdmin && (
+              <div className="flex flex-wrap items-center justify-center gap-3 md:gap-4 font-semibold text-gray-500">
+                <Link to="/courses" className="hover:text-gray-950 transition">Place Order</Link>
+                <span className="text-gray-300">|</span>
+                <Link to="/dashboard" className="hover:text-gray-950 transition">My Dashboard</Link>
+                <span className="text-gray-300">|</span>
+                <Link to="/p/smm-panel-india" className="hover:text-gray-950 transition">SMM Panel India</Link>
+                <span className="text-gray-300">|</span>
+                <Link to="/p/main-smm-provider" className="hover:text-gray-950 transition">Main SMM Provider</Link>
+                <span className="text-gray-300">|</span>
+                <Link to="/p/cheapest-smm-panel" className="hover:text-gray-950 transition">Cheapest SMM Panel</Link>
+                <span className="text-gray-300">|</span>
+                <Link to="/p/instagram-followers-smm-panel" className="hover:text-gray-950 transition">Instagram Followers</Link>
+              </div>
+            )}
+          </div>
+        </footer>
+      )}
 
-      <WhatsAppButton />
+      {!isRoadRollerRoute && <WhatsAppButton />}
       <Toaster position="top-center" />
     </div>
   );

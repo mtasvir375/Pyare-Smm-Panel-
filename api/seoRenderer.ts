@@ -50,23 +50,74 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
   html = html.replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${descAttr}" />`);
   html = html.replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:image" content="${imageAttr}" />`);
 
-  const serviceJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Service",
-    "name": page.h1,
-    "serviceType": `${page.category} Social Media Marketing`,
-    "provider": {
-      "@type": "Organization",
-      "name": "Pyare SMM Panel",
-      "url": `${cleanOrigin}/`
-    },
-    "areaServed": {
-      "@type": "Country",
-      "name": "India"
-    },
-    "description": page.metaDesc,
-    "url": canonicalUrl
-  };
+  const isRoadRoller = page.category === "Road Roller";
+
+  if (isRoadRoller) {
+    html = html.replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, "");
+    html = html.replace(/<meta\s+name="application-name"\s+content="[^"]*"\s*\/?>/i, `<meta name="application-name" content="Katihar Road Roller Service" />`);
+    html = html.replace(/<meta\s+name="author"\s+content="[^"]*"\s*\/?>/i, `<meta name="author" content="Katihar Road Roller Rental Service" />`);
+    html = html.replace(/<meta\s+name="publisher"\s+content="[^"]*"\s*\/?>/i, `<meta name="publisher" content="Katihar Road Roller Rental Service" />`);
+    html = html.replace(/<meta\s+property="og:site_name"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:site_name" content="Katihar Road Roller Service" />`);
+    html = html.replace(/<meta\s+name="geo\.region"\s+content="[^"]*"\s*\/?>/i, `<meta name="geo.region" content="IN-BR" />`);
+    html = html.replace(/<meta\s+name="geo\.placename"\s+content="[^"]*"\s*\/?>/i, `<meta name="geo.placename" content="Katihar, Bihar" />`);
+  }
+
+  const localBusinessJsonLd = isRoadRoller
+    ? {
+        "@context": "https://schema.org",
+        "@type": "LocalBusiness",
+        "name": "Katihar Road Roller Rental Service",
+        "description": page.metaDesc,
+        "url": canonicalUrl,
+        "telephone": "+919263387819",
+        "address": {
+          "@type": "PostalAddress",
+          "addressLocality": "Katihar",
+          "addressRegion": "Bihar",
+          "addressCountry": "IN"
+        },
+        "areaServed": {
+          "@type": "AdministrativeArea",
+          "name": "Katihar District, Bihar"
+        }
+      }
+    : null;
+
+  const serviceJsonLd = isRoadRoller
+    ? {
+        "@context": "https://schema.org",
+        "@type": "Service",
+        "name": page.h1,
+        "serviceType": "Road Roller Rental & Compaction Service",
+        "provider": {
+          "@type": "LocalBusiness",
+          "name": "Katihar Road Roller Rental Service",
+          "telephone": "+919263387819"
+        },
+        "areaServed": {
+          "@type": "AdministrativeArea",
+          "name": "Katihar District, Bihar"
+        },
+        "description": page.metaDesc,
+        "url": canonicalUrl
+      }
+    : {
+        "@context": "https://schema.org",
+        "@type": "Service",
+        "name": page.h1,
+        "serviceType": `${page.category} Social Media Marketing`,
+        "provider": {
+          "@type": "Organization",
+          "name": "Pyare SMM Panel",
+          "url": `${cleanOrigin}/`
+        },
+        "areaServed": {
+          "@type": "Country",
+          "name": "India"
+        },
+        "description": page.metaDesc,
+        "url": canonicalUrl
+      };
 
   const breadcrumbJsonLd = {
     "@context": "https://schema.org",
@@ -75,8 +126,8 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
       {
         "@type": "ListItem",
         "position": 1,
-        "name": "Pyare SMM Panel",
-        "item": `${cleanOrigin}/`
+        "name": isRoadRoller ? "Katihar Road Roller Service" : "Pyare SMM Panel",
+        "item": isRoadRoller ? `${cleanOrigin}/p/road-roller-rent-in-katihar` : `${cleanOrigin}/`
       },
       {
         "@type": "ListItem",
@@ -101,6 +152,7 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
   };
 
   const structuredDataBlock = [
+    ...(localBusinessJsonLd ? [`<script type="application/ld+json">${JSON.stringify(localBusinessJsonLd)}</script>`] : []),
     `<script type="application/ld+json">${JSON.stringify(serviceJsonLd)}</script>`,
     `<script type="application/ld+json">${JSON.stringify(breadcrumbJsonLd)}</script>`,
     `<script type="application/ld+json">${JSON.stringify(faqJsonLd)}</script>`
@@ -111,19 +163,25 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
   const currentIndex = landingPagesIndexBySlug.get(page.slug) ?? 0;
   const relatedMap = new Map<string, typeof landingPages[number]>();
   const addRel = (lp?: typeof landingPages[number]) => {
-    if (lp && lp.slug !== page.slug && !relatedMap.has(lp.slug)) {
-      relatedMap.set(lp.slug, lp);
-    }
+    if (!lp || lp.slug === page.slug || relatedMap.has(lp.slug)) return;
+    if (isRoadRoller && lp.category !== "Road Roller") return;
+    if (!isRoadRoller && lp.category === "Road Roller") return;
+    relatedMap.set(lp.slug, lp);
   };
-  landingPages.slice(0, 8).forEach(addRel);
-  for (let i = 1; i <= 10; i++) {
-    addRel(landingPages[(currentIndex + i) % landingPages.length]);
-  }
-  for (let i = 1; i <= 4; i++) {
-    addRel(landingPages[(currentIndex - i + landingPages.length) % landingPages.length]);
-  }
-  for (let i = 0; i < landingPages.length && relatedMap.size < 28; i++) {
-    if (landingPages[i].category === page.category) addRel(landingPages[i]);
+
+  if (isRoadRoller) {
+    landingPages.filter((lp) => lp.category === "Road Roller").forEach(addRel);
+  } else {
+    landingPages.slice(0, 8).forEach(addRel);
+    for (let i = 1; i <= 10; i++) {
+      addRel(landingPages[(currentIndex + i) % landingPages.length]);
+    }
+    for (let i = 1; i <= 4; i++) {
+      addRel(landingPages[(currentIndex - i + landingPages.length) % landingPages.length]);
+    }
+    for (let i = 0; i < landingPages.length && relatedMap.size < 28; i++) {
+      if (landingPages[i].category === page.category) addRel(landingPages[i]);
+    }
   }
 
   const relatedLinksHtml = Array.from(relatedMap.values())
@@ -137,7 +195,30 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
     )
     .join("");
 
-  const ssrFallbackBody = `
+  const ssrFallbackBody = isRoadRoller
+    ? `
+      <main id="seo-ssr-preview" style="max-width:860px;margin:0 auto;padding:32px 16px;font-family:system-ui,-apple-system,sans-serif;color:#111827;line-height:1.6;">
+        <header>
+          <p style="font-size:12px;font-weight:700;color:#b45309;text-transform:uppercase;letter-spacing:.06em;">Katihar Road Roller Rental Service — Bihar (All 16 Blocks)</p>
+          <h1 style="font-size:32px;font-weight:800;margin:8px 0 12px;">${escapeHtmlText(page.h1)}</h1>
+          <p style="font-size:16px;color:#374151;">${escapeHtmlText(page.introText)}</p>
+          <p style="margin-top:16px;"><a href="tel:+919263387819" style="font-weight:800;color:#b45309;">Call Now: +91 9263387819</a> &middot; <a href="https://api.whatsapp.com/send?phone=919263387819" style="font-weight:700;color:#15803d;">WhatsApp: 9263387819</a></p>
+        </header>
+        <section style="margin-top:28px;">
+          <h2>${escapeHtmlText(page.section1_title)}</h2>
+          <p>${escapeHtmlText(page.section1_text)}</p>
+          <h2>${escapeHtmlText(page.section2_title)}</h2>
+          <p>${escapeHtmlText(page.section2_text)}</p>
+        </section>
+        <section style="margin-top:28px;">
+          <h2>Frequently Asked Questions</h2>
+          ${faqHtml}
+        </section>
+        <nav aria-label="Katihar Road Roller Services" style="margin-top:28px;font-size:13px;color:#4b5563;">
+          ${relatedLinksHtml}
+        </nav>
+      </main>`
+    : `
       <main id="seo-ssr-preview" style="max-width:860px;margin:0 auto;padding:32px 16px;font-family:system-ui,-apple-system,sans-serif;color:#111827;line-height:1.6;">
         <header>
           <p style="font-size:12px;font-weight:700;color:#6366f1;text-transform:uppercase;letter-spacing:.06em;">Pyare SMM Panel — ${escapeHtmlText(page.category)}</p>
@@ -176,7 +257,14 @@ export function generateDynamicSitemapXml(origin = "https://www.pyaresmmpanel.on
 
   const pageUrls = landingPages.map((lp, idx) => ({
     loc: `${cleanOrigin}/p/${lp.slug}`,
-    priority: (idx < 10 || (idx >= 500 && idx < 530) || (idx >= 800 && idx < 840)) ? "0.95" : (idx < 200 || lp.isHinglish) ? "0.9" : "0.8",
+    priority:
+      lp.category === "Road Roller"
+        ? "0.9"
+        : idx < 10 || (idx >= 500 && idx < 530) || (idx >= 800 && idx < 840)
+          ? "0.95"
+          : idx < 200 || lp.isHinglish
+            ? "0.9"
+            : "0.8",
     changefreq: "weekly"
   }));
 

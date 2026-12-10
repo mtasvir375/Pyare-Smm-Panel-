@@ -1895,8 +1895,171 @@ function buildExpandedLandingPages(): LandingPageConfig[] {
     }
   }
 
-  return combined.slice(0, MAX_LANDING_PAGES);
+  const smmPages = combined.slice(0, MAX_LANDING_PAGES);
+  for (const rr of ROAD_ROLLER_KATIHAR_PAGES) {
+    if (!seenSlugs.has(rr.slug)) {
+      seenSlugs.add(rr.slug);
+      smmPages.push(rr);
+    }
+  }
+  return smmPages;
 }
+
+const ROAD_ROLLER_KATIHAR_PAGES: LandingPageConfig[] = [
+  {
+    slug: "road-roller-rent-in-katihar",
+    title: "Road Roller Rent in Katihar Bihar | Call 9263387819",
+    metaDesc: "Need a Road Roller on rent in Katihar district, Bihar? Call 9263387819 for daily & monthly road roller hire across all 16 blocks of Katihar at best rates.",
+    keywords: ["road roller rent in katihar", "road roller hire katihar bihar", "road roller rental katihar", "katihar road roller contact number"],
+    h1: "Road Roller Rent in Katihar, Bihar — Call 9263387819",
+    mainKeyword: "Road Roller Rent in Katihar",
+    secondaryKeyword: "Katihar road roller hire service",
+    focusTopic: "NH, state highway, PMGSY gram sadak aur plot leveling ke liye road roller rent in Katihar",
+    category: "Road Roller",
+    introText: "Katihar jila (Bihar) ke kisi bhi prakhand ya gaon me sadak nirman, mitti dabai ya ground leveling ke liye bharosemand Road Roller kiraye par lene ke liye seedha 9263387819 par call ya WhatsApp karein.",
+    isHinglish: true
+  },
+  {
+    slug: "katihar-me-road-roller-kiraye-par",
+    title: "Katihar Me Road Roller Kiraye Par | Contact 9263387819",
+    metaDesc: "Katihar jila me saste aur sahi rate par road roller kiraye par chahiye? Call karein 9263387819. Har prakhand me fast delivery, operator aur daily/monthly kiraya.",
+    keywords: ["katihar me road roller kiraye par", "road roller kiraya katihar", "katihar roller bhada", "road roller chahiye katihar"],
+    h1: "Katihar Me Road Roller Kiraye Par — Contact 9263387819",
+    mainKeyword: "Katihar Me Road Roller Kiraye Par",
+    secondaryKeyword: "sasta road roller kiraya Katihar",
+    focusTopic: "Katihar district ke sabhi 16 prakhando me daily, weekly aur monthly roller kiraya",
+    category: "Road Roller",
+    introText: "Agar aapko Katihar jila ke kisi bhi block ya panchayat me sadak banane ya plot bharai ke liye road roller kiraye par chahiye, to turant 9263387819 par baat karein aur site rate confirm karein.",
+    isHinglish: true
+  },
+  {
+    slug: "road-roller-hire-katihar-bihar",
+    title: "Road Roller Hire in Katihar Bihar | Best Rate — 9263387819",
+    metaDesc: "Trusted Road Roller hire in Katihar, Bihar for contractors, builders & road projects. Contact 9263387819 for 8-10 ton, vibratory & tandem rollers across Katihar.",
+    keywords: ["road roller hire katihar bihar", "road roller contractor katihar", "heavy equipment rent katihar", "roller rent 9263387819"],
+    h1: "Road Roller Hire in Katihar, Bihar for Contractors & Builders",
+    mainKeyword: "Road Roller Hire Katihar Bihar",
+    secondaryKeyword: "contractor road roller rental",
+    focusTopic: "government thekedari, private colony road aur warehouse floor compaction in Katihar",
+    category: "Road Roller",
+    introText: "Contractors and civil builders across Katihar district rely on our timely Road Roller hire service for PMGSY roads, asphalt paving, and soil compaction. Call 9263387819 directly for booking."
+  },
+  {
+    slug: "road-roller-rent-rate-price-katihar",
+    title: "Road Roller Rent Rate & Price in Katihar | 9263387819",
+    metaDesc: "Check Road Roller rent rate & daily/monthly price in Katihar, Bihar. Affordable per-day, shift & monthly bhada with experienced operator. Call 9263387819.",
+    keywords: ["road roller rent rate in katihar", "road roller kiraya price bihar", "road roller per day rent katihar", "roller bhada rate"],
+    h1: "Road Roller Rent Rate & Price in Katihar — Call 9263387819",
+    mainKeyword: "Road Roller Rent Rate in Katihar",
+    secondaryKeyword: "daily & monthly roller bhada",
+    focusTopic: "transparent daily, weekly aur monthly road roller rental rates in Katihar",
+    category: "Road Roller",
+    introText: "Katihar me Road Roller ka daily ya monthly kiraya (with/without diesel aur operator) jaanne ke liye 9263387819 par seedha call karein — aapke kaam aur block ke hisab se best rate milega.",
+    isHinglish: true
+  },
+  {
+    slug: "vibratory-tandem-road-roller-rent-katihar",
+    title: "Vibratory & Tandem Road Roller Rent in Katihar | 9263387819",
+    metaDesc: "Hire Vibratory Soil Compactor, Tandem Double-Drum & 8-10 Ton Static Road Roller in Katihar Bihar. Call 9263387819 for rapid dispatch to any site.",
+    keywords: ["vibratory roller rent katihar", "tandem road roller katihar", "soil compactor rent bihar", "double drum roller katihar"],
+    h1: "Vibratory & Tandem Road Roller on Rent in Katihar",
+    mainKeyword: "Vibratory & Tandem Road Roller Katihar",
+    secondaryKeyword: "soil & asphalt compactor roller",
+    focusTopic: "mitti dabai (GSB/WMM) aur pitch/damar road ke liye vibratory aur tandem roller",
+    category: "Road Roller",
+    introText: "Whether your site needs heavy vibratory soil compaction for GSB/WMM layers or smooth double-drum tandem rolling for bitumen roads in Katihar, call 9263387819 for fast availability."
+  },
+  {
+    slug: "road-roller-rent-korha-barari-kursela-falka",
+    title: "Road Roller Rent in Korha, Barari, Kursela, Falka & Sameli",
+    metaDesc: "Katihar ke Korha, Barari, Kursela, Falka aur Sameli prakhand me road roller rent/kiraye par lene ke liye call karein 9263387819. Fast site delivery.",
+    keywords: ["road roller rent korha", "road roller rent barari katihar", "road roller rent kursela falka", "sameli road roller hire"],
+    h1: "Road Roller Rent in Korha, Barari, Kursela, Falka & Sameli",
+    mainKeyword: "Road Roller Rent Korha Barari Kursela Falka Sameli",
+    secondaryKeyword: "NH-31 corridor Katihar roller rent",
+    focusTopic: "Korha, Barari, Kursela, Falka aur Sameli blocks ke highway aur gramin road projects",
+    category: "Road Roller",
+    introText: "Korha, Barari, Kursela, Falka ya Sameli prakhand me sadak, petrol pump, godown ya mitti leveling ka kaam chal raha hai? Road Roller kiraye par lene ke liye 9263387819 par call karein.",
+    isHinglish: true
+  },
+  {
+    slug: "road-roller-rent-barsoi-kadwa-azamnagar-balrampur",
+    title: "Road Roller Rent in Barsoi, Kadwa, Azamnagar & Balrampur",
+    metaDesc: "Barsoi, Kadwa, Azamnagar aur Balrampur (Katihar) me road roller kiraye par chahiye? Call 9263387819 — fast delivery, experienced driver aur best rate.",
+    keywords: ["road roller rent barsoi katihar", "road roller hire kadwa", "azamnagar road roller rent", "balrampur katihar roller"],
+    h1: "Road Roller Rent in Barsoi, Kadwa, Azamnagar & Balrampur",
+    mainKeyword: "Road Roller Rent Barsoi Kadwa Azamnagar Balrampur",
+    secondaryKeyword: "East Katihar block roller service",
+    focusTopic: "Barsoi sub-division ke Kadwa, Azamnagar, Balrampur aur Barsoi blocks me road roller seva",
+    category: "Road Roller",
+    introText: "Barsoi, Kadwa, Azamnagar aur Balrampur prakhand ke thekedar aur niwasiyon ke liye har tarah ka Road Roller samay par uplabdh hai. Rate aur booking ke liye 9263387819 par sampark karein.",
+    isHinglish: true
+  },
+  {
+    slug: "road-roller-rent-manihari-pranpur-amdabad-mansahi",
+    title: "Road Roller Rent in Manihari, Pranpur, Amdabad & Mansahi",
+    metaDesc: "Manihari, Pranpur, Amdabad aur Mansahi (Katihar) me road roller rent par lene ke liye contact karein 9263387819. Sadak, bandh aur plot compaction service.",
+    keywords: ["road roller rent manihari", "pranpur road roller hire", "amdabad katihar roller rent", "mansahi road roller service"],
+    h1: "Road Roller Rent in Manihari, Pranpur, Amdabad & Mansahi",
+    mainKeyword: "Road Roller Rent Manihari Pranpur Amdabad Mansahi",
+    secondaryKeyword: "South Katihar roller rental",
+    focusTopic: "Manihari, Pranpur, Amdabad aur Mansahi blocks me road, embankment aur mitti dabai",
+    category: "Road Roller",
+    introText: "Manihari, Pranpur, Amdabad aur Mansahi me sadak, pulia approach, ya plot bharai ke baad mitti dabai ke liye Road Roller turant book karne hetu 9263387819 par call ya WhatsApp karein.",
+    isHinglish: true
+  },
+  {
+    slug: "road-roller-rent-katihar-sadar-dandkhora-hasanganj",
+    title: "Road Roller Rent in Katihar Sadar, Dandkhora & Hasanganj",
+    metaDesc: "Katihar town, Katihar Sadar, Dandkhora aur Hasanganj me sadak aur plot leveling ke liye road roller kiraye par milega — Call 9263387819.",
+    keywords: ["road roller rent katihar town", "katihar sadar road roller", "dandkhora road roller hire", "hasanganj katihar roller"],
+    h1: "Road Roller Rent in Katihar Sadar, Dandkhora & Hasanganj",
+    mainKeyword: "Road Roller Rent Katihar Sadar Dandkhora Hasanganj",
+    secondaryKeyword: "Katihar city & nearby block roller",
+    focusTopic: "Katihar shahar, Mirchaibari, Dandkhora aur Hasanganj me colony, campus aur sadak kaam",
+    category: "Road Roller",
+    introText: "Katihar Sadar, Mirchaibari, Baigna, Dandkhora aur Hasanganj me naye plot, school ground, factory ya sadak nirman ke liye Road Roller rent par chahiye to seedha 9263387819 par call karein.",
+    isHinglish: true
+  },
+  {
+    slug: "sadak-banane-ka-road-roller-kiraya-katihar",
+    title: "Sadak Banane Wala Road Roller Kiraya Katihar | 9263387819",
+    metaDesc: "Katihar Bihar me sadak banane wala road roller kiraye par chahiye? Call 9263387819. Mitti, gitti aur pitch road ke liye har prakhand me seva uplabdh.",
+    keywords: ["sadak banane wala road roller katihar", "roller machine rent katihar", "mitti dabane wala roller katihar", "katihar roller booking"],
+    h1: "Sadak & Mitti Dabane Wala Road Roller Kiraya Katihar",
+    mainKeyword: "Sadak Banane Wala Road Roller Katihar",
+    secondaryKeyword: "mitti aur gitti roller Katihar",
+    focusTopic: "gramin sadak, kharanja, WMM gitti aur damar road roller kiraya",
+    category: "Road Roller",
+    introText: "Agar aap Google par bolkar ya search karke Katihar me sadak ya mitti dabane wala road roller dhoondh rahe hain, to abhi 9263387819 par call karke turant machine book karein.",
+    isHinglish: true
+  },
+  {
+    slug: "soil-bitumen-compactor-roller-rent-katihar",
+    title: "Soil & Bitumen Compactor Roller Rent Katihar | 9263387819",
+    metaDesc: "Hire heavy-duty soil compactor & asphalt bitumen road roller in Katihar, Bihar for petrol pumps, warehouses, parking lots & roads. Call 9263387819.",
+    keywords: ["soil compactor rent katihar", "asphalt roller hire katihar", "ground leveling roller katihar", "petrol pump leveling roller bihar"],
+    h1: "Soil & Bitumen Compactor Roller Rent in Katihar",
+    mainKeyword: "Soil & Bitumen Compactor Roller Katihar",
+    secondaryKeyword: "plot, warehouse & asphalt compaction",
+    focusTopic: "petrol pump, cold storage, rice mill aur warehouse ground compaction in Katihar",
+    category: "Road Roller",
+    introText: "Setting up a petrol pump, rice mill, godown, or residential plot in Katihar? Get high-compaction soil and asphalt rollers on flexible rent by calling 9263387819."
+  },
+  {
+    slug: "road-roller-rental-all-16-blocks-katihar",
+    title: "Road Roller Rent in All 16 Blocks of Katihar | 9263387819",
+    metaDesc: "Complete Road Roller rental across all 16 blocks of Katihar district (Sadar, Korha, Barsoi, Manihari, Kadwa, Barari, Kursela, Falka, etc.). Call 9263387819.",
+    keywords: ["katihar district road roller service", "all blocks road roller katihar", "katihar prakhand roller rent", "bihar road roller 9263387819"],
+    h1: "Road Roller Rental Across All 16 Blocks of Katihar District",
+    mainKeyword: "All 16 Blocks Katihar Road Roller Rent",
+    secondaryKeyword: "Katihar jila complete roller network",
+    focusTopic: "Katihar jila ke 16 prakhando aur Seemanchal border ilako me fast roller seva",
+    category: "Road Roller",
+    introText: "Katihar Sadar se lekar Barsoi, Manihari, Korha, Barari, Kursela, Kadwa, Azamnagar, Balrampur, Pranpur, Falka, Sameli, Amdabad, Mansahi, Dandkhora aur Hasanganj tak — kahin bhi Road Roller rent ke liye 9263387819 par call karein.",
+    isHinglish: true
+  }
+];
 
 function configSafe(v: string) {
   return v;
@@ -1926,6 +2089,137 @@ export function generateLandingPageSEOContent(config: LandingPageConfig) {
   const cat = config.category || "Instagram";
   const slugLower = (config.slug || "").toLowerCase();
   const h = hashSlug(slugLower);
+
+  if (cat === "Road Roller") {
+    const blocksSummary =
+      "Katihar Sadar, Korha, Barsoi, Manihari, Kadwa, Barari, Kursela, Falka, Sameli, Pranpur, Azamnagar, Balrampur, Amdabad, Mansahi, Dandkhora aur Hasanganj";
+    const rrHinglish = !!config.isHinglish;
+
+    if (rrHinglish) {
+      const rrS1Titles = [
+        `${config.mainKeyword} — Sabhi 16 Prakhando Me Tez Seva`,
+        `${config.mainKeyword}: Sahi Rate, Trained Operator Aur Fast Delivery`,
+        `Katihar Jila Me ${config.mainKeyword} Kaise Book Karein?`,
+        `${config.mainKeyword} — Sadak, Mitti Dabai Aur Plot Leveling Guide`
+      ];
+      const rrS2Titles = [
+        `Katihar Ke Har Prakhand Me Road Roller Delivery (9263387819)`,
+        `Daily, Weekly & Monthly Road Roller Kiraya — Transparent Deal`,
+        `Kaun Sa Road Roller Chahiye? Vibratory, Tandem Ya 8-10 Ton Static`,
+        `Contractors, Petrol Pump & Plot Owners Ke Liye Bharosemand Seva`
+      ];
+      const rrS1Bodies = [
+        `Bihar ke Katihar jila me chahe NH/SH highway work ho, PMGSY gram sadak nirman ho, ya factory, warehouse aur naye plot ki mitti dabai ho — sahi samay par mazboot Road Roller milna kaam ki quality tay karta hai. ${config.mainKeyword} ke liye aap seedha 9263387819 par call ya WhatsApp karke ${config.focusTopic} ke hisab se turant booking kar sakte hain.`,
+        `Katihar district ke sabhi 16 prakhando (${blocksSummary}) me hum reliable ${config.secondaryKeyword} provide karte hain. Aapko kisi dalal ya commission agent ke chakkar me padne ki zaroorat nahi — 9263387819 par seedha malik/service provider se baat karein aur site location ke mutabik sabse sahi kiraya paayen.`,
+        `Agar aap Katihar me sadak banane, kharanja/PCC ke niche GSB-WMM gitti dabane, ya petrol pump aur godown ka ground leveling karwane ke liye Road Roller dhoondh rahe hain, to ${config.mainKeyword} aapke kaam ko bina rukawat pura karata hai. Experienced operator aur well-maintained machine ke liye 9263387819 par call karein.`,
+        `Voice search ya Google par log aksar puchte hain ki Katihar jila me bharosemand road roller kahan milega. Hamari seva ${config.focusTopic} ke liye 24x7 booking support deti hai. Bas 9263387819 par site ka naam, prakhand aur kaam ke din batayen — machine seedhe aapki site par pahunch jayegi.`
+      ];
+      const rrS2Bodies = [
+        `Hum Katihar Sadar, Mirchaibari, Baigna, Korha, Barari, Kursela, Falka, Sameli, Barsoi, Kadwa, Azamnagar, Balrampur, Manihari, Pranpur, Amdabad, Mansahi, Dandkhora aur Hasanganj ke har gaon aur bazar tak Road Roller bhejte hain. Daily shift, weekly contract ya monthly bhada — teeno options 9263387819 par phone karke turant fix kiye ja sakte hain.`,
+        `Kaam ki zaroorat ke hisab se 8-10 Ton Static Road Roller, Heavy Vibratory Soil Compactor, aur Double-Drum Tandem Asphalt Roller uplabdh rehte hain. Diesel sahit (with fuel) ya bina diesel (without fuel) aur trained driver ke saath rate jaanne ke liye abhi 9263387819 par call ya WhatsApp karein.`,
+        `Chhote private plot aur colony road se lekar bade sarkari road contract (RWD/PWD/NHAI sub-contractors) tak, har site par timely pahunch aur mazboot compaction hamari pehchan hai. Katihar me turant machine availability check karne ke liye 9263387819 save kar lein.`,
+        `Trailer/low-bed shifting support ke saath door ke prakhando jaise Barsoi, Azamnagar, Manihari, Kursela ya Amdabad me bhi Road Roller aasani se pahunchaya jaata hai. Aapke block aur kaam ki avadhi ke anusaar sabse kifayati quote 9263387819 par mil jayega.`
+      ];
+      const rrFaqs = [
+        {
+          q: `Katihar me Road Roller kiraye par lene ke liye kis number par call karein?`,
+          a: `Aap seedha 9263387819 par call ya WhatsApp kar sakte hain. Site location, prakhand aur kaam ke din batate hi aapko turant rate aur availability bata di jayegi.`
+        },
+        {
+          q: `Kya Katihar jila ke sabhi 16 prakhando me Road Roller mil jayega?`,
+          a: `Haan! Katihar Sadar, Korha, Barsoi, Manihari, Kadwa, Barari, Kursela, Falka, Sameli, Pranpur, Azamnagar, Balrampur, Amdabad, Mansahi, Dandkhora aur Hasanganj — har prakhand aur gaon me seva uplabdh hai.`
+        },
+        {
+          q: `Road Roller ka daily ya monthly kiraya (rate) kitna hota hai?`,
+          a: `Kiraya machine ke type (Vibratory, Tandem ya 8-10 Ton), kaam ke din aur diesel/operator ke hisab se tay hota hai. Sahi rate jaanne ke liye 9263387819 par baat karein.`
+        },
+        {
+          q: `Kya Road Roller ke saath experienced operator (driver) milta hai?`,
+          a: `Haan, har Road Roller ke saath anubhavi aur trained operator diya jaata hai taaki mitti, gitti (WMM/GSB) aur damar (bitumen) ki dabai perfect ho.`
+        },
+        {
+          q: `Kis-kis kaam ke liye Katihar me Road Roller rent par milta hai?`,
+          a: `Gramin sadak, highway, petrol pump, warehouse/godown floor, school/college ground, residential colony plot bharai aur embankment (bandh) compaction ke liye uplabdh hai.`
+        }
+      ];
+
+      return {
+        ...config,
+        section1_title: rrS1Titles[h % rrS1Titles.length],
+        section1_text: rrS1Bodies[h % rrS1Bodies.length],
+        section2_title: rrS2Titles[(h >> 2) % rrS2Titles.length],
+        section2_text: rrS2Bodies[(h >> 2) % rrS2Bodies.length],
+        faq: [
+          rrFaqs[0],
+          rrFaqs[1],
+          rrFaqs[2 + (h % 2)],
+          rrFaqs[4]
+        ],
+        features: [
+          { title: "Seedha Call: 9263387819", desc: "Bina kisi middleman ke direct call aur WhatsApp par turant booking." },
+          { title: "All 16 Katihar Blocks", desc: "Katihar Sadar se Barsoi, Manihari, Korha, Kursela aur Falka tak delivery." },
+          { title: "Har Tarah Ka Roller", desc: "Vibratory Soil Compactor, Tandem Double-Drum & 8-10 Ton Static Roller." },
+          { title: "Trained Operator & Best Rate", desc: "Daily, weekly aur monthly kiraya experienced driver ke saath." }
+        ]
+      };
+    }
+
+    const rrEnS1Titles = [
+      `${config.mainKeyword} — Reliable Heavy Equipment Hire in Katihar`,
+      `Why Contractors Choose Our ${config.mainKeyword} Service`,
+      `Fast Site Dispatch for ${config.secondaryKeyword} Across Katihar`,
+      `${config.mainKeyword}: Daily, Weekly & Monthly Rental Options`
+    ];
+    const rrEnS2Titles = [
+      `Complete 16-Block Coverage in Katihar District, Bihar`,
+      `Available Fleet: Static, Vibratory & Tandem Asphalt Rollers`,
+      `Direct Booking Without Broker Fees — Call 9263387819`,
+      `Serving Road Contractors, Petrol Pumps & Warehouses`
+    ];
+    const rrEnS1Bodies = [
+      `High-grade compaction makes the difference between a long-lasting road and early surface failure. With our ${config.mainKeyword} service, contractors, builders, and landowners across Katihar district get dependable machinery for ${config.focusTopic}. Call or WhatsApp 9263387819 directly to confirm availability and pricing.`,
+      `Finding a well-maintained Road Roller on schedule in Katihar, Bihar is easy when you book directly with the service provider. We cover ${blocksSummary} for ${config.secondaryKeyword} with flexible shift, daily, weekly, and monthly plans tailored to your project timeline.`,
+      `Whether your site requires deep soil compaction for GSB/WMM layers or smooth finishing on hot-mix bitumen roads, our ${config.mainKeyword} fleet delivers consistent density and trouble-free performance. Reach out anytime at 9263387819 for rapid dispatch anywhere in Katihar.`
+    ];
+    const rrEnS2Bodies = [
+      `Every rental includes access to experienced operators who understand soil moisture, layer thickness, and asphalt rolling patterns. We serve projects in Katihar Sadar, Mirchaibari, Korha, Barari, Kursela, Falka, Sameli, Barsoi, Kadwa, Azamnagar, Balrampur, Manihari, Pranpur, Amdabad, Mansahi, Dandkhora, and Hasanganj.`,
+      `Choose between 8-10 Ton Static Rollers, heavy Vibratory Soil Compactors, and Double-Drum Tandem Rollers depending on your civil scope. Transparent pricing—with or without fuel—keeps contractor budgets predictable. Call 9263387819 today for an instant site quote.`,
+      `From PMGSY rural roads and state highway stretches to petrol pump forecourts, rice mills, cold storages, and warehouse yards, our Katihar Road Roller rental network ensures timely delivery and reliable mechanical support throughout your contract.`
+    ];
+    const rrEnFaqs = [
+      {
+        q: `What is the direct contact number for Road Roller rent in Katihar?`,
+        a: `Call or WhatsApp 9263387819 directly to book a Road Roller or check daily/monthly rental rates anywhere in Katihar district, Bihar.`
+      },
+      {
+        q: `Which blocks of Katihar district do you cover?`,
+        a: `We cover all 16 blocks: Katihar Sadar, Korha, Barsoi, Manihari, Kadwa, Barari, Kursela, Falka, Sameli, Pranpur, Azamnagar, Balrampur, Amdabad, Mansahi, Dandkhora, and Hasanganj.`
+      },
+      {
+        q: `What types of Road Rollers are available for hire?`,
+        a: `You can hire 8-10 Ton Static Road Rollers, Vibratory Soil Compactors, and Tandem Double-Drum Asphalt Rollers depending on your site work.`
+      },
+      {
+        q: `Are experienced operators and flexible rental plans included?`,
+        a: `Yes, skilled operators are provided along with daily, weekly, and monthly rental packages (with or without diesel options discussed on 9263387819).`
+      }
+    ];
+
+    return {
+      ...config,
+      section1_title: rrEnS1Titles[h % rrEnS1Titles.length],
+      section1_text: rrEnS1Bodies[h % rrEnS1Bodies.length],
+      section2_title: rrEnS2Titles[(h >> 2) % rrEnS2Titles.length],
+      section2_text: rrEnS2Bodies[(h >> 2) % rrEnS2Bodies.length],
+      faq: rrEnFaqs,
+      features: [
+        { title: "Direct Booking: 9263387819", desc: "Speak directly with the owner on call or WhatsApp for quick quotes." },
+        { title: "All 16 Katihar Blocks", desc: "Rapid dispatch across Katihar Sadar, Barsoi, Manihari, Korha & more." },
+        { title: "Multiple Roller Machines", desc: "Vibratory soil compactors, tandem asphalt & 8-10 ton static rollers." },
+        { title: "Skilled Operator Included", desc: "Daily, weekly & monthly rental terms with experienced drivers." }
+      ]
+    };
+  }
 
   const platformDetails: Record<string, {
     angleEn: string;
@@ -2239,26 +2533,79 @@ function renderSeoHtml(baseHtml: string, slug?: string, origin = "https://www.py
   html = html.replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${descAttr}" />`);
   html = html.replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:image" content="${imageAttr}" />`);
 
-  const serviceJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Service",
-    "name": page.h1,
-    "serviceType": `${page.category} Social Media Marketing`,
-    "provider": {
-      "@type": "Organization",
-      "name": "Pyare SMM Panel",
-      "url": `${cleanOrigin}/`
-    },
-    "areaServed": { "@type": "Country", "name": "India" },
-    "description": page.metaDesc,
-    "url": canonicalUrl
-  };
+  const isRoadRoller = page.category === "Road Roller";
+
+  if (isRoadRoller) {
+    html = html.replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, "");
+    html = html.replace(/<meta\s+name="application-name"\s+content="[^"]*"\s*\/?>/i, `<meta name="application-name" content="Katihar Road Roller Service" />`);
+    html = html.replace(/<meta\s+name="author"\s+content="[^"]*"\s*\/?>/i, `<meta name="author" content="Katihar Road Roller Rental Service" />`);
+    html = html.replace(/<meta\s+name="publisher"\s+content="[^"]*"\s*\/?>/i, `<meta name="publisher" content="Katihar Road Roller Rental Service" />`);
+    html = html.replace(/<meta\s+property="og:site_name"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:site_name" content="Katihar Road Roller Service" />`);
+    html = html.replace(/<meta\s+name="geo\.region"\s+content="[^"]*"\s*\/?>/i, `<meta name="geo.region" content="IN-BR" />`);
+    html = html.replace(/<meta\s+name="geo\.placename"\s+content="[^"]*"\s*\/?>/i, `<meta name="geo.placename" content="Katihar, Bihar" />`);
+  }
+
+  const localBusinessJsonLd = isRoadRoller
+    ? {
+        "@context": "https://schema.org",
+        "@type": "LocalBusiness",
+        "name": "Katihar Road Roller Rental Service",
+        "description": page.metaDesc,
+        "url": canonicalUrl,
+        "telephone": "+919263387819",
+        "address": {
+          "@type": "PostalAddress",
+          "addressLocality": "Katihar",
+          "addressRegion": "Bihar",
+          "addressCountry": "IN"
+        },
+        "areaServed": {
+          "@type": "AdministrativeArea",
+          "name": "Katihar District, Bihar"
+        }
+      }
+    : null;
+
+  const serviceJsonLd = isRoadRoller
+    ? {
+        "@context": "https://schema.org",
+        "@type": "Service",
+        "name": page.h1,
+        "serviceType": "Road Roller Rental & Compaction Service",
+        "provider": {
+          "@type": "LocalBusiness",
+          "name": "Katihar Road Roller Rental Service",
+          "telephone": "+919263387819"
+        },
+        "areaServed": { "@type": "AdministrativeArea", "name": "Katihar District, Bihar" },
+        "description": page.metaDesc,
+        "url": canonicalUrl
+      }
+    : {
+        "@context": "https://schema.org",
+        "@type": "Service",
+        "name": page.h1,
+        "serviceType": `${page.category} Social Media Marketing`,
+        "provider": {
+          "@type": "Organization",
+          "name": "Pyare SMM Panel",
+          "url": `${cleanOrigin}/`
+        },
+        "areaServed": { "@type": "Country", "name": "India" },
+        "description": page.metaDesc,
+        "url": canonicalUrl
+      };
 
   const breadcrumbJsonLd = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     "itemListElement": [
-      { "@type": "ListItem", "position": 1, "name": "Pyare SMM Panel", "item": `${cleanOrigin}/` },
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": isRoadRoller ? "Katihar Road Roller Service" : "Pyare SMM Panel",
+        "item": isRoadRoller ? `${cleanOrigin}/p/road-roller-rent-in-katihar` : `${cleanOrigin}/`
+      },
       { "@type": "ListItem", "position": 2, "name": page.mainKeyword, "item": canonicalUrl }
     ]
   };
@@ -2274,6 +2621,7 @@ function renderSeoHtml(baseHtml: string, slug?: string, origin = "https://www.py
   };
 
   const structuredDataBlock = [
+    ...(localBusinessJsonLd ? [`<script type="application/ld+json">${JSON.stringify(localBusinessJsonLd)}</script>`] : []),
     `<script type="application/ld+json">${JSON.stringify(serviceJsonLd)}</script>`,
     `<script type="application/ld+json">${JSON.stringify(breadcrumbJsonLd)}</script>`,
     `<script type="application/ld+json">${JSON.stringify(faqJsonLd)}</script>`
@@ -2284,14 +2632,20 @@ function renderSeoHtml(baseHtml: string, slug?: string, origin = "https://www.py
   const currentIndex = landingPagesIndexBySlug.get(page.slug) ?? 0;
   const relatedMap = new Map<string, LandingPageConfig>();
   const addRel = (lp?: LandingPageConfig) => {
-    if (lp && lp.slug !== page.slug && !relatedMap.has(lp.slug)) {
-      relatedMap.set(lp.slug, lp);
-    }
+    if (!lp || lp.slug === page.slug || relatedMap.has(lp.slug)) return;
+    if (isRoadRoller && lp.category !== "Road Roller") return;
+    if (!isRoadRoller && lp.category === "Road Roller") return;
+    relatedMap.set(lp.slug, lp);
   };
-  landingPages.slice(0, 8).forEach(addRel);
-  for (let i = 1; i <= 10; i++) addRel(landingPages[(currentIndex + i) % landingPages.length]);
-  for (let i = 1; i <= 4; i++) addRel(landingPages[(currentIndex - i + landingPages.length) % landingPages.length]);
-  for (let i = 0; i < landingPages.length && relatedMap.size < 28; i++) { if (landingPages[i].category === page.category) addRel(landingPages[i]); }
+
+  if (isRoadRoller) {
+    landingPages.filter((lp) => lp.category === "Road Roller").forEach(addRel);
+  } else {
+    landingPages.slice(0, 8).forEach(addRel);
+    for (let i = 1; i <= 10; i++) addRel(landingPages[(currentIndex + i) % landingPages.length]);
+    for (let i = 1; i <= 4; i++) addRel(landingPages[(currentIndex - i + landingPages.length) % landingPages.length]);
+    for (let i = 0; i < landingPages.length && relatedMap.size < 28; i++) { if (landingPages[i].category === page.category) addRel(landingPages[i]); }
+  }
 
   const relatedLinksHtml = Array.from(relatedMap.values())
     .map((lp) => `<a href="/p/${escapeHtmlAttr(lp.slug)}">${escapeHtmlText(lp.mainKeyword)}</a>`)
@@ -2301,7 +2655,30 @@ function renderSeoHtml(baseHtml: string, slug?: string, origin = "https://www.py
     .map((item: any) => `<article><h3>${escapeHtmlText(item.q)}</h3><p>${escapeHtmlText(item.a)}</p></article>`)
     .join("");
 
-  const ssrFallbackBody = `
+  const ssrFallbackBody = isRoadRoller
+    ? `
+      <main id="seo-ssr-preview" style="max-width:860px;margin:0 auto;padding:32px 16px;font-family:system-ui,-apple-system,sans-serif;color:#111827;line-height:1.6;">
+        <header>
+          <p style="font-size:12px;font-weight:700;color:#b45309;text-transform:uppercase;letter-spacing:.06em;">Katihar Road Roller Rental Service — Bihar (All 16 Blocks)</p>
+          <h1 style="font-size:32px;font-weight:800;margin:8px 0 12px;">${escapeHtmlText(page.h1)}</h1>
+          <p style="font-size:16px;color:#374151;">${escapeHtmlText(page.introText)}</p>
+          <p style="margin-top:16px;"><a href="tel:+919263387819" style="font-weight:800;color:#b45309;">Call Now: +91 9263387819</a> &middot; <a href="https://api.whatsapp.com/send?phone=919263387819" style="font-weight:700;color:#15803d;">WhatsApp: 9263387819</a></p>
+        </header>
+        <section style="margin-top:28px;">
+          <h2>${escapeHtmlText(page.section1_title)}</h2>
+          <p>${escapeHtmlText(page.section1_text)}</p>
+          <h2>${escapeHtmlText(page.section2_title)}</h2>
+          <p>${escapeHtmlText(page.section2_text)}</p>
+        </section>
+        <section style="margin-top:28px;">
+          <h2>Frequently Asked Questions</h2>
+          ${faqHtml}
+        </section>
+        <nav aria-label="Katihar Road Roller Services" style="margin-top:28px;font-size:13px;color:#4b5563;">
+          ${relatedLinksHtml}
+        </nav>
+      </main>`
+    : `
       <main id="seo-ssr-preview" style="max-width:860px;margin:0 auto;padding:32px 16px;font-family:system-ui,-apple-system,sans-serif;color:#111827;line-height:1.6;">
         <header>
           <p style="font-size:12px;font-weight:700;color:#6366f1;text-transform:uppercase;letter-spacing:.06em;">Pyare SMM Panel — ${escapeHtmlText(page.category)}</p>

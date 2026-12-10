@@ -19,7 +19,11 @@ import {
   Heart, 
   Play,
   CreditCard,
-  Loader2
+  Loader2,
+  Phone,
+  MapPin,
+  Truck,
+  Clock
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -69,27 +73,29 @@ export default function LandingPage() {
     setDirCategory("Recommended");
     setDirLimit(25);
 
-    // Zero-DB-cost customer attribution: remember which SEO page brought this visitor
-    try {
-      const existingAt = localStorage.getItem("pyare_seo_landed_at");
-      const ageMs = existingAt ? Date.now() - new Date(existingAt).getTime() : Infinity;
-      if (!localStorage.getItem("pyare_seo_source_slug") || ageMs > 7 * 24 * 60 * 60 * 1000) {
-        const rawRef = typeof document !== "undefined" ? (document.referrer || "") : "";
-        let refHost = "direct";
-        if (rawRef) {
-          try {
-            refHost = new URL(rawRef).hostname || rawRef;
-          } catch {
-            refHost = rawRef.slice(0, 80);
+    // Zero-DB-cost customer attribution for SMM pages only (skip on Road Roller pages)
+    if (resolved.category !== "Road Roller") {
+      try {
+        const existingAt = localStorage.getItem("pyare_seo_landed_at");
+        const ageMs = existingAt ? Date.now() - new Date(existingAt).getTime() : Infinity;
+        if (!localStorage.getItem("pyare_seo_source_slug") || ageMs > 7 * 24 * 60 * 60 * 1000) {
+          const rawRef = typeof document !== "undefined" ? (document.referrer || "") : "";
+          let refHost = "direct";
+          if (rawRef) {
+            try {
+              refHost = new URL(rawRef).hostname || rawRef;
+            } catch {
+              refHost = rawRef.slice(0, 80);
+            }
           }
+          localStorage.setItem("pyare_seo_source_slug", resolved.slug);
+          localStorage.setItem("pyare_seo_source_title", resolved.mainKeyword);
+          localStorage.setItem("pyare_seo_source_category", resolved.category);
+          localStorage.setItem("pyare_seo_referrer", refHost);
+          localStorage.setItem("pyare_seo_landed_at", new Date().toISOString());
         }
-        localStorage.setItem("pyare_seo_source_slug", resolved.slug);
-        localStorage.setItem("pyare_seo_source_title", resolved.mainKeyword);
-        localStorage.setItem("pyare_seo_source_category", resolved.category);
-        localStorage.setItem("pyare_seo_referrer", refHost);
-        localStorage.setItem("pyare_seo_landed_at", new Date().toISOString());
-      }
-    } catch {}
+      } catch {}
+    }
   }, [slug]);
 
   // Update document head & structured data for SEO bots dynamically without extra library dependencies
@@ -119,6 +125,7 @@ export default function LandingPage() {
     setMeta('meta[property="og:title"]', "property", "og:title", pageConfig.title);
     setMeta('meta[property="og:description"]', "property", "og:description", pageConfig.metaDesc);
     setMeta('meta[property="og:url"]', "property", "og:url", pageUrl);
+    setMeta('meta[property="og:site_name"]', "property", "og:site_name", pageConfig.category === "Road Roller" ? "Katihar Road Roller Service" : "Pyare SMM Panel");
     setMeta('meta[name="twitter:title"]', "name", "twitter:title", pageConfig.title);
     setMeta('meta[name="twitter:description"]', "name", "twitter:description", pageConfig.metaDesc);
     setMeta('meta[name="twitter:url"]', "name", "twitter:url", pageUrl);
@@ -132,38 +139,88 @@ export default function LandingPage() {
     }
     canonical.setAttribute('href', pageUrl);
 
-    // Inject dynamic Service + FAQPage Schema.org JSON-LD for this keyword page
+    // Inject dynamic Schema.org JSON-LD (LocalBusiness for Katihar Road Roller, Service + FAQPage for SMM)
     const existingSchema = document.getElementById("landing-page-schema");
     if (existingSchema) existingSchema.remove();
     const schemaScript = document.createElement("script");
     schemaScript.id = "landing-page-schema";
     schemaScript.type = "application/ld+json";
-    schemaScript.textContent = JSON.stringify({
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "Service",
-          "name": pageConfig.h1,
-          "serviceType": `${pageConfig.category} Social Media Marketing`,
-          "description": pageConfig.metaDesc,
-          "url": pageUrl,
-          "provider": {
-            "@type": "Organization",
-            "name": "Pyare SMM Panel",
-            "url": `${canonicalOrigin}/`
-          },
-          "areaServed": { "@type": "Country", "name": "India" }
-        },
-        {
-          "@type": "FAQPage",
-          "mainEntity": pageConfig.faq.map((f: any) => ({
-            "@type": "Question",
-            "name": f.q,
-            "acceptedAnswer": { "@type": "Answer", "text": f.a }
-          }))
-        }
-      ]
-    });
+    const isRoadRollerSchema = pageConfig.category === "Road Roller";
+    schemaScript.textContent = JSON.stringify(
+      isRoadRollerSchema
+        ? {
+            "@context": "https://schema.org",
+            "@graph": [
+              {
+                "@type": "LocalBusiness",
+                "name": "Katihar Road Roller Rental Service",
+                "description": pageConfig.metaDesc,
+                "url": pageUrl,
+                "telephone": "+919263387819",
+                "address": {
+                  "@type": "PostalAddress",
+                  "addressLocality": "Katihar",
+                  "addressRegion": "Bihar",
+                  "addressCountry": "IN"
+                },
+                "areaServed": {
+                  "@type": "AdministrativeArea",
+                  "name": "Katihar District, Bihar"
+                }
+              },
+              {
+                "@type": "Service",
+                "name": pageConfig.h1,
+                "serviceType": "Road Roller Rental & Compaction Service",
+                "description": pageConfig.metaDesc,
+                "url": pageUrl,
+                "provider": {
+                  "@type": "LocalBusiness",
+                  "name": "Katihar Road Roller Rental Service",
+                  "telephone": "+919263387819"
+                },
+                "areaServed": {
+                  "@type": "AdministrativeArea",
+                  "name": "Katihar District, Bihar"
+                }
+              },
+              {
+                "@type": "FAQPage",
+                "mainEntity": pageConfig.faq.map((f: any) => ({
+                  "@type": "Question",
+                  "name": f.q,
+                  "acceptedAnswer": { "@type": "Answer", "text": f.a }
+                }))
+              }
+            ]
+          }
+        : {
+            "@context": "https://schema.org",
+            "@graph": [
+              {
+                "@type": "Service",
+                "name": pageConfig.h1,
+                "serviceType": `${pageConfig.category} Social Media Marketing`,
+                "description": pageConfig.metaDesc,
+                "url": pageUrl,
+                "provider": {
+                  "@type": "Organization",
+                  "name": "Pyare SMM Panel",
+                  "url": `${canonicalOrigin}/`
+                },
+                "areaServed": { "@type": "Country", "name": "India" }
+              },
+              {
+                "@type": "FAQPage",
+                "mainEntity": pageConfig.faq.map((f: any) => ({
+                  "@type": "Question",
+                  "name": f.q,
+                  "acceptedAnswer": { "@type": "Answer", "text": f.a }
+                }))
+              }
+            ]
+          }
+    );
     document.head.appendChild(schemaScript);
 
     // Scroll to top of the page
@@ -200,6 +257,278 @@ export default function LandingPage() {
     const baseRatePerThousand = rateMap[pageConfig.category] || 25;
     return ((simQuantity / 1000) * baseRatePerThousand).toFixed(2);
   };
+
+  if (pageConfig.category === "Road Roller") {
+    const roadRollerPrefill = encodeURIComponent(
+      `Namaste! Mujhe Katihar me Road Roller rent par chahiye (${pageConfig.mainKeyword}). Kripya rate aur availability batayein.`
+    );
+    const roadRollerWaUrl = isMobileUa
+      ? `whatsapp://send?phone=919263387819&text=${roadRollerPrefill}`
+      : `https://api.whatsapp.com/send?phone=919263387819&text=${roadRollerPrefill}`;
+    const katiharBlocks = [
+      "Katihar Sadar",
+      "Korha",
+      "Barsoi",
+      "Manihari",
+      "Kadwa",
+      "Barari",
+      "Kursela",
+      "Falka",
+      "Sameli",
+      "Pranpur",
+      "Azamnagar",
+      "Balrampur",
+      "Amdabad",
+      "Mansahi",
+      "Dandkhora",
+      "Hasanganj"
+    ];
+    const roadRollerPages = landingPages.filter((lp) => lp.category === "Road Roller");
+
+    return (
+      <div id="road-roller-landing-root" className="min-h-screen text-gray-800 selection:bg-amber-500/20 space-y-10">
+        {/* Top Direct Call & WhatsApp Action Bar */}
+        <section className="max-w-3xl mx-auto">
+          <div className="bg-slate-950 border border-amber-500/35 rounded-2xl p-3 sm:p-4 shadow-lg flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-3 text-center sm:text-left">
+              <div className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0 shadow-sm">
+                <Phone className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="text-[11px] font-bold text-amber-300 uppercase tracking-wider">
+                  Katihar District · Direct Road Roller Booking
+                </p>
+                <p className="text-lg sm:text-xl font-black text-white tracking-wide tabular-nums">
+                  +91 9263387819
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 w-full sm:w-auto">
+              <a
+                href="tel:+919263387819"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm transition shadow-sm"
+              >
+                <Phone className="w-4 h-4 shrink-0" /> Call Now
+              </a>
+              <a
+                href={roadRollerWaUrl}
+                target={isMobileUa ? undefined : "_blank"}
+                rel={isMobileUa ? undefined : "noopener noreferrer"}
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm transition shadow-sm"
+              >
+                <MessageSquare className="w-4 h-4 shrink-0" /> WhatsApp
+              </a>
+            </div>
+          </div>
+        </section>
+
+        {/* Industrial Hero Card */}
+        <section className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950/50 text-white py-10 sm:py-12 px-5 sm:px-8 rounded-3xl shadow-xl border border-slate-800 max-w-5xl mx-auto">
+          <div className="max-w-4xl mx-auto text-center relative z-10 space-y-5">
+            <p className="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-amber-400 tracking-wide">
+              <MapPin className="w-3.5 h-3.5 shrink-0" />
+              <span>Katihar District, Bihar · All 16 Blocks Covered</span>
+            </p>
+
+            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight text-balance max-w-3xl mx-auto">
+              {pageConfig.h1}
+            </h1>
+
+            <p className="text-sm sm:text-base text-slate-300 font-medium max-w-2xl mx-auto leading-relaxed">
+              {pageConfig.introText}
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              <a
+                href="tel:+919263387819"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm sm:text-base transition shadow-md tabular-nums"
+              >
+                <Phone className="w-4 h-4" /> Call: 9263387819
+              </a>
+              <a
+                href={roadRollerWaUrl}
+                target={isMobileUa ? undefined : "_blank"}
+                rel={isMobileUa ? undefined : "noopener noreferrer"}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-sm sm:text-base transition"
+              >
+                <MessageSquare className="w-4 h-4 text-emerald-400" /> WhatsApp Rate Quote
+              </a>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-8 border-t border-white/10 text-slate-300 text-xs font-semibold">
+              <div className="flex items-center justify-center gap-2">
+                <MapPin className="w-4 h-4 text-amber-400 shrink-0" /> All 16 Katihar Blocks
+              </div>
+              <div className="flex items-center justify-center gap-2">
+                <Truck className="w-4 h-4 text-amber-400 shrink-0" /> 8–10 Ton / Vibratory / Tandem
+              </div>
+              <div className="flex items-center justify-center gap-2">
+                <Clock className="w-4 h-4 text-amber-400 shrink-0" /> Daily &amp; Monthly Rent
+              </div>
+              <div className="flex items-center justify-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" /> Skilled Operator
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Main Content + 16 Blocks Sidebar */}
+        <section className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 px-1">
+          <div className="md:col-span-2 space-y-8">
+            <div className="prose prose-slate max-w-none">
+              <h2 className="text-2xl font-bold text-slate-900 mb-3">{pageConfig.section1_title}</h2>
+              <p className="text-gray-600 leading-relaxed text-sm sm:text-base">
+                {pageConfig.section1_text}
+              </p>
+            </div>
+
+            <div className="prose prose-slate max-w-none pt-2">
+              <h2 className="text-2xl font-bold text-slate-900 mb-3">{pageConfig.section2_title}</h2>
+              <p className="text-gray-600 leading-relaxed text-sm sm:text-base">
+                {pageConfig.section2_text}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
+              {pageConfig.features.map((feat: any, idx: number) => (
+                <Card key={idx} className="border border-gray-100 shadow-sm hover:shadow-md transition">
+                  <CardContent className="p-5 space-y-2">
+                    <div className="w-8 h-8 rounded-lg bg-amber-500/15 flex items-center justify-center text-amber-700">
+                      {idx === 0 && <Phone className="w-4 h-4" />}
+                      {idx === 1 && <MapPin className="w-4 h-4" />}
+                      {idx === 2 && <Truck className="w-4 h-4" />}
+                      {idx === 3 && <ShieldCheck className="w-4 h-4" />}
+                    </div>
+                    <h4 className="font-bold text-sm text-slate-900">{feat.title}</h4>
+                    <p className="text-xs text-gray-500 leading-relaxed">{feat.desc}</p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-6">
+            {/* Direct Booking Sidebar Card */}
+            <Card className="border border-amber-200 bg-amber-50/40 sticky top-20">
+              <CardContent className="p-6 space-y-4">
+                <div className="space-y-1">
+                  <p className="text-[11px] font-extrabold text-amber-700 uppercase tracking-wider">
+                    Direct Owner Number
+                  </p>
+                  <h3 className="text-2xl font-black text-slate-950 tabular-nums">
+                    9263387819
+                  </h3>
+                  <p className="text-xs text-gray-600">
+                    Site ka naam aur prakhand batakar turant kiraya aur machine availability jaanein.
+                  </p>
+                </div>
+
+                <div className="space-y-2 text-xs text-slate-700 bg-white p-3.5 rounded-xl border border-amber-100">
+                  <div className="flex justify-between font-semibold">
+                    <span>8–10 Ton Static Roller</span>
+                    <span className="text-emerald-700 font-bold">Available</span>
+                  </div>
+                  <div className="flex justify-between font-semibold">
+                    <span>Vibratory Soil Compactor</span>
+                    <span className="text-emerald-700 font-bold">Available</span>
+                  </div>
+                  <div className="flex justify-between font-semibold">
+                    <span>Tandem Asphalt Roller</span>
+                    <span className="text-emerald-700 font-bold">Available</span>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2.5 pt-1">
+                  <a
+                    href="tel:+919263387819"
+                    className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-slate-950 hover:bg-slate-800 text-white font-black text-xs sm:text-sm transition"
+                  >
+                    <Phone className="w-4 h-4 text-amber-400" /> Call 9263387819
+                  </a>
+                  <a
+                    href={roadRollerWaUrl}
+                    target={isMobileUa ? undefined : "_blank"}
+                    rel={isMobileUa ? undefined : "noopener noreferrer"}
+                    className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-[#25D366] hover:bg-emerald-500 text-slate-950 font-black text-xs sm:text-sm transition"
+                  >
+                    <MessageSquare className="w-4 h-4" /> WhatsApp Enquiry
+                  </a>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* All 16 Katihar Blocks Covered */}
+            <div className="bg-slate-900 text-white p-5 rounded-2xl space-y-3 shadow-md">
+              <h4 className="text-xs font-extrabold text-amber-400 tracking-wider uppercase flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5" /> All 16 Katihar Blocks Covered
+              </h4>
+              <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-slate-200">
+                {katiharBlocks.map((block) => (
+                  <div key={block} className="bg-slate-800/80 px-2.5 py-1.5 rounded-lg border border-slate-700/70 truncate">
+                    {block}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Road Roller FAQs */}
+        <section className="bg-slate-50 rounded-3xl py-10 px-6 max-w-5xl mx-auto border border-slate-100">
+          <div className="max-w-2xl mx-auto text-center mb-8 space-y-2">
+            <HelpCircle className="w-8 h-8 text-amber-600 mx-auto mb-2" />
+            <h2 className="text-2xl font-black text-slate-900">Frequently Asked Questions</h2>
+            <p className="text-xs sm:text-sm text-gray-500">
+              {pageConfig.mainKeyword} booking, rates aur delivery ki poori jaankari
+            </p>
+          </div>
+
+          <div className="space-y-4 max-w-3xl mx-auto">
+            {pageConfig.faq.map((faq: any, idx: number) => (
+              <div key={idx} className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm space-y-2">
+                <h3 className="font-bold text-sm sm:text-base text-slate-900 flex gap-2 items-start">
+                  <span className="text-amber-600 font-black">Q.</span>
+                  {faq.q}
+                </h3>
+                <p className="text-xs sm:text-sm text-gray-600 pl-5 leading-relaxed">
+                  {faq.a}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Road Roller Only Internal Links Directory */}
+        <section className="max-w-5xl mx-auto px-2 pb-12">
+          <div className="border-t border-gray-100 pt-10 text-center mb-6 space-y-2">
+            <h2 className="text-xl font-bold text-slate-900">
+              Katihar District Road Roller Services — All Areas &amp; Guides
+            </h2>
+            <p className="text-xs text-gray-500">
+              Apne prakhand ya kaam ke hisab se page dekhein — Direct Call: 9263387819
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+            {roadRollerPages.map((lp) => (
+              <Link
+                key={lp.slug}
+                to={`/p/${lp.slug}`}
+                className={`p-3 rounded-xl border text-center transition text-xs font-bold truncate ${
+                  lp.slug === pageConfig.slug
+                    ? "bg-amber-50 border-amber-500 text-amber-900"
+                    : "bg-white border-gray-200 hover:border-amber-400 text-gray-700 hover:text-slate-950"
+                }`}
+              >
+                {lp.mainKeyword}
+              </Link>
+            ))}
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div id="seo-landing-root" className="min-h-screen text-gray-800 selection:bg-primary/20 space-y-10">
@@ -472,51 +801,51 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 4. FILTERABLE INTERNAL LINKING DIRECTORY ACROSS ALL 500 SEO PAGES */}
+      {/* 4. FILTERABLE INTERNAL LINKING DIRECTORY ACROSS ALL SMM SEO PAGES */}
       <section className="max-w-5xl mx-auto px-4 mb-20">
-        <div className="border-t border-gray-100 pt-12 text-center mb-6 space-y-2">
-          <h2 className="text-xl font-bold text-slate-900">Explore All {landingPages.length.toLocaleString()} SMM Services &amp; Guides</h2>
-          <p className="text-xs text-gray-400">Browse wholesale SMM packages across Instagram, YouTube, Facebook, WhatsApp, Telegram, Twitter (X), TikTok &amp; Indian cities</p>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-2 mb-6">
-          {["Recommended", "Hinglish Guides", "Instagram", "YouTube", "Facebook", "WhatsApp", "Telegram", "Twitter", "TikTok", "Resellers", "All"].map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => {
-                setDirCategory(cat);
-                setDirLimit(cat === "Recommended" ? 25 : 40);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
-                dirCategory === cat
-                  ? "bg-slate-900 text-white border-slate-900"
-                  : "bg-white text-gray-600 border-gray-200 hover:border-gray-300"
-              }`}
-            >
-              {cat === "All" ? `All (${landingPages.length})` : cat}
-            </button>
-          ))}
-        </div>
-
         {(() => {
+          const smmOnlyPages = landingPages.filter((lp) => lp.category !== "Road Roller");
           const filteredPages =
             dirCategory === "Recommended"
               ? [
-                  ...landingPages.slice(0, 8),
-                  ...landingPages.filter((lp) => lp.isHinglish && lp.category === pageConfig.category && lp.slug !== pageConfig.slug).slice(0, 12),
-                  ...landingPages.filter((lp) => lp.category === pageConfig.category && lp.slug !== pageConfig.slug).slice(0, 15)
+                  ...smmOnlyPages.slice(0, 8),
+                  ...smmOnlyPages.filter((lp) => lp.isHinglish && lp.category === pageConfig.category && lp.slug !== pageConfig.slug).slice(0, 12),
+                  ...smmOnlyPages.filter((lp) => lp.category === pageConfig.category && lp.slug !== pageConfig.slug).slice(0, 15)
                 ].filter((lp, i, arr) => arr.findIndex((x) => x.slug === lp.slug) === i)
               : dirCategory === "Hinglish Guides"
-                ? landingPages.filter((lp) => lp.isHinglish)
+                ? smmOnlyPages.filter((lp) => lp.isHinglish)
                 : dirCategory === "All"
-                  ? landingPages
-                  : landingPages.filter((lp) => lp.category === dirCategory);
+                  ? smmOnlyPages
+                  : smmOnlyPages.filter((lp) => lp.category === dirCategory);
 
           const visiblePages = filteredPages.slice(0, dirLimit);
 
           return (
             <>
+              <div className="border-t border-gray-100 pt-12 text-center mb-6 space-y-2">
+                <h2 className="text-xl font-bold text-slate-900">Explore All {smmOnlyPages.length.toLocaleString()} SMM Services &amp; Guides</h2>
+                <p className="text-xs text-gray-400">Browse wholesale SMM packages across Instagram, YouTube, Facebook, WhatsApp, Telegram, Twitter (X), TikTok &amp; Indian cities</p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2 mb-6">
+                {["Recommended", "Hinglish Guides", "Instagram", "YouTube", "Facebook", "WhatsApp", "Telegram", "Twitter", "TikTok", "Resellers", "All"].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      setDirCategory(cat);
+                      setDirLimit(cat === "Recommended" ? 25 : 40);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                      dirCategory === cat
+                        ? "bg-slate-900 text-white border-slate-900"
+                        : "bg-white text-gray-600 border-gray-200 hover:border-gray-300"
+                    }`}
+                  >
+                    {cat === "All" ? `All (${smmOnlyPages.length})` : cat}
+                  </button>
+                ))}
+              </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
                 {visiblePages.map((lp) => (
                   <Link
