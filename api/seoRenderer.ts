@@ -1,4 +1,4 @@
-import { landingPages, generateLandingPageSEOContent } from "../src/data/landingPages";
+import { landingPages, landingPagesBySlug, landingPagesIndexBySlug, generateLandingPageSEOContent } from "../src/data/landingPages";
 
 function escapeHtmlAttr(value: string): string {
   return String(value || "")
@@ -17,7 +17,7 @@ function escapeHtmlText(value: string): string {
 
 export function getSeoPageBySlug(slug?: string) {
   const clean = String(slug || "").trim().replace(/^\/+|\/+$/g, "");
-  const found = landingPages.find((p) => p.slug === clean) || landingPages[0];
+  const found = landingPagesBySlug.get(clean) || landingPages[0];
   return generateLandingPageSEOContent(found);
 }
 
@@ -108,7 +108,7 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
 
   html = html.replace(/<\/head>/i, `    ${structuredDataBlock}\n  </head>`);
 
-  const currentIndex = Math.max(0, landingPages.findIndex((p) => p.slug === page.slug));
+  const currentIndex = landingPagesIndexBySlug.get(page.slug) ?? 0;
   const relatedMap = new Map<string, typeof landingPages[number]>();
   const addRel = (lp?: typeof landingPages[number]) => {
     if (lp && lp.slug !== page.slug && !relatedMap.has(lp.slug)) {
@@ -122,7 +122,9 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
   for (let i = 1; i <= 4; i++) {
     addRel(landingPages[(currentIndex - i + landingPages.length) % landingPages.length]);
   }
-  landingPages.filter((lp) => lp.category === page.category).slice(0, 8).forEach(addRel);
+  for (let i = 0; i < landingPages.length && relatedMap.size < 28; i++) {
+    if (landingPages[i].category === page.category) addRel(landingPages[i]);
+  }
 
   const relatedLinksHtml = Array.from(relatedMap.values())
     .map((lp) => `<a href="/p/${escapeHtmlAttr(lp.slug)}">${escapeHtmlText(lp.mainKeyword)}</a>`)
@@ -165,7 +167,7 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
 
 export function generateDynamicSitemapXml(origin = "https://www.pyaresmmpanel.online"): string {
   const cleanOrigin = origin.replace(/\/+$/, "");
-  const today = "2026-12-09";
+  const today = "2026-12-10";
   const staticUrls = [
     { loc: `${cleanOrigin}/`, priority: "1.0", changefreq: "daily" },
     { loc: `${cleanOrigin}/login`, priority: "0.8", changefreq: "weekly" },
@@ -174,18 +176,13 @@ export function generateDynamicSitemapXml(origin = "https://www.pyaresmmpanel.on
 
   const pageUrls = landingPages.map((lp, idx) => ({
     loc: `${cleanOrigin}/p/${lp.slug}`,
-    priority: (idx < 10 || (idx >= 500 && idx < 530)) ? "0.95" : (idx < 105 || lp.isHinglish) ? "0.9" : "0.85",
+    priority: (idx < 10 || (idx >= 500 && idx < 530) || (idx >= 800 && idx < 840)) ? "0.95" : (idx < 200 || lp.isHinglish) ? "0.9" : "0.8",
     changefreq: "weekly"
   }));
 
   const entries = [...staticUrls, ...pageUrls]
     .map(
-      (u) => `  <url>
-    <loc>${escapeHtmlText(u.loc)}</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>${u.changefreq}</changefreq>
-    <priority>${u.priority}</priority>
-  </url>`
+      (u) => `<url><loc>${escapeHtmlText(u.loc)}</loc><lastmod>${today}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`
     )
     .join("\n");
 

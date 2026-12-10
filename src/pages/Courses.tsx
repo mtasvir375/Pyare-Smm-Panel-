@@ -823,7 +823,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
   const festivalConfig = getFestivalConfig(festivalTheme);
 
   return (
-    <div className={cn("w-full max-w-xl mx-auto space-y-4", preserveDocumentTitle ? "pb-4" : "pb-12")}>
+    <div className={cn("w-full max-w-xl mx-auto", preserveDocumentTitle ? "space-y-2.5 pb-2" : "space-y-4 pb-12")}>
       {/* Balance Card */}
       <Card className={cn("border border-white/10 shadow-xl overflow-hidden relative group text-white rounded-2xl", festivalConfig ? festivalConfig.cardBgClass : "bg-gradient-to-r from-[#0a0d14] via-[#111622] to-[#0a0d14] shadow-black/40")}>
         {!festivalConfig && (
@@ -835,15 +835,15 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
         {festivalConfig && festivalConfig.cardDecorations}
 
         {!festivalConfig && (
-          <div className="absolute top-0 right-0 p-6 opacity-10">
-            <Wallet className="w-16 h-16 text-white" />
+          <div className={cn("absolute top-0 right-0 opacity-10", preserveDocumentTitle ? "p-3.5" : "p-6")}>
+            <Wallet className={cn("text-white", preserveDocumentTitle ? "w-12 h-12" : "w-16 h-16")} />
           </div>
         )}
 
-        <CardContent className="p-4 relative z-20 h-full flex flex-col justify-center">
+        <CardContent className={cn("relative z-20 h-full flex flex-col justify-center", preserveDocumentTitle ? "px-4 py-2.5" : "p-4")}>
           <p className="text-[10px] font-bold uppercase tracking-wider text-gray-300">AVAILABLE BALANCE</p>
-          <div className="flex items-center gap-3 mt-1">
-            <h2 className="text-3xl font-extrabold text-white tracking-tight">₹{Number(profile?.balance || 0).toFixed(2)}</h2>
+          <div className={cn("flex items-center gap-3", preserveDocumentTitle ? "mt-0.5" : "mt-1")}>
+            <h2 className={cn("font-extrabold text-white tracking-tight tabular-nums", preserveDocumentTitle ? "text-2xl" : "text-3xl")}>₹{Number(profile?.balance || 0).toFixed(2)}</h2>
             <Button 
               size="sm" 
               className="rounded-full h-7 text-[10px] font-extrabold uppercase px-4 shadow-md bg-primary hover:brightness-110 text-primary-foreground border-none transition-all duration-200 active:scale-95 shadow-primary/25 cursor-pointer"
@@ -869,13 +869,13 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
       </Card>
 
       <Card className="border border-border bg-card shadow-sm rounded-[1.5rem] overflow-hidden transition-all duration-300">
-        <CardContent className="p-4 space-y-4">
-          <div className="space-y-1.5">
+        <CardContent className={cn(preserveDocumentTitle ? "p-3 space-y-2" : "p-4 space-y-4")}>
+          <div className={preserveDocumentTitle ? "space-y-1" : "space-y-1.5"}>
             <Label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Category</Label>
             <div className="relative">
               <button
                 onClick={() => setIsCategoryOpen(!isCategoryOpen)}
-                className="w-full h-12 pl-11 pr-10 rounded-xl border border-border bg-muted/40 flex items-center text-sm transition-all hover:bg-muted/70 text-left transition-colors duration-300"
+                className={cn("w-full pl-11 pr-10 rounded-xl border border-border bg-muted/40 flex items-center text-sm transition-all hover:bg-muted/70 text-left transition-colors duration-300", preserveDocumentTitle ? "h-10" : "h-12")}
               >
                 <div className="absolute left-3.5 top-1/2 -translate-y-1/2">
                   <CategoryIcon 
@@ -930,12 +930,12 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className={preserveDocumentTitle ? "space-y-1" : "space-y-1.5"}>
             <Label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Service</Label>
             <div className="relative">
               <button
                 onClick={() => setIsServiceOpen(!isServiceOpen)}
-                className="w-full min-h-12 py-2 pl-11 pr-10 rounded-xl border border-border bg-muted/40 flex items-center text-sm transition-all hover:bg-muted/70 text-left transition-colors duration-300"
+                className={cn("w-full pl-11 pr-10 rounded-xl border border-border bg-muted/40 flex items-center text-sm transition-all hover:bg-muted/70 text-left transition-colors duration-300", preserveDocumentTitle ? "min-h-10 py-1" : "min-h-12 py-2")}
                 disabled={!selectedCategory}
               >
                 <div className="absolute left-3.5 top-1/2 -translate-y-1/2">
@@ -1019,11 +1019,11 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className={preserveDocumentTitle ? "space-y-1" : "space-y-1.5"}>
             <Label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Link</Label>
             <Input 
               placeholder="https://..." 
-              className="rounded-xl h-10 bg-muted/20 border-border text-sm focus-visible:bg-card transition-all duration-300"
+              className={cn("rounded-xl bg-muted/20 border-border text-sm focus-visible:bg-card transition-all duration-300", preserveDocumentTitle ? "h-9" : "h-10")}
               value={targetLink}
               onChange={(e) => setTargetLink(e.target.value)}
             />
@@ -1032,14 +1032,14 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
             </p>
           </div>
 
-          <div className="space-y-1.5">
+          <div className={preserveDocumentTitle ? "space-y-1" : "space-y-1.5"}>
             <Label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
               {selectedCourse?.isPackage ? "Package Quantity (Fixed)" : `Quantity (Min: ${selectedCourse?.minLimit || 0})`}
             </Label>
             <Input 
               type="number"
               placeholder={selectedCourse?.isPackage ? "Fixed quantity" : "Enter quantity"} 
-              className="rounded-xl h-10 bg-muted/20 border-border text-sm focus-visible:bg-card transition-all duration-300"
+              className={cn("rounded-xl bg-muted/20 border-border text-sm focus-visible:bg-card transition-all duration-300", preserveDocumentTitle ? "h-9" : "h-10")}
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
               disabled={selectedCourse?.isPackage}
@@ -1047,13 +1047,13 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
           </div>
 
           {selectedCourse && (
-            <div className={cn("p-4 rounded-xl border flex items-center justify-between transition-all", festivalConfig ? "bg-white border-gray-100 shadow-sm" : "bg-primary/5 border-primary/10")}>
+            <div className={cn("rounded-xl border flex items-center justify-between transition-all", preserveDocumentTitle ? "px-3 py-2" : "p-4", festivalConfig ? "bg-white border-gray-100 shadow-sm" : "bg-primary/5 border-primary/10")}>
               <div className="flex items-center gap-3">
                  {festivalConfig?.totalChargeImg && <img src={festivalConfig.totalChargeImg} alt="" className="w-8 h-8 object-contain drop-shadow-sm" />}
                  <span className="text-sm font-bold text-gray-700">Total Charge</span>
               </div>
               <div className="flex flex-col items-end">
-                <span className={cn("text-xl font-bold", festivalConfig ? "text-[#ff5722]" : "text-primary")}>₹{totalPrice}</span>
+                <span className={cn("font-bold tabular-nums", preserveDocumentTitle ? "text-lg" : "text-xl", festivalConfig ? "text-[#ff5722]" : "text-primary")}>₹{totalPrice}</span>
                 {(profile?.balance || 0) < totalPrice && (
                   <p className="text-[9px] text-red-500 flex items-center gap-1 font-bold mt-0.5">
                     <AlertCircle className="w-2.5 h-2.5" /> Low balance!
@@ -1064,7 +1064,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
           )}
 
           <Button 
-            className={cn("w-full rounded-xl h-12 font-bold text-base shadow-lg relative overflow-hidden flex items-center justify-center transition-all duration-300", festivalConfig ? "bg-[#ff5722] hover:bg-[#e64a19] text-white border-none" : "shadow-primary/20 bg-primary text-primary-foreground")}
+            className={cn("w-full rounded-xl font-bold text-base shadow-lg relative overflow-hidden flex items-center justify-center transition-all duration-300", preserveDocumentTitle ? "h-11" : "h-12", festivalConfig ? "bg-[#ff5722] hover:bg-[#e64a19] text-white border-none" : "shadow-primary/20 bg-primary text-primary-foreground")}
             onClick={handleSubmitOrder}
             disabled={submitting || !selectedCourse || (profile?.balance || 0) < totalPrice}
           >

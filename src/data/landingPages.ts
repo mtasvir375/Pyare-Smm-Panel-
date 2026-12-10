@@ -1469,6 +1469,281 @@ const HINGLISH_QUERY_INTENTS: Array<{
   }
 ];
 
+interface VoiceSpec10k {
+  slug: string;
+  title: string;
+  metaDesc: string;
+  keywords: string[];
+  h1: string;
+  mainKeyword: string;
+  secondaryKeyword: string;
+  focusTopic: string;
+  category: string;
+  introText: string;
+  isHinglish?: boolean;
+}
+
+const VOICE_SEARCH_10K: VoiceSpec10k[] = [
+  // WhatsApp Channel Spoken & Searchable Pages
+  { slug: "whatsapp-channel-followers-kaise-badhaye", title: "WhatsApp Channel Followers Kaise Badhaye | Fast & Safe Site", metaDesc: "WhatsApp channel par followers kaise badhaye? Bina admin bane sirf channel link se saste non-drop WhatsApp channel followers badhayen instant UPI se.", keywords: ["whatsapp channel followers kaise badhaye", "whatsapp channel me followers kaise laye", "whatsapp channel growth india", "buy whatsapp channel followers"], h1: "WhatsApp Channel Par Followers Kaise Badhaye (2026)", mainKeyword: "WhatsApp Channel Followers Kaise Badhaye", secondaryKeyword: "non-drop WhatsApp channel followers", focusTopic: "WhatsApp Channel subscriber count aur trust jaldi badhana", category: "WhatsApp", introText: "Apne WhatsApp Channel par turant followers badhane ke liye sirf public channel invite link paste karein — bina phone number ya admin access diye safe delivery paayen.", isHinglish: true },
+  { slug: "whatsapp-channel-members-badhane-wali-website", title: "WhatsApp Channel Members Badhane Wali Website | India", metaDesc: "WhatsApp channel me members kaise badhaye? Sabse sasta Indian WhatsApp channel SMM panel UPI QR aur PhonePe auto wallet load ke saath.", keywords: ["whatsapp channel members website", "whatsapp channel subscriber kaise badhaye", "whatsapp smm panel india", "cheap whatsapp channel followers"], h1: "WhatsApp Channel Members Badhane Wali Best Website", mainKeyword: "WhatsApp Channel Members Website", secondaryKeyword: "WhatsApp channel members & subscribers", focusTopic: "WhatsApp business aur creator channel ko rapid growth dena", category: "WhatsApp", introText: "Deals, news, study ya status WhatsApp channel ko grow karne ke liye direct wholesale rate par WhatsApp channel followers aur members order karein.", isHinglish: true },
+  { slug: "whatsapp-channel-post-reactions-kaise-badhaye", title: "WhatsApp Channel Reactions Kaise Badhaye | Emoji & Heart", metaDesc: "WhatsApp channel post par heart, fire aur thumbs up reactions kaise badhaye? Instant delivery aur lowest rate in India.", keywords: ["whatsapp channel reactions kaise badhaye", "whatsapp channel emoji reactions", "buy whatsapp post reactions", "whatsapp channel boost"], h1: "WhatsApp Channel Post Reactions Kaise Badhaye", mainKeyword: "WhatsApp Channel Reactions", secondaryKeyword: "WhatsApp emoji & heart reactions", focusTopic: "channel updates par active engagement aur social proof dikhana", category: "WhatsApp", introText: "Jab aapke WhatsApp Channel post par hazaron reactions dikhte hain to naye visitors turant follow karte hain. Heart, Fire aur custom emoji reactions instant start ke saath paayen.", isHinglish: true },
+  { slug: "how-to-increase-whatsapp-channel-followers-india", title: "How to Increase WhatsApp Channel Followers Fast in India", metaDesc: "Learn how to increase WhatsApp channel followers fast and safely in India. Password-free channel link delivery with 24/7 UPI QR wallet recharge.", keywords: ["how to increase whatsapp channel followers", "whatsapp channel followers smm panel", "grow whatsapp channel fast", "whatsapp followers india"], h1: "How to Increase WhatsApp Channel Followers Fast in India", mainKeyword: "How to Increase WhatsApp Channel Followers", secondaryKeyword: "Indian WhatsApp channel followers", focusTopic: "scaling WhatsApp Channels safely via public invite links", category: "WhatsApp", introText: "Growing a WhatsApp Channel from zero is slow organically. Paste your public whatsapp.com/channel link on Pyare SMM Panel to add stable followers within minutes.", isHinglish: false },
+  { slug: "cheapest-whatsapp-channel-smm-panel", title: "Cheapest WhatsApp Channel SMM Panel | Wholesale INR Rates", metaDesc: "India's cheapest WhatsApp Channel SMM panel for followers, members, and emoji reactions. Instant UPI deposit and live order status tracking.", keywords: ["whatsapp channel smm panel", "cheapest whatsapp smm panel", "whatsapp channel members buy", "indian whatsapp panel"], h1: "Cheapest WhatsApp Channel SMM Panel — Followers & Reactions", mainKeyword: "Cheapest WhatsApp Channel SMM Panel", secondaryKeyword: "WhatsApp channel wholesale rates", focusTopic: "wholesale WhatsApp channel promotion for brands and admins", category: "WhatsApp", introText: "Get direct wholesale pricing for WhatsApp Channel followers and post reactions in INR. Fund with Paytm, PhonePe, or Google Pay QR anytime.", isHinglish: false },
+  { slug: "whatsapp-business-channel-grow-kaise-kare", title: "WhatsApp Business Channel Grow Kaise Kare | Safe Method", metaDesc: "WhatsApp Business channel par customers aur followers kaise badhaye? Local shop aur online brand ke liye best Indian SMM panel.", keywords: ["whatsapp business channel grow kaise kare", "whatsapp marketing panel india", "whatsapp channel promotion", "whatsapp followers buy"], h1: "WhatsApp Business Channel Grow Kaise Kare", mainKeyword: "WhatsApp Business Channel Growth", secondaryKeyword: "WhatsApp business followers", focusTopic: "e-commerce aur local shops ke WhatsApp channels par trust banana", category: "WhatsApp", introText: "Apni dukaan ya online store ke WhatsApp Channel par verified social proof banane ke liye non-drop Indian followers aur reactions use karein.", isHinglish: true },
+
+  // TikTok Spoken & Searchable Pages
+  { slug: "tiktok-par-followers-kaise-badhaye", title: "TikTok Par Followers Kaise Badhaye | Fast & Non-Drop Site", metaDesc: "TikTok par followers kaise badhaye? Bina password sirf username/link se real-looking TikTok followers, likes aur FYP views turant badhayen.", keywords: ["tiktok par followers kaise badhaye", "tiktok followers badhane wali website", "tiktok followers smm panel", "cheap tiktok followers"], h1: "TikTok Par Followers Kaise Badhaye — Fast Growth Site", mainKeyword: "TikTok Followers Kaise Badhaye", secondaryKeyword: "non-drop TikTok followers", focusTopic: "TikTok profile credibility aur 1000 followers live unlock karna", category: "TikTok", introText: "TikTok Live unlock karne aur profile par instant trust banane ke liye bina password sirf TikTok username link se fast followers order karein.", isHinglish: true },
+  { slug: "tiktok-video-viral-fyp-views-kaise-badhaye", title: "TikTok Video Viral FYP Views Kaise Badhaye | Instant Boost", metaDesc: "TikTok video par views, likes aur shares kaise badhaye? For You Page (FYP) push ke liye sabse sasta TikTok SMM panel.", keywords: ["tiktok views kaise badhaye", "tiktok video viral kaise kare", "tiktok fyp views smm", "buy tiktok views cheap"], h1: "TikTok Video Viral & FYP Views Kaise Badhaye", mainKeyword: "TikTok Views Kaise Badhaye", secondaryKeyword: "TikTok FYP views & likes", focusTopic: "For You Page algorithm momentum aur high completion views", category: "TikTok", introText: "Apni TikTok video ko For You Page par push karne ke liye instant views, likes, shares aur favorites wholesale rate par order karein.", isHinglish: true },
+  { slug: "cheapest-tiktok-smm-panel-followers-views", title: "Cheapest TikTok SMM Panel | Followers, Likes & FYP Views", metaDesc: "Cheapest TikTok SMM panel for global creators & resellers. Buy TikTok followers, video views, likes, shares, and live viewers with 0-5 min start.", keywords: ["tiktok smm panel", "cheapest tiktok smm panel", "buy tiktok followers", "tiktok likes views panel"], h1: "Cheapest TikTok SMM Panel — Followers, Likes & FYP Views", mainKeyword: "Cheapest TikTok SMM Panel", secondaryKeyword: "TikTok followers & viral views", focusTopic: "high-speed TikTok video reach and profile growth", category: "TikTok", introText: "Scale any TikTok profile safely without sharing login credentials. Instant start on TikTok views, followers, saves, and live stream viewers.", isHinglish: false },
+  { slug: "tiktok-live-viewers-aur-likes-kaise-badhaye", title: "TikTok Live Viewers & Likes Kaise Badhaye | Live Boost", metaDesc: "TikTok live stream par viewers aur tap likes kaise badhaye? Real-time live watching booster panel sabse kam rate par.", keywords: ["tiktok live viewers kaise badhaye", "tiktok live likes panel", "buy tiktok live views", "tiktok booster site"], h1: "TikTok Live Viewers & Likes Kaise Badhaye", mainKeyword: "TikTok Live Viewers", secondaryKeyword: "TikTok live stream watching", focusTopic: "live stream audience aur PK battle support badhana", category: "TikTok", introText: "TikTok Live aur PK matches me audience engagement badhane ke liye instant live viewers aur stream likes order karein.", isHinglish: true },
+
+  // Spoken Voice-Search Hinglish Queries across Instagram, YouTube, Facebook, Telegram, Twitter, Payments
+  { slug: "instagram-par-1k-followers-kaise-kare-bolkar", title: "Instagram Par 1000 Followers Kaise Kare | Jaldi Tarika", metaDesc: "Instagram par 1000 followers jaldi kaise complete kare? Bina password aur bina fake coin app ke safe Indian followers ₹12 se shuru.", keywords: ["instagram par 1000 followers kaise kare", "1k followers instagram india", "jaldi followers kaise badhaye", "1000 followers price india"], h1: "Instagram Par 1000 Followers Jaldi Kaise Pure Karein", mainKeyword: "Instagram Par 1000 Followers Kaise Kare", secondaryKeyword: "1k Instagram followers India", focusTopic: "first 1000 followers milestone bina password achieve karna", category: "Instagram", introText: "Naye Instagram page par pehle 1,000 followers complete karna sabse mushkil hota hai. Pyare SMM Panel par sirf username link dekar minutes me 1k milestone paar karein.", isHinglish: true },
+  { slug: "10-rupaye-me-instagram-followers-kaise-kharide", title: "10 Rupaye Me Instagram Followers Kaise Kharide | UPI QR", metaDesc: "Sirf ₹10 UPI payment karke Instagram followers aur reels views kaise kharide? Students ke liye best ₹10 minimum SMM panel India.", keywords: ["10 rupaye me followers", "10 rupees smm panel", "cheap instagram followers 10 rs", "low budget smm panel india"], h1: "Sirf ₹10 Me Instagram Followers & Reels Views Kaise Lein", mainKeyword: "10 Rupaye Me Instagram Followers", secondaryKeyword: "₹10 budget SMM panel India", focusTopic: "chhote ₹10 deposit se service test aur order karna", category: "Instagram", introText: "Pehle ₹10-₹20 ka chhota UPI QR deposit karke khud speed aur quality check karein — students aur naye creators ke liye sabse aasaan starter panel.", isHinglish: true },
+  { slug: "50-rupaye-me-kitne-instagram-followers-milte-hain", title: "50 Rupaye Me Kitne Instagram Followers Milte Hain | Guide", metaDesc: "₹50 me kitne Instagram followers aur reels views milte hain? Live rate calculator aur wholesale INR list Pyare SMM Panel par dekhen.", keywords: ["50 rupaye me kitne followers", "50 rs instagram followers", "followers rate list india", "sasta followers price"], h1: "₹50 Me Kitne Instagram Followers Milte Hain — Rate Guide", mainKeyword: "50 Rupaye Me Instagram Followers", secondaryKeyword: "wholesale Instagram rate list", focusTopic: "₹50 budget me maximum followers aur reels views paana", category: "Instagram", introText: "Pyare SMM Panel ke wholesale rate se aap ₹50 ke andar thousands of Reels views ya hundreds of quality followers asani se order kar sakte hain.", isHinglish: true },
+  { slug: "100-rupaye-me-youtube-aur-instagram-growth", title: "100 Rupaye Me Instagram & YouTube Kaise Badhaye | India", metaDesc: "₹100 ke budget me Instagram followers, likes, reels views ya YouTube shorts views kaise badhaye? Instant PhonePe & Paytm UPI auto add fund.", keywords: ["100 rupaye me followers", "100 rs youtube views", "100 rupees smm pack", "budget social media panel"], h1: "₹100 Budget Me Instagram & YouTube Kaise Grow Karein", mainKeyword: "100 Rupaye Me Social Growth", secondaryKeyword: "₹100 UPI starter growth", focusTopic: "₹100 me multi-platform creator pack order karna", category: "Instagram", introText: "Sirf ₹100 UPI QR se load karke aap Instagram Reels views, Likes, Followers aur YouTube Shorts views ek hi dashboard se mix karke order kar sakte hain.", isHinglish: true },
+  { slug: "instagram-reels-viral-kaise-kare-2026-hindi", title: "Instagram Reels Viral Kaise Kare 2026 | Explore Boost Guide", metaDesc: "Instagram Reels viral kaise kare? Initial reels views, likes, shares aur saves ke saath Explore page par aane ka fast tarika.", keywords: ["instagram reels viral kaise kare", "reels explore me kaise laye", "reels views badhane wali website", "viral reels tricks 2026"], h1: "Instagram Reels Viral Kaise Kare — 2026 Explore Strategy", mainKeyword: "Instagram Reels Viral Kaise Kare", secondaryKeyword: "Reels views, shares & saves", focusTopic: "Reels algorithm ke initial 30-minute signal ko boost karna", category: "Instagram", introText: "Reels upload karne ke turant baad initial views, likes aur shares milne par Instagram algorithm video ko naye non-followers tak push karta hai.", isHinglish: true },
+  { slug: "bina-login-bina-password-followers-badhane-ki-site", title: "Bina Login & Bina Password Followers Badhane Wali Site", metaDesc: "Kya bina Instagram login aur password ke followers badhte hain? Haan! Sirf public profile link se 100% account-safe SMM panel.", keywords: ["bina login followers badhane wali website", "bina password instagram followers", "no login followers site india", "safe smm website"], h1: "Bina Login & Bina Password Followers Badhane Ki Asli Site", mainKeyword: "Bina Login Followers Site", secondaryKeyword: "no-password safe followers", focusTopic: "account hack ya ban se bachkar sirf public link se order karna", category: "Instagram", introText: "Fake coin apps aapka password lekar account suspend kar deti hain. Pyare SMM Panel par kabhi login nahi maanga jaata — sirf public URL kaafi hai.", isHinglish: true },
+  { slug: "google-se-real-followers-kaise-badhaye-hindi", title: "Google Se Real Followers Kaise Badhaye | Trusted Website", metaDesc: "Google par search karke real aur non-drop followers kaise badhaye? Pyare SMM Panel par UPI se turant order lagayen.", keywords: ["google se followers kaise badhaye", "google se instagram followers", "best website for real followers", "real followers kaise badhate hain"], h1: "Google Se Real & Non-Drop Followers Kaise Badhaye", mainKeyword: "Google Se Real Followers Kaise Badhaye", secondaryKeyword: "real-looking non-drop followers", focusTopic: "Google search se verified aur safe Indian SMM panel chunna", category: "Instagram", introText: "Google par hazaron fake sites ke beech asli aur trusted panel pehchanne ke liye zero-password order, instant UPI QR aur auto-refund policy dekhen.", isHinglish: true },
+  { slug: "youtube-par-4000-ghante-watch-time-jaldi-kaise-kare", title: "YouTube Par 4000 Ghante Watch Time Jaldi Kaise Pura Kare", metaDesc: "YouTube monetization ke liye 4000 ghante watch time aur 1000 subscribers jaldi kaise complete kare? High-retention safe watch hours.", keywords: ["4000 ghante watch time kaise pura kare", "youtube watch time jaldi kaise badhaye", "youtube monetization package india", "4000 hours smm panel"], h1: "YouTube 4000 Ghante Watch Time Jaldi Kaise Pura Karein", mainKeyword: "4000 Ghante Watch Time Kaise Pura Kare", secondaryKeyword: "YouTube 4000 hours watch time", focusTopic: "15+ min videos par high-retention watch hours complete karna", category: "YouTube", introText: "Apni 15+ minute ya 1 hour ki YouTube video link dekar non-drop watch hours complete karein aur YouTube Partner Program ke liye channel ready karein.", isHinglish: true },
+  { slug: "youtube-shorts-par-views-nahi-aa-rahe-kya-kare", title: "YouTube Shorts Par Views Nahi Aa Rahe To Kya Kare | Fix", metaDesc: "YouTube Shorts par 0 views ya kam views ki problem kaise theek kare? Initial high-retention Shorts views aur likes se channel freeze hatayen.", keywords: ["youtube shorts par views nahi aa rahe", "shorts freeze problem solve", "youtube shorts views kaise badhaye", "shorts viral website"], h1: "YouTube Shorts Par Views Nahi Aa Rahe? Initial Boost Guide", mainKeyword: "YouTube Shorts Views Problem Fix", secondaryKeyword: "YouTube Shorts viral views", focusTopic: "Shorts shelf algorithm trigger karne ke liye initial velocity dena", category: "YouTube", introText: "Kai baar achhe Shorts bhi 0–50 views par atak jaate hain. Initial views aur likes signal dekar aap apni Shorts video ko Shorts Feed me push kar sakte hain.", isHinglish: true },
+  { slug: "facebook-page-5000-followers-aur-60k-minutes-kaise-kare", title: "Facebook Page 5000 Followers & 60k Watch Time Kaise Kare", metaDesc: "Facebook page monetize karne ke liye 5000 followers aur 60,000 watch minutes jaldi kaise pura kare? Trusted Indian Facebook SMM panel.", keywords: ["facebook 5000 followers kaise kare", "facebook 60k minutes watch time", "facebook page monetize kaise kare", "fb monetization smm panel"], h1: "Facebook 5000 Followers & 60k Minutes Watch Time Guide", mainKeyword: "Facebook Page Monetization Criteria", secondaryKeyword: "5000 FB followers & 60k minutes", focusTopic: "Facebook In-Stream Ads eligibility requirements jaldi pura karna", category: "Facebook", introText: "Facebook In-Stream Ads aur Reels Monetization chalu karne ke liye zaroori 5,000 page followers aur 60,000 watch minutes wholesale rates par complete karein.", isHinglish: true },
+  { slug: "paytm-phonepe-gpay-fampay-se-followers-kaise-kharide", title: "Paytm, PhonePe, GPay & FamPay Se Followers Kaise Kharide", metaDesc: "Paytm, PhonePe, Google Pay ya FamPay UPI QR scan karke followers aur likes kaise kharide? 24 ghante auto add-fund system.", keywords: ["paytm se followers kaise kharide", "phonepe se instagram followers", "fampay smm panel", "upi qr smm panel india"], h1: "Paytm, PhonePe, GPay & FamPay Se Followers Kaise Kharide", mainKeyword: "UPI & FamPay Se Followers Kaise Kharide", secondaryKeyword: "Paytm PhonePe GPay FamPay UPI panel", focusTopic: "kisi bhi Indian UPI app se 24/7 instant wallet top-up karna", category: "Resellers", introText: "Chahe aapke paas Paytm ho, PhonePe, Google Pay ya teenager FamPay account — Add Funds QR scan karke seconds me balance add karein aur order lagayen.", isHinglish: true },
+  { slug: "apna-khud-ka-smm-panel-kaise-banaye-api-india", title: "Apna Khud Ka SMM Panel Kaise Banaye | Direct Main API", metaDesc: "Apna khud ka SMM panel business shuru karne ke liye direct wholesale main provider API aur saste reseller rates paayen India me.", keywords: ["apna smm panel kaise banaye", "smm reseller business india", "main smm api provider", "child panel india"], h1: "Apna Khud Ka SMM Panel Business Kaise Shuru Karein", mainKeyword: "Apna Khud Ka SMM Panel Kaise Banaye", secondaryKeyword: "wholesale SMM reseller API", focusTopic: "direct main provider se saste rate lekar reselling se kamai karna", category: "Resellers", introText: "Agar aap Instagram/YouTube services bechkar monthly income kamana chahte hain to Pyare SMM Panel ke direct wholesale rates se high margin profit kama sakte hain.", isHinglish: true },
+  { slug: "threads-app-par-followers-aur-likes-kaise-badhaye", title: "Threads App Par Followers & Likes Kaise Badhaye | India", metaDesc: "Instagram Threads app par followers, likes aur reposts kaise badhaye? Fast Indian Threads SMM panel bina password delivery ke saath.", keywords: ["threads followers kaise badhaye", "threads smm panel", "buy threads followers india", "threads likes booster"], h1: "Instagram Threads Followers & Likes Kaise Badhaye", mainKeyword: "Threads Followers Kaise Badhaye", secondaryKeyword: "Threads followers & reposts", focusTopic: "Meta Threads profile par fast follower credibility banana", category: "Other", introText: "Meta ke Threads platform par jaldi reach aur social proof paane ke liye sirf public Threads link dekar followers aur likes order karein.", isHinglish: true },
+  { slug: "snapchat-spotlight-views-aur-followers-kaise-badhaye", title: "Snapchat Spotlight Views & Subscribers Kaise Badhaye", metaDesc: "Snapchat public profile subscribers aur Spotlight views kaise badhaye? Fast delivery aur lowest INR rates Pyare SMM Panel par.", keywords: ["snapchat followers kaise badhaye", "snapchat spotlight views", "snapchat smm panel india", "buy snapchat subscribers"], h1: "Snapchat Spotlight Views & Subscribers Booster India", mainKeyword: "Snapchat Subscribers & Spotlight Views", secondaryKeyword: "Snapchat public profile growth", focusTopic: "Snapchat Creator Discovery aur Spotlight reach badhana", category: "Other", introText: "Snapchat Creator profile aur Spotlight videos par zyada views aur subscribers laane ke liye direct wholesale promotion packages order karein.", isHinglish: true },
+  { slug: "spotify-plays-aur-followers-kaise-badhaye-india", title: "Spotify Song Plays & Followers Kaise Badhaye | Artists", metaDesc: "Independent singers aur podcasters ke liye Spotify track streams, playlist plays aur artist followers badhane ka safe panel.", keywords: ["spotify plays kaise badhaye", "spotify smm panel india", "buy spotify streams", "spotify artist followers"], h1: "Spotify Track Plays & Artist Followers Booster India", mainKeyword: "Spotify Plays & Followers", secondaryKeyword: "Spotify music streams India", focusTopic: "independent singers aur Desi Hip-Hop artists ke songs promote karna", category: "Other", introText: "Apne naye song ya podcast ko Spotify par push karne ke liye clean stream packages aur artist followers bina kisi login risk ke order karein.", isHinglish: true },
+  { slug: "moj-sharechat-followers-aur-views-kaise-badhaye", title: "Moj & ShareChat Par Followers & Views Kaise Badhaye", metaDesc: "Moj app aur ShareChat par Indian followers, video views aur likes kaise badhaye? Regional creators ke liye best Indian SMM website.", keywords: ["moj followers kaise badhaye", "sharechat followers kaise badhaye", "moj views website", "indian short video smm panel"], h1: "Moj & ShareChat Followers Aur Views Kaise Badhaye", mainKeyword: "Moj & ShareChat Followers", secondaryKeyword: "Indian short-video creator growth", focusTopic: "Hindi, Bhojpuri, Tamil, Punjabi aur Marathi short-video creators ki growth", category: "Other", introText: "Regional creators ke liye Moj aur ShareChat par followers aur video views badhana ab bahut aasaan hai — ₹10 UPI QR se turant shuru karein.", isHinglish: true },
+  { slug: "linkedin-company-page-followers-connections-india", title: "LinkedIn Followers & Connections Growth Panel India", metaDesc: "Grow your LinkedIn profile connections, company page followers, and post reactions safely in India for B2B trust and personal branding.", keywords: ["linkedin followers smm panel", "buy linkedin connections india", "linkedin company followers", "linkedin post likes"], h1: "LinkedIn Followers & Company Page Growth Panel India", mainKeyword: "LinkedIn Followers & Connections", secondaryKeyword: "LinkedIn B2B authority growth", focusTopic: "founders, agencies aur job seekers ke liye LinkedIn trust badhana", category: "Other", introText: "Strengthen your startup or personal LinkedIn brand with stable page followers, post likes, and professional profile credibility.", isHinglish: false }
+];
+
+interface MegaService10k {
+  key: string;
+  label: string;
+  short: string;
+  category: string;
+  rateHint: string;
+  kw: string;
+}
+
+const MEGA_SERVICES_10K: MegaService10k[] = [
+  // Instagram (22)
+  { key: "ig-followers", label: "Instagram Followers", short: "IG Followers", category: "Instagram", rateHint: "₹12/1k", kw: "instagram followers" },
+  { key: "ig-indian-followers", label: "Indian Instagram Followers", short: "Indian IG Followers", category: "Instagram", rateHint: "₹22/1k", kw: "indian instagram followers" },
+  { key: "ig-real-followers", label: "Real Instagram Followers", short: "Real IG Followers", category: "Instagram", rateHint: "₹28/1k", kw: "real instagram followers" },
+  { key: "ig-nondrop-followers", label: "Non-Drop Instagram Followers", short: "Non-Drop IG Followers", category: "Instagram", rateHint: "₹25/1k", kw: "non drop instagram followers" },
+  { key: "ig-girls-followers", label: "Instagram Girls Followers", short: "IG Girls Followers", category: "Instagram", rateHint: "₹35/1k", kw: "instagram girls followers" },
+  { key: "ig-vip-followers", label: "Instagram VIP HQ Followers", short: "IG VIP Followers", category: "Instagram", rateHint: "₹45/1k", kw: "instagram vip followers" },
+  { key: "ig-reels-views", label: "Instagram Reels Views", short: "IG Reels Views", category: "Instagram", rateHint: "₹1/1k", kw: "instagram reels views" },
+  { key: "ig-reels-likes", label: "Instagram Reels Likes", short: "IG Reels Likes", category: "Instagram", rateHint: "₹4/1k", kw: "instagram reels likes" },
+  { key: "ig-reels-shares", label: "Instagram Reels Shares", short: "IG Reels Shares", category: "Instagram", rateHint: "₹8/1k", kw: "instagram reels shares" },
+  { key: "ig-reels-saves", label: "Instagram Reels Saves", short: "IG Reels Saves", category: "Instagram", rateHint: "₹10/1k", kw: "instagram reels saves" },
+  { key: "ig-post-likes", label: "Instagram Post Likes", short: "IG Likes", category: "Instagram", rateHint: "₹4/1k", kw: "instagram likes" },
+  { key: "ig-indian-likes", label: "Indian Instagram Likes", short: "Indian IG Likes", category: "Instagram", rateHint: "₹9/1k", kw: "indian instagram likes" },
+  { key: "ig-auto-likes", label: "Instagram Auto Likes", short: "IG Auto Likes", category: "Instagram", rateHint: "₹6/1k", kw: "instagram auto likes" },
+  { key: "ig-story-views", label: "Instagram Story Views", short: "IG Story Views", category: "Instagram", rateHint: "₹5/1k", kw: "instagram story views" },
+  { key: "ig-live-views", label: "Instagram Live Video Views", short: "IG Live Views", category: "Instagram", rateHint: "₹40/1k", kw: "instagram live views" },
+  { key: "ig-custom-comments", label: "Instagram Custom Comments", short: "IG Comments", category: "Instagram", rateHint: "₹25/1k", kw: "instagram comments" },
+  { key: "ig-indian-comments", label: "Indian Instagram Comments", short: "Indian IG Comments", category: "Instagram", rateHint: "₹35/1k", kw: "indian instagram comments" },
+  { key: "ig-profile-visits", label: "Instagram Profile Visits", short: "IG Profile Visits", category: "Instagram", rateHint: "₹6/1k", kw: "instagram profile visits" },
+  { key: "ig-reach-impressions", label: "Instagram Reach & Impressions", short: "IG Reach", category: "Instagram", rateHint: "₹4/1k", kw: "instagram reach impressions" },
+  { key: "ig-channel-members", label: "Instagram Broadcast Channel Members", short: "IG Channel Members", category: "Instagram", rateHint: "₹32/1k", kw: "instagram broadcast channel members" },
+  { key: "ig-reposts", label: "Instagram Post Reposts", short: "IG Reposts", category: "Instagram", rateHint: "₹15/1k", kw: "instagram reposts" },
+  { key: "ig-monetization-pack", label: "Instagram Creator Growth Pack", short: "IG Creator Pack", category: "Instagram", rateHint: "₹20/1k", kw: "instagram creator pack" },
+
+  // YouTube (15)
+  { key: "yt-subscribers", label: "YouTube Subscribers", short: "YT Subscribers", category: "YouTube", rateHint: "₹180/1k", kw: "youtube subscribers" },
+  { key: "yt-nondrop-subscribers", label: "Non-Drop YouTube Subscribers", short: "Non-Drop YT Subs", category: "YouTube", rateHint: "₹240/1k", kw: "non drop youtube subscribers" },
+  { key: "yt-watch-time", label: "YouTube 4000 Hours Watch Time", short: "YT Watch Time", category: "YouTube", rateHint: "Wholesale", kw: "youtube 4000 hours watch time" },
+  { key: "yt-monetization", label: "YouTube Channel Monetization Pack", short: "YT Monetization", category: "YouTube", rateHint: "Wholesale", kw: "youtube monetization pack" },
+  { key: "yt-video-views", label: "YouTube Video Views", short: "YT Views", category: "YouTube", rateHint: "₹45/1k", kw: "youtube views" },
+  { key: "yt-high-retention-views", label: "YouTube High Retention Views", short: "YT Retention Views", category: "YouTube", rateHint: "₹65/1k", kw: "high retention youtube views" },
+  { key: "yt-indian-views", label: "Indian YouTube Views", short: "Indian YT Views", category: "YouTube", rateHint: "₹55/1k", kw: "indian youtube views" },
+  { key: "yt-shorts-views", label: "YouTube Shorts Views", short: "YT Shorts Views", category: "YouTube", rateHint: "₹15/1k", kw: "youtube shorts views" },
+  { key: "yt-shorts-likes", label: "YouTube Shorts Likes", short: "YT Shorts Likes", category: "YouTube", rateHint: "₹18/1k", kw: "youtube shorts likes" },
+  { key: "yt-video-likes", label: "YouTube Video Likes", short: "YT Likes", category: "YouTube", rateHint: "₹20/1k", kw: "youtube likes" },
+  { key: "yt-live-viewers", label: "YouTube Live Stream Viewers", short: "YT Live Viewers", category: "YouTube", rateHint: "₹60/1k", kw: "youtube live viewers" },
+  { key: "yt-premiere-views", label: "YouTube Premiere Waiting Views", short: "YT Premiere Views", category: "YouTube", rateHint: "₹50/1k", kw: "youtube premiere views" },
+  { key: "yt-comments", label: "YouTube Custom Comments", short: "YT Comments", category: "YouTube", rateHint: "₹90/1k", kw: "youtube comments" },
+  { key: "yt-shares", label: "YouTube Video Shares", short: "YT Shares", category: "YouTube", rateHint: "₹25/1k", kw: "youtube shares" },
+  { key: "yt-adwords-views", label: "YouTube Ads Discovery Views", short: "YT Ad Views", category: "YouTube", rateHint: "₹75/1k", kw: "youtube ads views" },
+
+  // Facebook (14)
+  { key: "fb-page-followers", label: "Facebook Page Followers", short: "FB Page Followers", category: "Facebook", rateHint: "₹25/1k", kw: "facebook page followers" },
+  { key: "fb-profile-followers", label: "Facebook Profile Followers", short: "FB Profile Followers", category: "Facebook", rateHint: "₹22/1k", kw: "facebook profile followers" },
+  { key: "fb-page-likes", label: "Facebook Page Likes", short: "FB Page Likes", category: "Facebook", rateHint: "₹32/1k", kw: "facebook page likes" },
+  { key: "fb-reels-views", label: "Facebook Reels Views", short: "FB Reels Views", category: "Facebook", rateHint: "₹4/1k", kw: "facebook reels views" },
+  { key: "fb-reels-likes", label: "Facebook Reels Likes", short: "FB Reels Likes", category: "Facebook", rateHint: "₹10/1k", kw: "facebook reels likes" },
+  { key: "fb-video-views", label: "Facebook Video Views", short: "FB Video Views", category: "Facebook", rateHint: "₹8/1k", kw: "facebook video views" },
+  { key: "fb-60k-watchtime", label: "Facebook 60k Watch Time Minutes", short: "FB 60k Minutes", category: "Facebook", rateHint: "Wholesale", kw: "facebook 60k watch time" },
+  { key: "fb-post-likes", label: "Facebook Post Likes", short: "FB Post Likes", category: "Facebook", rateHint: "₹12/1k", kw: "facebook post likes" },
+  { key: "fb-emoji-reactions", label: "Facebook Post Emoji Reactions", short: "FB Emoji Reactions", category: "Facebook", rateHint: "₹18/1k", kw: "facebook reactions" },
+  { key: "fb-live-viewers", label: "Facebook Live Stream Viewers", short: "FB Live Viewers", category: "Facebook", rateHint: "₹55/1k", kw: "facebook live viewers" },
+  { key: "fb-group-members", label: "Facebook Group Members", short: "FB Group Members", category: "Facebook", rateHint: "₹38/1k", kw: "facebook group members" },
+  { key: "fb-post-shares", label: "Facebook Post & Video Shares", short: "FB Shares", category: "Facebook", rateHint: "₹20/1k", kw: "facebook post shares" },
+  { key: "fb-comments", label: "Facebook Custom Comments", short: "FB Comments", category: "Facebook", rateHint: "₹45/1k", kw: "facebook comments" },
+  { key: "fb-indian-followers", label: "Indian Facebook Followers", short: "Indian FB Followers", category: "Facebook", rateHint: "₹35/1k", kw: "indian facebook followers" },
+
+  // WhatsApp (10)
+  { key: "wa-channel-followers", label: "WhatsApp Channel Followers", short: "WA Channel Followers", category: "WhatsApp", rateHint: "₹42/1k", kw: "whatsapp channel followers" },
+  { key: "wa-indian-followers", label: "Indian WhatsApp Channel Followers", short: "Indian WA Followers", category: "WhatsApp", rateHint: "₹55/1k", kw: "indian whatsapp channel followers" },
+  { key: "wa-nondrop-members", label: "Non-Drop WhatsApp Channel Members", short: "Non-Drop WA Members", category: "WhatsApp", rateHint: "₹60/1k", kw: "non drop whatsapp channel members" },
+  { key: "wa-emoji-reactions", label: "WhatsApp Channel Emoji Reactions", short: "WA Reactions", category: "WhatsApp", rateHint: "₹18/1k", kw: "whatsapp channel reactions" },
+  { key: "wa-heart-reactions", label: "WhatsApp Channel Heart Reactions", short: "WA Heart Reactions", category: "WhatsApp", rateHint: "₹20/1k", kw: "whatsapp heart reactions" },
+  { key: "wa-fire-reactions", label: "WhatsApp Channel Fire & Like Reactions", short: "WA Fire Reactions", category: "WhatsApp", rateHint: "₹20/1k", kw: "whatsapp fire reactions" },
+  { key: "wa-channel-subscribers", label: "WhatsApp Channel Subscribers", short: "WA Subscribers", category: "WhatsApp", rateHint: "₹45/1k", kw: "whatsapp channel subscribers" },
+  { key: "wa-business-growth", label: "WhatsApp Business Channel Followers", short: "WA Business Growth", category: "WhatsApp", rateHint: "₹50/1k", kw: "whatsapp business channel followers" },
+  { key: "wa-post-boost", label: "WhatsApp Channel Post Boost", short: "WA Post Boost", category: "WhatsApp", rateHint: "₹22/1k", kw: "whatsapp channel post boost" },
+  { key: "wa-verified-look", label: "WhatsApp Channel Authority Pack", short: "WA Authority Pack", category: "WhatsApp", rateHint: "₹48/1k", kw: "whatsapp channel authority" },
+
+  // Telegram (12)
+  { key: "tg-channel-members", label: "Telegram Channel Members", short: "TG Channel Members", category: "Telegram", rateHint: "₹28/1k", kw: "telegram channel members" },
+  { key: "tg-nondrop-members", label: "Non-Drop Telegram Channel Members", short: "Non-Drop TG Members", category: "Telegram", rateHint: "₹38/1k", kw: "non drop telegram members" },
+  { key: "tg-indian-subscribers", label: "Indian Telegram Subscribers", short: "Indian TG Subs", category: "Telegram", rateHint: "₹42/1k", kw: "indian telegram subscribers" },
+  { key: "tg-group-members", label: "Telegram Group Members", short: "TG Group Members", category: "Telegram", rateHint: "₹34/1k", kw: "telegram group members" },
+  { key: "tg-post-views", label: "Telegram Post Views", short: "TG Post Views", category: "Telegram", rateHint: "₹2/1k", kw: "telegram post views" },
+  { key: "tg-auto-views", label: "Telegram Auto Post Views", short: "TG Auto Views", category: "Telegram", rateHint: "₹3/1k", kw: "telegram auto post views" },
+  { key: "tg-positive-reactions", label: "Telegram Positive Reactions", short: "TG Reactions", category: "Telegram", rateHint: "₹8/1k", kw: "telegram post reactions" },
+  { key: "tg-custom-reactions", label: "Telegram Heart & Fire Reactions", short: "TG Emoji Reactions", category: "Telegram", rateHint: "₹10/1k", kw: "telegram emoji reactions" },
+  { key: "tg-story-views", label: "Telegram Channel Story Views", short: "TG Story Views", category: "Telegram", rateHint: "₹6/1k", kw: "telegram story views" },
+  { key: "tg-poll-votes", label: "Telegram Channel Poll Votes", short: "TG Poll Votes", category: "Telegram", rateHint: "₹12/1k", kw: "telegram poll votes" },
+  { key: "tg-bot-start", label: "Telegram Bot Start Users", short: "TG Bot Users", category: "Telegram", rateHint: "₹30/1k", kw: "telegram bot start users" },
+  { key: "tg-channel-boost", label: "Telegram Channel Premium Boosts", short: "TG Premium Boosts", category: "Telegram", rateHint: "Wholesale", kw: "telegram channel boost" },
+
+  // Twitter / X (10)
+  { key: "tw-followers", label: "Twitter (X) Followers", short: "Twitter Followers", category: "Twitter", rateHint: "₹55/1k", kw: "twitter followers" },
+  { key: "tw-indian-followers", label: "Indian Twitter (X) Followers", short: "Indian X Followers", category: "Twitter", rateHint: "₹75/1k", kw: "indian twitter followers" },
+  { key: "tw-likes", label: "Twitter (X) Post Likes", short: "Twitter Likes", category: "Twitter", rateHint: "₹22/1k", kw: "twitter likes" },
+  { key: "tw-retweets", label: "Twitter (X) Retweets", short: "Twitter Retweets", category: "Twitter", rateHint: "₹28/1k", kw: "twitter retweets" },
+  { key: "tw-impressions", label: "Twitter (X) Tweet Impressions", short: "X Impressions", category: "Twitter", rateHint: "₹6/1k", kw: "twitter impressions" },
+  { key: "tw-bookmarks", label: "Twitter (X) Tweet Bookmarks", short: "X Bookmarks", category: "Twitter", rateHint: "₹18/1k", kw: "twitter bookmarks" },
+  { key: "tw-video-views", label: "Twitter (X) Video Views", short: "X Video Views", category: "Twitter", rateHint: "₹8/1k", kw: "twitter video views" },
+  { key: "tw-poll-votes", label: "Twitter (X) Poll Votes", short: "X Poll Votes", category: "Twitter", rateHint: "₹25/1k", kw: "twitter poll votes" },
+  { key: "tw-spaces-listeners", label: "Twitter (X) Spaces Listeners", short: "X Spaces Listeners", category: "Twitter", rateHint: "₹65/1k", kw: "twitter spaces listeners" },
+  { key: "tw-comments", label: "Twitter (X) Custom Replies", short: "X Replies", category: "Twitter", rateHint: "₹70/1k", kw: "twitter comments replies" },
+
+  // TikTok (12)
+  { key: "tt-followers", label: "TikTok Followers", short: "TikTok Followers", category: "TikTok", rateHint: "₹35/1k", kw: "tiktok followers" },
+  { key: "tt-nondrop-followers", label: "Non-Drop TikTok Followers", short: "Non-Drop TT Followers", category: "TikTok", rateHint: "₹48/1k", kw: "non drop tiktok followers" },
+  { key: "tt-video-views", label: "TikTok Video Views", short: "TikTok Views", category: "TikTok", rateHint: "₹1/1k", kw: "tiktok views" },
+  { key: "tt-fyp-views", label: "TikTok Viral FYP Views", short: "TT Viral Views", category: "TikTok", rateHint: "₹3/1k", kw: "tiktok fyp views" },
+  { key: "tt-likes", label: "TikTok Video Likes", short: "TikTok Likes", category: "TikTok", rateHint: "₹8/1k", kw: "tiktok likes" },
+  { key: "tt-shares", label: "TikTok Video Shares", short: "TikTok Shares", category: "TikTok", rateHint: "₹10/1k", kw: "tiktok shares" },
+  { key: "tt-saves", label: "TikTok Favorites & Saves", short: "TikTok Saves", category: "TikTok", rateHint: "₹12/1k", kw: "tiktok saves favorites" },
+  { key: "tt-live-viewers", label: "TikTok Live Stream Viewers", short: "TT Live Viewers", category: "TikTok", rateHint: "₹45/1k", kw: "tiktok live viewers" },
+  { key: "tt-comments", label: "TikTok Custom Comments", short: "TikTok Comments", category: "TikTok", rateHint: "₹55/1k", kw: "tiktok comments" },
+  { key: "tt-story-views", label: "TikTok Story Views", short: "TT Story Views", category: "TikTok", rateHint: "₹6/1k", kw: "tiktok story views" },
+  { key: "tt-1k-live-pack", label: "TikTok 1k Live Unlock Followers", short: "TT 1k Live Pack", category: "TikTok", rateHint: "₹38/1k", kw: "tiktok 1000 followers live" },
+  { key: "tt-10k-creator-pack", label: "TikTok 10k Creator Fund Followers", short: "TT 10k Pack", category: "TikTok", rateHint: "Wholesale", kw: "tiktok 10k followers" },
+
+  // Resellers & Emerging Platforms (20)
+  { key: "reseller-main-api", label: "Main Direct SMM Provider API", short: "Main SMM API", category: "Resellers", rateHint: "Wholesale", kw: "main smm provider api" },
+  { key: "reseller-child-panel", label: "Wholesale SMM Child Panel", short: "SMM Child Panel", category: "Resellers", rateHint: "Wholesale", kw: "smm child panel india" },
+  { key: "reseller-bulk-orders", label: "Bulk Agency SMM Panel", short: "Agency Bulk Panel", category: "Resellers", rateHint: "₹1+/1k", kw: "bulk smm panel india" },
+  { key: "reseller-upi-panel", label: "24/7 Auto UPI SMM Reseller Panel", short: "UPI Reseller Panel", category: "Resellers", rateHint: "Wholesale", kw: "upi smm reseller panel" },
+  { key: "snap-spotlight-views", label: "Snapchat Spotlight Views", short: "Snapchat Views", category: "Other", rateHint: "₹18/1k", kw: "snapchat spotlight views" },
+  { key: "snap-subscribers", label: "Snapchat Public Profile Subscribers", short: "Snapchat Subs", category: "Other", rateHint: "₹85/1k", kw: "snapchat followers subscribers" },
+  { key: "threads-followers", label: "Meta Threads Followers", short: "Threads Followers", category: "Other", rateHint: "₹28/1k", kw: "threads followers" },
+  { key: "threads-likes", label: "Meta Threads Likes & Reposts", short: "Threads Likes", category: "Other", rateHint: "₹15/1k", kw: "threads likes" },
+  { key: "moj-followers", label: "Moj App Followers & Views", short: "Moj Followers", category: "Other", rateHint: "₹25/1k", kw: "moj followers views" },
+  { key: "sharechat-followers", label: "ShareChat Followers & Likes", short: "ShareChat Growth", category: "Other", rateHint: "₹25/1k", kw: "sharechat followers" },
+  { key: "josh-app-views", label: "Josh App Video Views & Followers", short: "Josh App Growth", category: "Other", rateHint: "₹22/1k", kw: "josh app followers views" },
+  { key: "linkedin-followers", label: "LinkedIn Page & Profile Followers", short: "LinkedIn Followers", category: "Other", rateHint: "₹95/1k", kw: "linkedin followers" },
+  { key: "linkedin-connections", label: "LinkedIn Profile Connections", short: "LinkedIn Connections", category: "Other", rateHint: "₹110/1k", kw: "linkedin connections" },
+  { key: "spotify-plays", label: "Spotify Track & Album Plays", short: "Spotify Plays", category: "Other", rateHint: "₹35/1k", kw: "spotify plays" },
+  { key: "spotify-followers", label: "Spotify Artist & Playlist Followers", short: "Spotify Followers", category: "Other", rateHint: "₹45/1k", kw: "spotify followers" },
+  { key: "discord-members", label: "Discord Server Members", short: "Discord Members", category: "Other", rateHint: "₹65/1k", kw: "discord server members" },
+  { key: "twitch-followers", label: "Twitch Channel Followers & Live Views", short: "Twitch Followers", category: "Other", rateHint: "₹40/1k", kw: "twitch followers" },
+  { key: "pinterest-followers", label: "Pinterest Followers & Pin Saves", short: "Pinterest Growth", category: "Other", rateHint: "₹55/1k", kw: "pinterest followers" },
+  { key: "kick-live-viewers", label: "Kick Stream Followers & Viewers", short: "Kick Stream Growth", category: "Other", rateHint: "₹45/1k", kw: "kick live viewers" },
+  { key: "website-seo-traffic", label: "Social Signal & Brand Discovery", short: "Brand Signals", category: "Resellers", rateHint: "Wholesale", kw: "social media marketing india" }
+];
+
+interface MegaIntent10k {
+  key: string;
+  label: string;
+  isHinglish: boolean;
+  titleFn: (s: MegaService10k) => string;
+  h1Fn: (s: MegaService10k) => string;
+  descFn: (s: MegaService10k) => string;
+  introFn: (s: MegaService10k) => string;
+  topicSuffix: string;
+}
+
+const MEGA_INTENTS_10K: MegaIntent10k[] = [
+  { key: "cheapest-india", label: "Cheapest India", isHinglish: false, titleFn: (s) => `Cheapest ${s.label} India (${s.rateHint}) – Pyare SMM`, h1Fn: (s) => `Cheapest ${s.label} in India Starting ${s.rateHint}`, descFn: (s) => `Buy cheapest ${s.label} in India starting around ${s.rateHint}. Safe password-free link delivery, instant UPI QR deposit & auto-refund guarantee.`, introFn: (s) => `Save up to 70% on ${s.label} with direct Indian wholesale rates starting near ${s.rateHint}. No password needed—just paste your public link.`, topicSuffix: "ultra-low INR wholesale rates" },
+  { key: "best-trusted-site", label: "Best Website", isHinglish: false, titleFn: (s) => `Best Website for ${s.label} India | Pyare SMM`, h1Fn: (s) => `Best & Most Trusted Site for ${s.label}`, descFn: (s) => `Trusted by 10,000+ creators for ${s.label}. 0-5 minute start time, 1-click refill protection & instant Paytm/PhonePe UPI deposits.`, introFn: (s) => `Creators and digital agencies rank Pyare SMM Panel among the top websites for ${s.label} thanks to transparent order status and refill support.`, topicSuffix: "verified reliability and refill protection" },
+  { key: "instant-delivery-panel", label: "Instant Start", isHinglish: false, titleFn: (s) => `Instant ${s.label} Panel | 0-5 Min Auto Delivery`, h1Fn: (s) => `Instant ${s.label} — Automated 0-5 Min Start`, descFn: (s) => `Get instant ${s.label} delivered within minutes after ordering. Automated 24/7 API processing with UPI QR top-ups starting ₹10.`, introFn: (s) => `Launch your ${s.category} campaign immediately—orders for ${s.label} queue automatically with zero manual approval wait.`, topicSuffix: "24/7 automated 0-5 minute execution" },
+  { key: "non-drop-refill", label: "Non-Drop Refill", isHinglish: false, titleFn: (s) => `Non-Drop ${s.label} | Refill Guarantee India`, h1Fn: (s) => `Non-Drop ${s.label} with Refill Protection`, descFn: (s) => `Order high-retention, non-drop ${s.label} backed by our 1-click dashboard refill button and automatic cancellation refund safety.`, introFn: (s) => `Protect your ${s.category} metrics with high-stability ${s.label} engineered for clean long-term retention.`, topicSuffix: "high-retention non-drop stability" },
+  { key: "upi-qr-payment", label: "UPI QR Deposit", isHinglish: false, titleFn: (s) => `${s.label} with UPI QR Payment | Paytm & PhonePe`, h1Fn: (s) => `Buy ${s.label} via Instant UPI QR in India`, descFn: (s) => `Pay using PhonePe, Paytm, GPay or any UPI app to buy ${s.label} starting ${s.rateHint}. Wallet credits automatically within seconds.`, introFn: (s) => `Skip foreign cards—fund your wallet effortlessly via PhonePe, Google Pay, or Paytm QR and place ${s.label} orders right away.`, topicSuffix: "instant 24/7 PhonePe, GPay & Paytm QR deposits" },
+  { key: "no-password-safe", label: "No Password Safe", isHinglish: false, titleFn: (s) => `Safe ${s.label} Without Password | Public Link Only`, h1Fn: (s) => `100% Safe ${s.label} — Zero Password Required`, descFn: (s) => `Get ${s.label} safely without sharing passwords or OTPs. Only your public ${s.category} URL is required for fast, secure delivery.`, introFn: (s) => `Keep your ${s.category} account 100% secure. Pyare SMM Panel processes ${s.label} using only public post, channel, or profile links.`, topicSuffix: "zero-password public-URL account protection" },
+  { key: "wholesale-reseller", label: "Wholesale Reseller", isHinglish: false, titleFn: (s) => `Wholesale ${s.label} Reseller Panel | Direct API`, h1Fn: (s) => `Wholesale ${s.label} Provider for Agencies & Resellers`, descFn: (s) => `Resell ${s.label} with high profit margins using direct wholesale rates near ${s.rateHint}, live status sync & auto-refund safety.`, introFn: (s) => `Digital agencies and SMM resellers scale client campaigns profitably using our direct wholesale ${s.label} server nodes.`, topicSuffix: "reseller profit margins and bulk throughput" },
+  { key: "how-to-increase", label: "How to Increase", isHinglish: false, titleFn: (s) => `How to Increase ${s.label} Fast & Safely (2026)`, h1Fn: (s) => `How to Increase ${s.label} Fast Without Risk`, descFn: (s) => `Step-by-step guide on how to increase ${s.label} fast in 2026. Combine organic posting with affordable ${s.short} packages from ₹10.`, introFn: (s) => `Discover the fastest, safest way to increase ${s.label} without risking account bans—paste your public URL and watch live progress.`, topicSuffix: "practical step-by-step creator growth" },
+  { key: "how-to-get-more", label: "How to Get More", isHinglish: false, titleFn: (s) => `How to Get More ${s.label} | Boost ${s.category} Fast`, h1Fn: (s) => `How to Get More ${s.label} on ${s.category}`, descFn: (s) => `Want to get more ${s.label}? Build stronger initial engagement signals with low-cost INR packages and automated UPI deposits.`, introFn: (s) => `When algorithms detect early engagement from ${s.label}, your ${s.category} content earns significantly higher organic reach.`, topicSuffix: "stronger early engagement signals" },
+  { key: "10-rupees-budget", label: "₹10 Budget Pack", isHinglish: false, titleFn: (s) => `Buy ${s.label} Under ₹10 | Micro UPI Test Pack`, h1Fn: (s) => `Start ${s.label} From Just ₹10 via UPI QR`, descFn: (s) => `Test ${s.label} with a tiny ₹10 UPI QR wallet load. Lowest minimum orders in India with instant tracking and transparent INR rates.`, introFn: (s) => `No huge minimum deposits—load just ₹10 via PhonePe or Paytm QR and test ${s.label} delivery quality firsthand.`, topicSuffix: "micro-budget ₹10 testing accessibility" },
+  { key: "50-rupees-pack", label: "₹50 Starter Pack", isHinglish: false, titleFn: (s) => `${s.label} ₹50 Starter Pack | Best Value India`, h1Fn: (s) => `${s.label} ₹50 Creator Starter Package`, descFn: (s) => `Get maximum ${s.label} value under ₹50. Wholesale rates near ${s.rateHint} with fast automated delivery across India.`, introFn: (s) => `Stretch your ₹50 creator budget further with direct wholesale ${s.label} pricing and zero hidden platform fees.`, topicSuffix: "high-value ₹50 starter promotion" },
+  { key: "1k-pack-online", label: "1000 Pack", isHinglish: false, titleFn: (s) => `Buy 1000 ${s.label} (${s.rateHint}) | Instant Delivery`, h1Fn: (s) => `Order 1,000 ${s.label} Fast & Safe Online`, descFn: (s) => `Order 1000 ${s.label} cleanly at wholesale INR pricing. Safe public-link processing, instant start, and refill protection.`, introFn: (s) => `Hitting your next 1,000 ${s.short} milestone takes seconds—choose your tier, enter your link, and click Place Order.`, topicSuffix: "clean 1,000-unit milestone delivery" },
+  { key: "5k-pack-creator", label: "5000 Pack", isHinglish: false, titleFn: (s) => `Buy 5000 ${s.label} | Wholesale Creator Bundle`, h1Fn: (s) => `5,000 ${s.label} Bulk Creator Growth Bundle`, descFn: (s) => `Scale faster with 5000 ${s.label} at wholesale rates. Smooth delivery speed, live dashboard tracking, and automated refund protection.`, introFn: (s) => `Designed for rising influencers and brand launches, 5,000 ${s.label} establishes strong authority immediately.`, topicSuffix: "5,000-unit influencer scaling" },
+  { key: "10k-bulk-pack", label: "10000 Bulk Pack", isHinglish: false, titleFn: (s) => `Buy 10,000 ${s.label} | Agency Wholesale Rates`, h1Fn: (s) => `10,000 ${s.label} — High-Capacity Agency Pack`, descFn: (s) => `Need 10k ${s.label} for a campaign or client? Access high-capacity wholesale servers with fast throughput and 24/7 WhatsApp help.`, introFn: (s) => `High-capacity 10,000+ ${s.label} delivery built for viral campaigns, music launches, and agency clients.`, topicSuffix: "10,000+ high-volume campaign execution" },
+  { key: "paytm-wallet-panel", label: "Paytm UPI Panel", isHinglish: false, titleFn: (s) => `${s.label} Paytm SMM Panel | Instant Auto Load`, h1Fn: (s) => `${s.label} with Instant Paytm QR Wallet Deposit`, descFn: (s) => `Use Paytm UPI QR to order ${s.label} in seconds. Automated verification, INR rates from ${s.rateHint}, and zero manual waiting.`, introFn: (s) => `Top up your Pyare SMM Panel wallet anytime using Paytm QR and launch ${s.label} orders within seconds.`, topicSuffix: "instant Paytm UPI wallet integration" },
+  { key: "phonepe-gpay-panel", label: "PhonePe & GPay", isHinglish: false, titleFn: (s) => `${s.label} PhonePe & Google Pay SMM Panel India`, h1Fn: (s) => `Order ${s.label} Using PhonePe or GPay QR`, descFn: (s) => `Seamless PhonePe & Google Pay QR support for ${s.label}. Instant wallet credit and wholesale pricing across all ${s.category} services.`, introFn: (s) => `Pay directly with PhonePe or Google Pay QR for ${s.label} without international card failures or currency conversion fees.`, topicSuffix: "PhonePe and Google Pay zero-fee INR checkout" },
+  { key: "fampay-students", label: "FamPay Friendly", isHinglish: false, titleFn: (s) => `${s.label} FamPay & Teen UPI Panel | Start ₹10`, h1Fn: (s) => `${s.label} Supporting FamPay & Student UPI Apps`, descFn: (s) => `Order ${s.label} easily using FamPay, OmniCard, or any student UPI app. Low ₹10 deposits and lowest INR rates in India.`, introFn: (s) => `College and student creators can fund via FamPay or any UPI QR and grow ${s.label} on a pocket-money budget.`, topicSuffix: "student-friendly FamPay UPI compatibility" },
+  { key: "2026-algorithm-safe", label: "2026 Updated", isHinglish: false, titleFn: (s) => `${s.label} 2026 Algorithm-Safe Growth | Pyare SMM`, h1Fn: (s) => `2026 Algorithm-Safe ${s.label} Server Network`, descFn: (s) => `Updated for 2026 ${s.category} algorithm checks. High-retention ${s.label} with natural delivery pacing and refill safety.`, introFn: (s) => `Stay ahead of 2026 platform updates using refreshed server routes built for clean ${s.label} delivery.`, topicSuffix: "2026 algorithm-aligned delivery pacing" },
+  { key: "real-active-quality", label: "Real Active Quality", isHinglish: false, titleFn: (s) => `Real & Active ${s.label} India | High Quality`, h1Fn: (s) => `High-Quality ${s.label} for Authentic Social Proof`, descFn: (s) => `Boost your ${s.category} credibility with realistic, high-quality ${s.label} starting near ${s.rateHint}. Safe public URL delivery.`, introFn: (s) => `Quality matters more than raw numbers—select high-grade ${s.label} tiers to keep your profile looking sharp to sponsors.`, topicSuffix: "high-grade realistic profile quality" },
+  { key: "small-business-brand", label: "Business & Brand", isHinglish: false, titleFn: (s) => `${s.label} for Small Businesses & Brands India`, h1Fn: (s) => `${s.label} for D2C Brands & Local Businesses`, descFn: (s) => `Turn visitors into buyers with stronger social proof via ${s.label}. Trusted by boutiques, coaches, and Indian D2C brands.`, introFn: (s) => `Customers trust brands that already look active—use ${s.label} to build immediate storefront credibility.`, topicSuffix: "D2C brand trust and conversion lift" },
+  { key: "creators-influencers", label: "Creators Choice", isHinglish: false, titleFn: (s) => `${s.label} for Creators & Influencers | Pyare SMM`, h1Fn: (s) => `${s.label} Built for Indian Creators & Influencers`, descFn: (s) => `Attract brand sponsorships faster with steady ${s.label}. Affordable rates from ${s.rateHint}, instant start, and refill protection.`, introFn: (s) => `Creators across comedy, tech, fashion, and gaming rely on ${s.label} to strengthen media kits and brand deals.`, topicSuffix: "influencer media-kit credibility" },
+  { key: "auto-refund-safe", label: "Auto-Refund Safe", isHinglish: false, titleFn: (s) => `${s.label} with Instant Auto-Refund Protection`, h1Fn: (s) => `Risk-Free ${s.label} — Auto-Refund Protected`, descFn: (s) => `Never lose wallet balance on cancelled orders. Every ${s.label} order features live tracking and automatic wallet refunds.`, introFn: (s) => `Order with complete peace of mind: if a server cannot fulfill any ${s.label} order, your INR balance returns automatically.`, topicSuffix: "100% automated balance-refund protection" },
+  { key: "organic-look-boost", label: "Organic Reach Boost", isHinglish: false, titleFn: (s) => `Boost Organic Reach with ${s.label} | ${s.category}`, h1Fn: (s) => `Accelerate Organic ${s.category} Reach with ${s.short}`, descFn: (s) => `Pair consistent reels and posts with ${s.label} to trigger stronger ${s.category} discovery feeds safely.`, introFn: (s) => `Smart creators combine great content with timely ${s.label} velocity to push posts into Explore and Recommended feeds.`, topicSuffix: "organic feed discovery synergy" },
+  { key: "daily-drip-growth", label: "Steady Growth", isHinglish: false, titleFn: (s) => `Smooth & Steady ${s.label} Growth | Safe Pacing`, h1Fn: (s) => `Steady, Natural-Looking ${s.label} Delivery`, descFn: (s) => `Avoid suspicious spikes—order smooth ${s.label} packages designed for consistent daily ${s.category} growth.`, introFn: (s) => `Build steady momentum on your ${s.category} account with controlled ${s.label} delivery speeds.`, topicSuffix: "natural-looking steady delivery cadence" },
+
+  // Hinglish & Spoken Voice-Search Intents (26 intents)
+  { key: "kaise-badhaye", label: "Kaise Badhaye", isHinglish: true, titleFn: (s) => `${s.label} Kaise Badhaye | Fast & Safe Website`, h1Fn: (s) => `${s.label} Kaise Badhaye — 100% Safe Indian Tarika`, descFn: (s) => `${s.label} kaise badhaye? Bina password diye sirf public link se saste rate (${s.rateHint}) me turant ${s.short} badhayen UPI QR ke saath.`, introFn: (s) => `Agar aap dhoondh rahe hain ki ${s.label} kaise badhaye, to Pyare SMM Panel par bina password ke sirf public URL se minutes me growth paayen.`, topicSuffix: "bina password safe aur aasaan tarika" },
+  { key: "badhane-wali-website", label: "Badhane Wali Website", isHinglish: true, titleFn: (s) => `${s.label} Badhane Wali Best Website India`, h1Fn: (s) => `${s.label} Badhane Wali Trusted Indian Website`, descFn: (s) => `${s.label} badhane wali sabse bharosemand website. Paytm, PhonePe aur GPay QR se ₹10+ add karke turant ${s.short} badhayen.`, introFn: (s) => `Fake login apps se bachne ke liye verified ${s.label} badhane wali website chunein jahan auto UPI aur auto-refund milta hai.`, topicSuffix: "trusted Indian website se instant order" },
+  { key: "badhane-ka-tarika", label: "Badhane Ka Tarika", isHinglish: true, titleFn: (s) => `${s.label} Badhane Ka Sabse Safe Tarika (2026)`, h1Fn: (s) => `${s.label} Badhane Ka Sabse Sahi Aur Safe Tarika`, descFn: (s) => `Janiye ${s.label} badhane ka sahi tarika bina ID khatre me daale. Wholesale rate ${s.rateHint} aur 1-click Refill support.`, introFn: (s) => `${s.label} badhane ka best tarika yehi hai ki aap clean high-retention growth lein taaki algorithm aapka content aage badhaye.`, topicSuffix: "account-safe growth aur algorithm boost" },
+  { key: "kaise-kharide", label: "Online Kaise Kharide", isHinglish: true, titleFn: (s) => `${s.label} Online Kaise Kharide | UPI & Paytm`, h1Fn: (s) => `${s.label} Online Kaise Kharide — Instant Guide`, descFn: (s) => `Paytm, PhonePe ya GPay se ${s.label} online kaise kharide? ₹10 se shuru aur 0-5 minute me fast start Pyare SMM Panel par.`, introFn: (s) => `First time users ke liye ${s.label} kharidna bilkul simple hai: Google se login karein, UPI QR scan karein aur link daalkar order lagayen.`, topicSuffix: "beginner-friendly UPI order process" },
+  { key: "bina-password-kaise-badhaye", label: "Bina Password", isHinglish: true, titleFn: (s) => `Bina Password ${s.label} Kaise Badhaye | Zero Risk`, h1Fn: (s) => `Bina Password ${s.label} Kaise Badhaye — 100% Safe`, descFn: (s) => `Bina password aur bina OTP ke ${s.label} badhayen sirf apni public ${s.category} link se. Sabse safe Indian website.`, introFn: (s) => `Apna ${s.category} password kisi app me na daalen—yahan sirf public link se ${s.label} completely safe tarike se badhaye jaate hain.`, topicSuffix: "zero password account safety" },
+  { key: "sabse-sasta-panel", label: "Sabse Sasta", isHinglish: true, titleFn: (s) => `Sabse Sasta ${s.label} | Start ${s.rateHint} India`, h1Fn: (s) => `Sabse Sasta ${s.label} — Direct Wholesale Rate`, descFn: (s) => `India me sabse sasta ${s.label} rate (${s.rateHint}). Direct provider pricing, ₹10 mini deposit aur 24/7 WhatsApp help.`, introFn: (s) => `Middleman ke mehnge charges chhodkar sidhe direct wholesale rate par sabse sasta ${s.label} order karein.`, topicSuffix: "direct wholesale sabse kam daam" },
+  { key: "jaldi-kaise-badhaye", label: "Jaldi Kaise Badhaye", isHinglish: true, titleFn: (s) => `${s.label} Jaldi Kaise Badhaye | Instant Start`, h1Fn: (s) => `${s.label} Jaldi Kaise Badhaye — 5 Min Me Shuru`, descFn: (s) => `Agar aapko ${s.label} jaldi badhana hai to instant-start Indian server use karein. Order ke 0-5 minute me delivery start.`, introFn: (s) => `Mahino wait karne ki zaroorat nahi—ab ${s.label} minutes me start hokar aapke profile ko instant traction deta hai.`, topicSuffix: "0-5 minute me tej shuruat" },
+  { key: "real-tarike-se", label: "Real Growth", isHinglish: true, titleFn: (s) => `Real ${s.label} Kaise Badhaye | High Quality`, h1Fn: (s) => `Real Aur Non-Drop ${s.label} Kaise Badhaye`, descFn: (s) => `Real-looking aur non-drop ${s.label} badhane ke liye Pyare SMM Panel use karein. Refill button aur clean retention ke saath.`, introFn: (s) => `Profile ko natural aur professional dikhane ke liye high-quality ${s.label} choose karein with refill support.`, topicSuffix: "natural high-retention credibility" },
+  { key: "kahan-se-kharide", label: "Kahan Se Kharide", isHinglish: true, titleFn: (s) => `${s.label} Kahan Se Kharide | Trusted Site India`, h1Fn: (s) => `${s.label} Kahan Se Kharide — Bharosemand Website`, descFn: (s) => `Soch rahe hain ${s.label} kahan se kharide? Pyare SMM Panel par instant UPI, live tracking aur auto-refund sab ek jagah milega.`, introFn: (s) => `Internet par dhokhe se bachkar ek aisi Indian site se ${s.label} lein jahan automatic payment verification aur live status dikhe.`, topicSuffix: "trusted Indian website selection" },
+  { key: "free-trial-sasta-rate", label: "₹1-₹10 Trial Pack", isHinglish: true, titleFn: (s) => `Sasta ${s.label} Test Pack | ₹10 UPI Se Shuru`, h1Fn: (s) => `Free Apps Chhodo — ₹10 Me Safe ${s.label} Lo`, descFn: (s) => `Free apps ID ban kar sakti hain. Isse behtar sirf ₹10 UPI add karke safe aur real-looking ${s.label} test karein.`, introFn: (s) => `Free follower tricks se account risk me daalne ke bajay ₹10 ke pocket-money budget me 100% safe ${s.label} order karein.`, topicSuffix: "free risky apps ka safe ₹10 alternative" },
+  { key: "1000-rate-kitna-hai", label: "1k Price India", isHinglish: true, titleFn: (s) => `1000 ${s.label} Kitne Rupaye Me Milte Hain (${s.rateHint})`, h1Fn: (s) => `1,000 ${s.label} Ka Rate Kitna Hai — Live List`, descFn: (s) => `1000 ${s.label} ka wholesale rate lagbhag ${s.rateHint} se shuru hota hai. Pyare SMM Panel par live price check aur instant order karein.`, introFn: (s) => `Har category aur quality tier ke hisab se 1,000 ${s.label} ka exact rate aap upar dashboard me live dekh sakte hain.`, topicSuffix: "transparent 1k rate aur cost calculator" },
+  { key: "hindi-guide-step", label: "Hindi Guide", isHinglish: true, titleFn: (s) => `${s.label} Hindi Guide | Order Lagane Ka Tarika`, h1Fn: (s) => `${s.label} Badhane Ki Poori Hindi Guide (2026)`, descFn: (s) => `Asaan Hindi bhasha me samjhein ki ${s.label} kaise badhate hain, link kaise daalte hain aur UPI se wallet load kaise hota hai.`, introFn: (s) => `Naye users ke liye poori step-by-step Hindi guide—bina kisi confusion ke apna pehla ${s.label} order 1 minute me lagayen.`, topicSuffix: "simple Hindi step-by-step onboarding" },
+  { key: "auto-refill-non-drop", label: "Refill Protection", isHinglish: true, titleFn: (s) => `${s.label} Non-Drop & Refill Button Wala Panel`, h1Fn: (s) => `Non-Drop ${s.label} — 1-Click Refill Ke Saath`, descFn: (s) => `Drop ki tension khatam! Eligible ${s.label} orders par 24 ghante baad 1-click Refill button aur cancel hone par auto-refund milta hai.`, introFn: (s) => `Orders tab me sidha Refill option milne se aapko kisi ke reply ka wait nahi karna padta—ek click me refill request chali jaati hai.`, topicSuffix: "1-click refill aur drop recovery" },
+  { key: "viral-hone-ke-liye", label: "Viral Hone Ke Liye", isHinglish: true, titleFn: (s) => `${s.category} Viral Karne Ke Liye ${s.label} Booster`, h1Fn: (s) => `Apna ${s.category} Content Viral Karne Ke Liye ${s.short}`, descFn: (s) => `Naya post ya video viral karne ke liye initial ${s.label} boost bahut kaam aata hai. Fast start aur cheapest wholesale rate.`, introFn: (s) => `Shuruati 1 ghante me achhe ${s.label} milne par algorithm aapki post ko zyada naye logon ke feed me bhejta hai.`, topicSuffix: "initial viral velocity trigger" },
+  { key: "new-account-growth", label: "New Page Boost", isHinglish: true, titleFn: (s) => `Naye Account Par ${s.label} Kaise Badhaye | Starter`, h1Fn: (s) => `Naye ${s.category} Account Par ${s.label} Kaise Badhaye`, descFn: (s) => `Bilkul naye ${s.category} page ya channel par zero se ${s.label} badhane ka safe tarika. Low minimum order aur fast start.`, introFn: (s) => `Zero followers wale naye page par log follow karne se jhijhakte hain—shuruat me ${s.label} lagane se turant bharosa banta hai.`, topicSuffix: "new zero-follower page kickoff" },
+  { key: "monetize-karne-ke-liye", label: "Monetization Boost", isHinglish: true, titleFn: (s) => `Monetization Ke Liye ${s.label} | Safe Criteria Pack`, h1Fn: (s) => `Channel & Page Monetize Karne Ke Liye ${s.label}`, descFn: (s) => `${s.category} monetization criteria jaldi achieve karne ke liye safe aur stable ${s.label} packages UPI QR se order karein.`, introFn: (s) => `Creator bonus, sponsorships aur monetization requirements tak tezi se pahunchne ke liye clean ${s.label} packages chunein.`, topicSuffix: "monetization & sponsor threshold support" },
+  { key: "indian-audience-target", label: "Indian Target", isHinglish: true, titleFn: (s) => `Indian ${s.label} Kaise Badhaye | Desi Profiles`, h1Fn: (s) => `Indian Audience Wale ${s.label} Kaise Badhaye`, descFn: (s) => `Sirf Indian audience aur desi reach badhane ke liye curated ${s.label} services starting near ${s.rateHint} with UPI QR.`, introFn: (s) => `Agar aapka content Hindi ya Indian audience ke liye hai to Indian-focused ${s.label} aapke page par best lagta hai.`, topicSuffix: "Indian desi audience social proof" },
+  { key: "reseller-kamai-guide", label: "Resell Karke Kamaye", isHinglish: true, titleFn: (s) => `${s.label} Resell Karke Paise Kaise Kamaye | India`, h1Fn: (s) => `${s.label} Bechkar Ghar Baithe Kamai Karein`, descFn: (s) => `Wholesale rate ${s.rateHint} par ${s.label} lekar apni Instagram/WhatsApp clients ko bechein aur achha margin kamayen.`, introFn: (s) => `Students aur freelancers Pyare SMM Panel se saste rate me ${s.label} order karke apne clients ke pages manage karte hain.`, topicSuffix: "freelance reselling income opportunity" },
+  { key: "whatsapp-support-site", label: "WhatsApp Help Site", isHinglish: true, titleFn: (s) => `${s.label} With 24/7 WhatsApp Support | Pyare SMM`, h1Fn: (s) => `${s.label} Panel — Seedha WhatsApp Madad Ke Saath`, descFn: (s) => `Naye users ke liye sabse asaan ${s.label} website jahan samajh na aane par aap seedha WhatsApp (7859002927) par message kar sakte hain.`, introFn: (s) => `Pehli baar order lagane me koi dikkat aaye to upar diye WhatsApp button se aap seedha guide le sakte hain.`, topicSuffix: "beginner support via direct WhatsApp help" },
+  { key: "qr-code-auto-add", label: "QR Auto Add Fund", isHinglish: true, titleFn: (s) => `${s.label} Auto QR Code Add Fund Website India`, h1Fn: (s) => `Auto QR Scan Se ${s.label} Turant Order Karein`, descFn: (s) => `Kisi ko screenshot bhejne ki zaroorat nahi—QR scan karte hi wallet me paisa add aur ${s.label} order seconds me shuru.`, introFn: (s) => `Hamara instant QR verification bina manual delay ke aapka wallet balance seconds me update kar deta hai.`, topicSuffix: "zero-delay automatic QR payment verification" },
+  { key: "app-nahi-website", label: "No App Download", isHinglish: true, titleFn: (s) => `Bina App Download Kiye ${s.label} Badhayen | Chrome`, h1Fn: (s) => `Bina Koi APK Download Kiye ${s.label} Badhayen`, descFn: (s) => `Phone me koi risky APK app install na karein! Seedha Chrome browser me ${s.label} safely badhayen Pyare SMM Panel se.`, introFn: (s) => `Unknown APK apps phone ka data chura sakti hain—seedha secure HTTPS website se Chrome par ${s.label} badhana sabse safe hai.`, topicSuffix: "browser-based security without APK risk" },
+  { key: "private-vs-public-guide", label: "Public Link Order", isHinglish: true, titleFn: (s) => `${s.label} Sirf Public Link Se Order Karein | Safe`, h1Fn: (s) => `Sirf Public Link Se ${s.label} — Safe Rule Guide`, descFn: (s) => `Order lagane se pehle apna ${s.category} account public rakhein taaki ${s.label} turant deliver ho aur order reject na ho.`, introFn: (s) => `Public profile ya video URL paste karte hi hamara server automatically count aur delivery sync shuru kar deta hai.`, topicSuffix: "smooth public-link validation & fast delivery" },
+  { key: "youtube-creator-combo", label: "Creator Combo", isHinglish: true, titleFn: (s) => `${s.label} + Engagement Combo | Fast ${s.category} Rise`, h1Fn: (s) => `${s.label} Aur Engagement Combo Se Fast Grow Karein`, descFn: (s) => `Sirf numbers nahi, balanced growth ke liye ${s.label} ke saath likes aur views combo order karein wholesale rates par.`, introFn: (s) => `Balanced profile metrics algorithm aur sponsors dono ko achhe lagte hain—isliye combo orders best kaam karte hain.`, topicSuffix: "balanced creator engagement ratio" },
+  { key: "dost-business-shop", label: "Shop & Coaching Growth", isHinglish: true, titleFn: (s) => `Dukaan, Brand & Coaching Ke Liye ${s.label} India`, h1Fn: (s) => `Apne Business Aur Shop Ke Liye ${s.label} Badhayen`, descFn: (s) => `Local shop, boutique, salon ya coaching center ke ${s.category} page par bharosa badhane ke liye ${s.label} use karein.`, introFn: (s) => `Naye customers kisi bhi business page ke followers aur likes dekhkar hi order ya inquiry karte hain.`, topicSuffix: "local business trust and customer inquiries" },
+  { key: "midnight-24x7-active", label: "24x7 Night Active", isHinglish: true, titleFn: (s) => `24 Ghante Chalu ${s.label} Website | Raat Me Bhi Fast`, h1Fn: (s) => `24x7 Live ${s.label} Panel — Din Ho Ya Raat`, descFn: (s) => `Raat ke 2 baje bhi QR scan karein aur turant ${s.label} order lagayen. Poori website 24x7 automated server par chalti hai.`, introFn: (s) => `Kisi admin ke jaagne ka wait nahi—payment aur order processing dono 24 ghante automated server se chalte hain.`, topicSuffix: "24/7 round-the-clock server automation" },
+  { key: "bolkar-search-helper", label: "Voice Search Guide", isHinglish: true, titleFn: (s) => `${s.label} Badhane Ka Asli Website Kaunsa Hai?`, h1Fn: (s) => `${s.label} Badhane Ka Asli Aur Sasta Website`, descFn: (s) => `Agar aapne Google par bolkar search kiya hai ki ${s.label} kaise badhaye, to Pyare SMM Panel par turant UPI se start karein.`, introFn: (s) => `Voice search se aane wale naye users ke liye yahan sab kuch bilkul simple rakha gaya hai—1 click Google login aur seedha order form.`, topicSuffix: "simple beginner onboarding for voice-search visitors" }
+];
+
+const INDIAN_CITIES_10K: string[] = [
+  "Delhi", "Mumbai", "Jaipur", "Lucknow", "Patna", "Surat", "Ahmedabad", "Pune",
+  "Hyderabad", "Bengaluru", "Kolkata", "Indore", "Bhopal", "Chandigarh", "Ludhiana", "Ranchi",
+  "Raipur", "Nagpur", "Kanpur", "Varanasi", "Agra", "Meerut", "Guwahati", "Bhubaneswar",
+  "Noida", "Gurugram", "Faridabad", "Rajkot", "Vadodara", "Nashik", "Jodhpur", "Udaipur",
+  "Amritsar", "Jalandhar", "Kota", "Gwalior", "Dehradun", "Shimla", "Jammu", "Prayagraj",
+  "Gorakhpur", "Dhanbad", "Jamshedpur", "Cuttack", "Kochi", "Chennai", "Coimbatore", "Madurai",
+  "Visakhapatnam", "Vijayawada", "Mysore", "Thane", "Navi Mumbai", "Ghaziabad", "Aurangabad",
+  "Solapur", "Bareilly", "Aligarh", "Moradabad", "Jabalpur", "Ujjain", "Bikaner", "Ajmer",
+  "Siliguri", "Rourkela"
+];
+
+const MAX_LANDING_PAGES = 10000;
+
+function slugifyCity(city: string): string {
+  return city.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
 function buildExpandedLandingPages(): LandingPageConfig[] {
   const seenSlugs = new Set<string>(BASE_LANDING_PAGES.map((p) => p.slug));
   const combined: LandingPageConfig[] = [...BASE_LANDING_PAGES];
@@ -1479,6 +1754,7 @@ function buildExpandedLandingPages(): LandingPageConfig[] {
     combined.push(item);
   };
 
+  // Preserve original 1..500 exactly
   for (const regional of REGIONAL_AND_HINGLISH_SPECS) {
     if (combined.length >= 500) break;
     pushUnique({ ...regional, isHinglish: true }, 500);
@@ -1515,7 +1791,7 @@ function buildExpandedLandingPages(): LandingPageConfig[] {
     }
   }
 
-  // Append 300 dedicated Hinglish & Natural Indian-English Search Query pages (501..800)
+  // Preserve original 501..800 exactly
   for (const hero of HINGLISH_NATURAL_HERO_SPECS) {
     if (combined.length >= 800) break;
     pushUnique({ ...hero, isHinglish: true }, 800);
@@ -1541,7 +1817,82 @@ function buildExpandedLandingPages(): LandingPageConfig[] {
     }
   }
 
-  return combined.slice(0, 800);
+  // Layer 10K-A: Voice-Search & Spoken Hinglish / WhatsApp / TikTok Hero Specs (801..920)
+  for (const voice of VOICE_SEARCH_10K) {
+    if (combined.length >= MAX_LANDING_PAGES) break;
+    pushUnique({ ...voice }, MAX_LANDING_PAGES);
+  }
+
+  // Layer 10K-B: 115 Mega Services across All Platforms × 50 Intents (~5,750 pages)
+  for (const svc of MEGA_SERVICES_10K) {
+    for (const intent of MEGA_INTENTS_10K) {
+      if (combined.length >= MAX_LANDING_PAGES) break;
+      const slug = `${svc.key}-${intent.key}`;
+      const rawTitle = intent.titleFn(svc);
+      const title = rawTitle.length <= 72 ? rawTitle : `${svc.short} ${intent.label} – Pyare SMM`;
+      pushUnique({
+        slug,
+        title,
+        metaDesc: intent.descFn(svc),
+        keywords: [
+          `${svc.label.toLowerCase()} ${intent.label.toLowerCase()}`,
+          svc.kw,
+          `${svc.category.toLowerCase()} smm panel india`,
+          "pyare smm panel"
+        ],
+        h1: intent.h1Fn(svc),
+        mainKeyword: `${svc.label} (${intent.label})`,
+        secondaryKeyword: svc.short,
+        focusTopic: `${svc.label} — ${intent.topicSuffix}`,
+        category: svc.category,
+        introText: intent.introFn(svc),
+        isHinglish: intent.isHinglish
+      }, MAX_LANDING_PAGES);
+    }
+  }
+
+  // Layer 10K-C: 65 Indian Cities & Hubs × Top 75 Services across All Platforms (fills cleanly to 10,000)
+  const cityServices = MEGA_SERVICES_10K.slice(0, 75);
+  for (const city of INDIAN_CITIES_10K) {
+    const citySlug = slugifyCity(city);
+    for (let sIdx = 0; sIdx < cityServices.length; sIdx++) {
+      if (combined.length >= MAX_LANDING_PAGES) break;
+      const svc = cityServices[sIdx];
+      const useHinglishCity = (sIdx + city.length) % 2 === 1;
+      const slug = `${svc.key}-in-${citySlug}`;
+      const title = useHinglishCity
+        ? `${svc.label} in ${city} | Sabse Sasta Rate ${svc.rateHint}`
+        : `${svc.label} in ${city} | Cheapest SMM Panel India`;
+      const metaDesc = useHinglishCity
+        ? `${city} ke creators aur businesses ke liye ${svc.label} sabse saste rate (${svc.rateHint}) par. PhonePe, Paytm & GPay UPI QR se bina password turant order karein.`
+        : `Order ${svc.label} in ${city} starting near ${svc.rateHint}. Safe password-free link delivery, instant UPI QR deposit & refill protection on Pyare SMM Panel.`;
+
+      pushUnique({
+        slug,
+        title: title.length <= 72 ? title : `${svc.short} in ${city} – Pyare SMM`,
+        metaDesc,
+        keywords: [
+          `${svc.kw} in ${city.toLowerCase()}`,
+          `${svc.category.toLowerCase()} smm panel ${city.toLowerCase()}`,
+          `${svc.label.toLowerCase()} india`,
+          "pyare smm panel"
+        ],
+        h1: useHinglishCity
+          ? `${city} Me ${svc.label} — Sabse Fast & Safe Website`
+          : `${svc.label} in ${city} — Fast & Affordable Growth`,
+        mainKeyword: `${svc.label} in ${city}`,
+        secondaryKeyword: `${svc.short} ${city}`,
+        focusTopic: `${city} ke influencers, local brands aur resellers ke liye ${svc.label}`,
+        category: svc.category,
+        introText: useHinglishCity
+          ? `${city} ke creators, local shops aur influencers ke liye Pyare SMM Panel par ${svc.label} wholesale INR rate (${svc.rateHint}) par uplabdh hai — 24/7 UPI QR aur bina password ke.`
+          : `Creators, boutiques, and digital agencies across ${city} use Pyare SMM Panel for fast ${svc.label} starting near ${svc.rateHint} with instant UPI deposits and live tracking.`,
+        isHinglish: useHinglishCity
+      }, MAX_LANDING_PAGES);
+    }
+  }
+
+  return combined.slice(0, MAX_LANDING_PAGES);
 }
 
 function configSafe(v: string) {
@@ -1550,88 +1901,287 @@ function configSafe(v: string) {
 
 export const landingPages: LandingPageConfig[] = buildExpandedLandingPages();
 
-// Helper to generate dynamic SEO text for each page with platform, English & Hinglish specialization
+export const landingPagesBySlug: Map<string, LandingPageConfig> = new Map(
+  landingPages.map((lp) => [lp.slug, lp])
+);
+
+export const landingPagesIndexBySlug: Map<string, number> = new Map(
+  landingPages.map((lp, idx) => [lp.slug, idx])
+);
+
+function hashSlug(slug: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < slug.length; i++) {
+    h ^= slug.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+// Helper to generate rich, accurate, and uniquely varied SEO text for every single one of the 10,000 pages
 export function generateLandingPageSEOContent(config: LandingPageConfig) {
   const cat = config.category || "Instagram";
-  const platformHighlights: Record<string, string> = {
-    Instagram: "Explore feed momentum, Reels watch loops, story visibility, and credible profile ratios",
-    YouTube: "high-retention watch curves, channel subscriber stability, Shorts velocity, and YPP readiness",
-    Facebook: "Page trust signals, Reels reach, in-stream video watch minutes, and active community engagement",
-    Telegram: "channel member credibility, fast post view counters, reaction ratios, and broadcast authority",
-    Twitter: "X timeline amplification, thread impressions, bookmark signals, and retweets momentum",
-    Resellers: "wholesale API pricing, automatic refund safety on cancelled orders, and 24/7 UPI wallet automation"
+  const slugLower = (config.slug || "").toLowerCase();
+  const h = hashSlug(slugLower);
+
+  const platformDetails: Record<string, {
+    angleEn: string;
+    angleHi: string;
+    linkExample: string;
+    safetyTipEn: string;
+    safetyTipHi: string;
+  }> = {
+    Instagram: {
+      angleEn: "Explore discovery velocity, Reels watch-loop retention, Story impressions, and strong follower credibility",
+      angleHi: "Explore reach, Reels watch loops, Story views aur clean follower ratio",
+      linkExample: "public Instagram profile URL or Reel link (e.g. instagram.com/username)",
+      safetyTipEn: "Always set your Instagram profile to Public before ordering so deliveries sync cleanly without rejections.",
+      safetyTipHi: "Order lagane se pehle apna Instagram account Public rakhein taaki link reject na ho aur delivery fast shuru ho."
+    },
+    YouTube: {
+      angleEn: "high-retention watch curves, stable subscriber counts, Shorts velocity, and YouTube Partner Program readiness",
+      angleHi: "high-retention watch minutes, non-drop subscriber stability aur Shorts Feed velocity",
+      linkExample: "public YouTube channel, video, or Shorts URL",
+      safetyTipEn: "For 4,000-hour watch time orders, use an original 15+ minute public video with embedding enabled.",
+      safetyTipHi: "Watch time orders ke liye kam se kam 15+ minute ki public video link daalen aur embedding ON rakhein."
+    },
+    Facebook: {
+      angleEn: "Page authority signals, Reels bonus momentum, 60k in-stream watch minutes, and active community engagement",
+      angleHi: "Facebook Page trust, Reels views, 60,000 watch minutes aur active post engagement",
+      linkExample: "public Facebook Page, Profile, Reel, or Video URL",
+      safetyTipEn: "Make sure follower button/post visibility is set to Public so likes, views, and page followers deliver properly.",
+      safetyTipHi: "Apne Facebook Page ya post ki privacy Public rakhein taaki followers aur watch minutes bina ruke pure hon."
+    },
+    WhatsApp: {
+      angleEn: "WhatsApp Channel trust signals, instant emoji reactions, and rapid subscriber credibility via public channel links",
+      angleHi: "WhatsApp Channel subscriber count, emoji reactions aur channel updates par active trust",
+      linkExample: "public WhatsApp Channel invite link (whatsapp.com/channel/...)",
+      safetyTipEn: "No admin rights or personal phone number sharing is needed—only your public WhatsApp Channel invite link.",
+      safetyTipHi: "Isme kisi admin access ya personal mobile number ki zaroorat nahi hoti — sirf public WhatsApp Channel link kaafi hai."
+    },
+    Telegram: {
+      angleEn: "channel member social proof, automatic post view counters, emoji reactions, and broadcast authority",
+      angleHi: "Telegram channel members, post views, reactions aur poll engagement",
+      linkExample: "public Telegram channel/group or post link (t.me/...)",
+      safetyTipEn: "Use a public t.me username link for channel/group members and post URLs—never share admin permissions.",
+      safetyTipHi: "Channel ya group link ko Public rakhein aur kabhi bhi kisi bot ya website ko admin access na dein."
+    },
+    Twitter: {
+      angleEn: "X timeline amplification, thread impressions, bookmark signals, and repost velocity",
+      angleHi: "X (Twitter) profile authority, tweet impressions, bookmarks aur retweets momentum",
+      linkExample: "public X profile URL or specific post/tweet link",
+      safetyTipEn: "Keep your X (Twitter) account unprotected (public) until the full follower, like, or retweet order completes.",
+      safetyTipHi: "Order complete hone tak apna X (Twitter) account Protect mode se hata kar Public rakhein."
+    },
+    TikTok: {
+      angleEn: "For You Page (FYP) completion loops, share/save signals, and rapid 1k-Live follower milestones",
+      angleHi: "TikTok FYP video reach, favorites/saves aur 1k Live follower milestone",
+      linkExample: "public TikTok username URL or video link",
+      safetyTipEn: "Verify your TikTok account is public and avoid changing your username while an order is in progress.",
+      safetyTipHi: "Order chalte waqt apna TikTok username change na karein aur account ko Public rakhein."
+    },
+    Resellers: {
+      angleEn: "wholesale INR provider margins, 0-5 minute execution, automated balance refunds, and 24/7 UPI deposits",
+      angleHi: "wholesale direct margin, automated tracking, 24/7 UPI QR aur auto-refund security",
+      linkExample: "client's public social media profile or post URL",
+      safetyTipEn: "Check minimum/maximum quantities and refill badges inside Service Details before launching bulk client orders.",
+      safetyTipHi: "Client ka bulk order lagane se pehle Service Details me min/max limit aur Refill rule zaroor check karein."
+    }
   };
 
-  const catAngle = platformHighlights[cat] || "high-retention social media growth, rapid start times, and transparent live order status";
+  const pd = platformDetails[cat] || {
+    angleEn: "rapid initial engagement signals, credible follower counts, and transparent order tracking",
+    angleHi: "fast initial engagement, strong profile social proof aur transparent live order status",
+    linkExample: `public ${cat} profile or post link`,
+    safetyTipEn: `Keep your ${cat} profile or content set to Public while your order is active so delivery finishes cleanly.`,
+    safetyTipHi: `Order complete hone tak apna ${cat} profile ya post Public rakhein taaki delivery bina rukawat puri ho.`
+  };
+
+  const intentNoteHi = slugLower.includes("10") || slugLower.includes("sasta") || slugLower.includes("cheap")
+    ? "Chhote budget wale creators bhi sirf ₹10 UPI QR se shuru karke quality test kar sakte hain."
+    : slugLower.includes("bina-password") || slugLower.includes("safe") || slugLower.includes("no-password")
+      ? "Kisi bhi risky login app ya password ki zaroorat nahi — 100% link-based order security milti hai."
+      : slugLower.includes("monetiz") || slugLower.includes("watch") || slugLower.includes("60k")
+        ? "Monetization criteria aur brand credibility tezi se achieve karne ke liye high-retention routes use kiye jaate hain."
+        : slugLower.includes("reseller") || slugLower.includes("api") || slugLower.includes("kamai")
+          ? "Resellers aur agencies wholesale rates par client orders lagakar high profit margin kama sakte hain."
+          : `Har order me ${pd.safetyTipHi}`;
+
+  const intentNoteEn = slugLower.includes("10") || slugLower.includes("cheap") || slugLower.includes("low-cost")
+    ? "Even first-time buyers can start with tiny UPI deposits from ₹10 and verify delivery speed firsthand."
+    : slugLower.includes("password") || slugLower.includes("safe")
+      ? "Zero password or OTP access is ever requested—your account credentials stay completely private."
+      : slugLower.includes("monetiz") || slugLower.includes("watch") || slugLower.includes("60k")
+        ? "Built to support creator eligibility thresholds and sponsor-ready analytics cleanly."
+        : slugLower.includes("reseller") || slugLower.includes("api")
+          ? "Agencies benefit from direct wholesale margins, fast status sync, and automated refund protection."
+          : pd.safetyTipEn;
 
   if (config.isHinglish) {
+    const s1Titles = [
+      `${config.mainKeyword} — Step-by-Step Safe Tarika`,
+      `${config.mainKeyword} Se Fast ${cat} Growth Kaise Karein`,
+      `${config.mainKeyword}: Sasta Aur Bharosemand Upay`,
+      `${config.mainKeyword} — Naye Creators Ke Liye Complete Guide`,
+      `${config.mainKeyword} Bina Kisi Risk Ke Kaise Kaam Karta Hai`,
+      `${config.mainKeyword} — 2026 Ka Sabse Aasaan Tarika`
+    ];
+    const s2Titles = [
+      `${cat} Growth Ke Liye Pyare SMM Panel Kyun Best Hai?`,
+      `UPI QR Payment, Refill Aur Auto-Refund Ke Fayde`,
+      `Fake Apps Vs Pyare SMM Panel — Asli Fark Samjhein`,
+      `Paytm, PhonePe & GPay Se ${config.secondaryKeyword} Order Guide`,
+      `${cat} Algorithm Aur Safe Delivery Rules`,
+      `24x7 Wholesale Support & Live Order Tracking`
+    ];
+    const s1Bodies = [
+      `Aaj ${cat} par har creator aage badhna chahta hai, lekin kam numbers dekhkar naye viewers aur algorithm dono content ko ignore kar dete hain. ${config.mainKeyword} aapko ${pd.angleHi} ke saath shuruati momentum deta hai. Bas apni ${pd.linkExample} paste karein aur minutes me live progress dekhen. ${intentNoteHi}`,
+      `Agar aap ${config.mainKeyword} dhoondh rahe hain, to sabse zaroori baat hai account safety aur real-looking speed. Pyare SMM Panel par ${config.secondaryKeyword} bina kisi password ya OTP ke deliver hota hai, jisse aapki ${cat} ID hamesha safe rehti hai. ${intentNoteHi}`,
+      `Naye aur growing ${cat} pages par social proof banana ab bahut aasaan hai. ${config.mainKeyword} ke zariye aap ${config.focusTopic} bina middleman ko double paise diye hasil kar sakte hain. Sirf ${pd.linkExample} daalna hota hai aur order auto-queue ho jaata hai. ${intentNoteHi}`,
+      `Voice search aur Google par log roz puchte hain ki ${config.mainKeyword} ka sabse safe rasta kya hai. Answer simple hai: coin-earning ya password mangne wali apps se door rahein aur direct Indian wholesale website se ${config.secondaryKeyword} lein. ${intentNoteHi}`,
+      `${cat} par strong reach banane ke liye content ke saath initial engagement signals bhi matter karte hain. ${config.mainKeyword} aapke channel ya profile ko ${pd.angleHi} me madad karta hai taaki organic audience bhi naturally attract ho. ${intentNoteHi}`,
+      `Chahe aap personal creator hon, business page chala rahe hon ya agency client handle kar rahe hon—${config.mainKeyword} par aapko clean ${config.secondaryKeyword} wholesale INR pricing par milta hai. ${intentNoteHi}`
+    ];
+    const s2Bodies = [
+      `Pyare SMM Panel par aap Paytm, PhonePe, Google Pay ya FamPay se 24 ghante QR scan karke turant balance add kar sakte hain. Eligible Likes aur Followers par 24 ghante ke cooldown ke baad Orders page me seedha Refill button milta hai, aur agar koi order cancel hota hai to paisa turant wallet me auto-refund ho jaata hai.`,
+      `Zyadatar fake websites aapse login maangti hain ya payment ke baad order atak jaata hai. Yahan har order ka live status (Pending, In Progress, Completed, Partial ya Cancelled auto-refund) dikhta hai. Koi sawal ho to page ke sabse upar diye WhatsApp (7859002927) par seedha message bhi kar sakte hain.`,
+      `${cat} par best result paane ke liye hamesha ${pd.safetyTipHi} Upar diye Order panel me Category aur Service select karte hi aapko min/max quantity aur exact INR charge pehle hi saaf dikh jaata hai—koi hidden charge nahi hota.`,
+      `Chhote creators se lekar bade resellers tak sabhi isliye Pyare SMM Panel pasand karte hain kyunki yahan ₹10 ke chhote UPI top-up se bhi kaam shuru ho jaata hai. Order place karne ke 0–5 minute me processing start hoti hai aur multiple tiers apni pasand ke rate ke hisab se chune ja sakte hain.`,
+      `Automatic QR verification ki wajah se aapko din ho ya raat, kisi admin ke online aane ka wait nahi karna padta. Payment verify hote hi wallet balance update hota hai aur aap turant ${config.secondaryKeyword} order kar sakte hain.`,
+      `Agar aap pehli baar SMM website use kar rahe hain to upar hi login card, service selector aur Total Charge ek hi screen me diya gaya hai. Bina kisi jhanjhat ke ${pd.linkExample} paste karke apna pehla order 30 second me lagayen.`
+    ];
+
+    const faqPool = [
+      {
+        q: `Kya ${config.mainKeyword} me ${cat} ka password ya OTP dena padta hai?`,
+        a: `Bilkul nahi! Pyare SMM Panel par kabhi password ya OTP nahi maanga jaata. Aapko sirf apni ${pd.linkExample} paste karni hoti hai.`
+      },
+      {
+        q: `Order lagane ke kitni der baad ${config.secondaryKeyword} badhna shuru hota hai?`,
+        a: `Zyadatar orders 0 se 5 minute ke andar start ho jaate hain. Aap Orders tab me live status aur auto-refund updates check kar sakte hain.`
+      },
+      {
+        q: `Payment kaise karein — kya PhonePe, Paytm, GPay aur FamPay chalta hai?`,
+        a: `Haan! Add Funds me QR scan karke aap Paytm, PhonePe, Google Pay, FamPay ya kisi bhi Indian UPI app se 24/7 turant balance add kar sakte hain.`
+      },
+      {
+        q: `Agar drop aaye ya order cancel ho jaye to kya hoga?`,
+        a: `Eligible Likes aur Followers par 24 ghante baad sidha Refill button milta hai. Aur agar server se order cancel hota hai to paise automatically wallet me wapas aa jaate hain.`
+      },
+      {
+        q: `Kya order lagane se pehle ${cat} account Public rakhna zaroori hai?`,
+        a: `Haan, ${pd.safetyTipHi}`
+      },
+      {
+        q: `Agar mujhe website samajh na aaye to madad kahan milegi?`,
+        a: `Page ke sabse upar WhatsApp Message Only (7859002927) ka button diya gaya hai — click karke aap seedha help le sakte hain.`
+      }
+    ];
+
+    const selectedFaqs = [
+      faqPool[0],
+      faqPool[1 + (h % 2)],
+      faqPool[3],
+      faqPool[4 + (h % 2)]
+    ];
+
     return {
       ...config,
-      section1_title: `${config.mainKeyword} — Step-by-Step Safe Tarika`,
-      section1_text: `Aaj ke time me ${cat} par competition bahut zyada hai. Jab tak shuruat me achhe followers, likes ya views nahi dikhte, tab tak naye log aur algorithm dono aapke content par dhyan nahi dete. Pyare SMM Panel ki ${config.mainKeyword} service aapke ${cat} account ko safe aur fast boost deti hai—bina kisi password ya risky app ke. Bas apna public link daalen aur minutes me result dekhen.`,
-
-      section2_title: `${cat} Growth Ke Liye Pyare SMM Panel Kyun Best Hai?`,
-      section2_text: `India me zyadatar apps aapse login password maangti hain jisse ID ban ya hack hone ka khatra rehta hai. Pyare SMM Panel par aap 100% bina password ke ${config.secondaryKeyword} order kar sakte hain. PhonePe, Paytm, GPay ya UPI QR se 24 ghante auto add-fund hota hai, eligible Likes aur Followers par 1-click Refill button milta hai, aur order cancel hone par paisa turant wallet me wapas refund ho jaata hai.`,
-
-      faq: [
-        {
-          q: `Kya ${config.mainKeyword} me ${cat} ka password dena padta hai?`,
-          a: `Bilkul nahi! Hum kabhi bhi password ya OTP nahi maangte. Aapko sirf apni public ${cat} profile, video, reel ya channel ka link paste karna hota hai.`
-        },
-        {
-          q: `Order lagane ke kitni der baad ${config.secondaryKeyword} badhna shuru hota hai?`,
-          a: `Zyadatar orders 0 se 5 minute ke andar start ho jaate hain. Aap apne Orders page me live status (Pending, In Progress, Completed, ya Cancelled auto-refund) dekh sakte hain.`
-        },
-        {
-          q: `Payment kaise karna hota hai — kya Paytm, PhonePe ya GPay chalta hai?`,
-          a: `Haan! Aap Add Funds me jaakar Paytm, PhonePe, Google Pay ya kisi bhi UPI app se QR scan karke turant wallet balance add kar sakte hain.`
-        },
-        {
-          q: `Agar kuch followers/likes drop hon ya order cancel ho to kya hoga?`,
-          a: `Likes aur Followers ke eligible orders me 24 ghante ke cooldown ke baad sidha Refill button milta hai. Aur agar provider kisi order ko cancel karta hai to aapke paise automatically wallet me wapas aa jaate hain.`
-        }
-      ],
+      section1_title: s1Titles[h % s1Titles.length],
+      section1_text: s1Bodies[h % s1Bodies.length],
+      section2_title: s2Titles[(h >> 3) % s2Titles.length],
+      section2_text: s2Bodies[(h >> 3) % s2Bodies.length],
+      faq: selectedFaqs,
       features: [
-        { title: "Bina Password 100% Safe", desc: "Sirf public link se kaam hota hai — Instagram, YouTube ya Facebook ID ko zero risk." },
-        { title: "Auto UPI & QR Add Fund", desc: "Paytm, PhonePe, GPay ya FamPay se 24 ghante turant wallet load karein." },
-        { title: "1-Click Refill & Auto Refund", desc: "Eligible Likes/Followers par Refill button aur cancel hone par automatic paisa wapas." },
-        { title: "Sabse Sasta Wholesale Rate", desc: "Direct wholesale provider pricing ₹1/1k ke aas-paas se shuru aur WhatsApp support." }
+        { title: "Bina Password 100% Safe", desc: `Sirf ${cat} public link se delivery — zero login risk.` },
+        { title: "Auto UPI & QR Add Fund", desc: "Paytm, PhonePe, GPay ya FamPay se 24/7 instant balance." },
+        { title: "1-Click Refill & Auto Refund", desc: "Eligible orders par Refill button aur cancel par auto-refund." },
+        { title: "Direct Wholesale Rates", desc: "Sasta INR rate, live order tracking aur WhatsApp support." }
       ]
     };
   }
 
+  const e1Titles = [
+    `How ${config.mainKeyword} Accelerates ${cat} Growth`,
+    `Why ${config.mainKeyword} Matters for ${cat} Visibility in 2026`,
+    `Safe & Password-Free ${config.mainKeyword} Strategy`,
+    `Scaling ${cat} Credibility with ${config.mainKeyword}`,
+    `Inside Our Automated ${config.mainKeyword} Network`,
+    `Creator & Agency Playbook for ${config.mainKeyword}`
+  ];
+  const e2Titles = [
+    `Instant UPI QR Deposits, Refills & Auto-Refund Protection`,
+    `Why Marketers Prefer Direct Indian Wholesale ${cat} Servers`,
+    `How Public-Link Ordering Keeps Every ${cat} Profile Safe`,
+    `Transparent Live Order Tracking & Reseller Benefits`,
+    `Choosing the Right ${cat} Service Tier for Best Retention`,
+    `Fast 24/7 Execution Without Middleman Markups`
+  ];
+  const e1Bodies = [
+    `Standing out on ${cat} requires early momentum—algorithms reward content and profiles that show active social proof quickly. Pyare SMM Panel's ${config.mainKeyword} node focuses on ${pd.angleEn}. Submit your ${pd.linkExample}, select your preferred package tier, and watch delivery start within minutes. ${intentNoteEn}`,
+    `Whether you are launching a fresh ${cat} presence or scaling an established brand, ${config.mainKeyword} helps turn casual profile visitors into engaged followers. By pairing ${config.secondaryKeyword} with ${config.focusTopic}, you build immediate credibility without exposing account logins. ${intentNoteEn}`,
+    `High middleman markups eat into creator and agency budgets. Through ${config.mainKeyword}, Pyare SMM Panel connects you directly to wholesale ${cat} servers in INR. Every order includes live status tracking, clear min/max bounds, and automated balance protection. ${intentNoteEn}`,
+    `Looking for reliable ${config.mainKeyword} without risky third-party apps? Our browser-based panel works directly from Chrome or Safari using only your ${pd.linkExample}. Pair consistent posting with ${config.secondaryKeyword} to unlock stronger organic discovery. ${intentNoteEn}`,
+    `In 2026, smart ${cat} growth balances steady pacing with dependable retention. ${config.mainKeyword} gives creators, boutiques, musicians, and resellers direct access to ${pd.angleEn} at wholesale Indian pricing. ${intentNoteEn}`,
+    `Don't let zero initial engagement stall great content. With ${config.mainKeyword}, you choose exact quantities, preview the total INR charge upfront, and initiate ${config.secondaryKeyword} delivery safely in under 30 seconds. ${intentNoteEn}`
+  ];
+  const e2Bodies = [
+    `Pyare SMM Panel supports 24/7 automated UPI & QR top-ups via Paytm, PhonePe, Google Pay, and FamPay—so you never struggle with failed international cards. Eligible Likes and Followers orders feature a 1-click Refill button in your Orders tab after cooldown, and any cancelled order triggers an instant wallet refund.`,
+    `Before placing your order, keep one golden rule in mind: ${pd.safetyTipEn} Once submitted, our system syncs live progress (Pending, In Progress, Completed, Partial, or Cancelled auto-refund) directly inside your dashboard.`,
+    `From ₹10 micro-tests for first-time creators to 10,000+ bulk agency campaigns, every ${cat} service on our panel shows transparent per-1,000 pricing upfront. Need guidance? Use the WhatsApp support bar at the top of the page anytime.`,
+    `Traditional reseller panels force manual payment approvals and slow ticket queues. Our automated QR settlement credits your wallet in seconds and dispatches ${config.secondaryKeyword} orders around the clock.`,
+    `Compare speed, retention, and rate per 1,000 right inside the live order card above. Because we strip away middleman fees, Indian creators and SMM resellers consistently save up to 70% compared to retail panels.`,
+    `Your account security always comes first: we never ask for ${cat} passwords, cookies, or admin permissions. Every campaign runs strictly via your ${pd.linkExample} with automatic balance protection.`
+  ];
+
+  const faqPoolEn = [
+    {
+      q: `Is ${config.mainKeyword} safe without sharing my ${cat} password?`,
+      a: `Yes, 100% safe. Pyare SMM Panel never asks for passwords or OTPs—you only enter your ${pd.linkExample}.`
+    },
+    {
+      q: `How quickly does ${config.secondaryKeyword} begin after checkout?`,
+      a: `Most orders enter processing within 0 to 5 minutes. Track live Pending, In Progress, and Completed updates in your Orders tab.`
+    },
+    {
+      q: `Which payment apps work for adding wallet funds in India?`,
+      a: `You can add funds 24/7 via PhonePe, Paytm, Google Pay, FamPay, or any UPI QR app with instant balance updates.`
+    },
+    {
+      q: `What happens if an order drops or is cancelled by the server?`,
+      a: `Eligible Likes and Followers orders include a 1-click Refill button after the 24h cooldown, and cancelled orders are auto-refunded immediately.`
+    },
+    {
+      q: `Are there any special requirements before ordering for ${cat}?`,
+      a: pd.safetyTipEn
+    },
+    {
+      q: `Can I test a small order before placing bulk agency campaigns?`,
+      a: `Yes! Minimum quantities and micro UPI deposits make it easy to test delivery speed and quality before scaling up.`
+    }
+  ];
+
+  const selectedFaqsEn = [
+    faqPoolEn[0],
+    faqPoolEn[1 + (h % 2)],
+    faqPoolEn[3],
+    faqPoolEn[4 + (h % 2)]
+  ];
+
   return {
     ...config,
-    section1_title: `How ${config.mainKeyword} Accelerates ${cat} Growth`,
-    section1_text: `Standing out on ${cat} takes more than great uploads—early engagement signals decide whether algorithms push your content to new audiences. Pyare SMM Panel's ${config.mainKeyword} system is tuned for ${catAngle}. By combining ${config.secondaryKeyword} with ${config.focusTopic}, creators, marketers, and agencies gain immediate social proof while keeping accounts completely safe and password-free.`,
-
-    section2_title: `Why Marketers Choose Our ${cat} Wholesale Network`,
-    section2_text: `With ${config.mainKeyword}, you buy directly from an automated Indian wholesale infrastructure instead of paying inflated middleman fees. Fund your wallet anytime in seconds via PhonePe, Google Pay, or Paytm UPI QR, submit your public ${cat} link, and watch live delivery start within minutes. Eligible Likes and Followers packages also include a 1-click Refill button in your Orders tab, plus automatic wallet refunds if any provider order cancels.`,
-
-    faq: [
-      {
-        q: `Is ${config.mainKeyword} safe without sharing my ${cat} password?`,
-        a: `Yes, 100% safe. Pyare SMM Panel never asks for passwords or OTPs. You only paste your public ${cat} post, channel, or profile link when placing an order.`
-      },
-      {
-        q: `How fast does ${config.secondaryKeyword} start after placing an order?`,
-        a: `Most orders begin processing within 0 to 5 minutes after submission. You can track Pending, In Progress, Partial, Cancelled (auto-refunded), and Completed updates directly in your dashboard.`
-      },
-      {
-        q: `Can I pay using UPI, PhonePe, Paytm, or Google Pay?`,
-        a: `Yes! Our Indian SMM Panel supports automated 24/7 UPI & QR wallet deposits in INR so you can top up even small amounts and place orders anytime without waiting.`
-      },
-      {
-        q: `What happens if an order drops or gets cancelled?`,
-        a: `Eligible Likes and Followers orders come with a convenient Refill button directly in your order history once the refill cooldown window is met. If any order is cancelled by the server, your balance is refunded automatically.`
-      }
-    ],
+    section1_title: e1Titles[h % e1Titles.length],
+    section1_text: e1Bodies[h % e1Bodies.length],
+    section2_title: e2Titles[(h >> 3) % e2Titles.length],
+    section2_text: e2Bodies[(h >> 3) % e2Bodies.length],
+    faq: selectedFaqsEn,
     features: [
-      { title: "Direct Wholesale INR Rates", desc: "Save up to 70% with low minimum quantities and transparent per-1,000 pricing." },
-      { title: "Instant UPI & QR Auto-Load", desc: "Add funds 24/7 with Paytm, PhonePe, or Google Pay QR and start ordering immediately." },
-      { title: "Refill & Auto-Refund Safety", desc: "1-click Refill support on eligible services plus automatic balance refunds on cancellations." },
-      { title: "Live Order Status Tracking", desc: "Real-time dashboard updates and helpful WhatsApp support whenever you need assistance." }
+      { title: "Direct Wholesale INR Rates", desc: "Transparent per-1,000 rates with zero hidden fees." },
+      { title: "Instant UPI & QR Auto-Load", desc: "24/7 Paytm, PhonePe, GPay & FamPay QR wallet deposits." },
+      { title: "Refill & Auto-Refund Safety", desc: "1-click Refill on eligible services + instant refund on cancel." },
+      { title: "Password-Free Account Safety", desc: `Works strictly via your ${cat} public URL with live status sync.` }
     ]
   };
 }
+
 

@@ -40,8 +40,10 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
       Instagram: 0,
       YouTube: 0,
       Facebook: 0,
+      WhatsApp: 0,
       Telegram: 0,
       Twitter: 0,
+      TikTok: 0,
       Other: 0
     };
     for (const lp of landingPages) {
@@ -60,7 +62,7 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
       .filter((lp) => {
         if (categoryFilter !== "All") {
           if (categoryFilter === "Other") {
-            if (["Instagram", "YouTube", "Facebook", "Telegram", "Twitter"].includes(lp.category)) return false;
+            if (["Instagram", "YouTube", "Facebook", "WhatsApp", "Telegram", "Twitter", "TikTok"].includes(lp.category)) return false;
           } else if (lp.category !== categoryFilter) {
             return false;
           }
@@ -114,41 +116,53 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
   return (
     <div className="space-y-6">
       {/* Top KPI Summary (0 DB reads) */}
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
-        <Card className="border-none shadow-sm bg-slate-900 text-white col-span-2 md:col-span-1">
-          <CardContent className="p-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+        <Card className="border-none shadow-sm bg-slate-900 text-white col-span-2 sm:col-span-1">
+          <CardContent className="p-3.5">
             <p className="text-[11px] text-slate-300 font-semibold">Total Live Pages</p>
-            <p className="text-2xl font-black mt-1">{landingPages.length}</p>
+            <p className="text-2xl font-black mt-1 tabular-nums">{landingPages.length.toLocaleString()}</p>
           </CardContent>
         </Card>
         <Card className="border-none shadow-sm bg-pink-50">
-          <CardContent className="p-4">
+          <CardContent className="p-3.5">
             <p className="text-[11px] text-pink-700 font-semibold">Instagram</p>
-            <p className="text-xl font-black text-pink-950 mt-1">{categoryCounts.Instagram}</p>
+            <p className="text-xl font-black text-pink-950 mt-1 tabular-nums">{categoryCounts.Instagram.toLocaleString()}</p>
           </CardContent>
         </Card>
         <Card className="border-none shadow-sm bg-red-50">
-          <CardContent className="p-4">
+          <CardContent className="p-3.5">
             <p className="text-[11px] text-red-700 font-semibold">YouTube</p>
-            <p className="text-xl font-black text-red-950 mt-1">{categoryCounts.YouTube}</p>
+            <p className="text-xl font-black text-red-950 mt-1 tabular-nums">{categoryCounts.YouTube.toLocaleString()}</p>
           </CardContent>
         </Card>
         <Card className="border-none shadow-sm bg-blue-50">
-          <CardContent className="p-4">
+          <CardContent className="p-3.5">
             <p className="text-[11px] text-blue-700 font-semibold">Facebook</p>
-            <p className="text-xl font-black text-blue-950 mt-1">{categoryCounts.Facebook}</p>
-          </CardContent>
-        </Card>
-        <Card className="border-none shadow-sm bg-sky-50">
-          <CardContent className="p-4">
-            <p className="text-[11px] text-sky-700 font-semibold">Telegram</p>
-            <p className="text-xl font-black text-sky-950 mt-1">{categoryCounts.Telegram}</p>
+            <p className="text-xl font-black text-blue-950 mt-1 tabular-nums">{categoryCounts.Facebook.toLocaleString()}</p>
           </CardContent>
         </Card>
         <Card className="border-none shadow-sm bg-emerald-50">
-          <CardContent className="p-4">
-            <p className="text-[11px] text-emerald-700 font-semibold">Twitter (X) &amp; Cities</p>
-            <p className="text-xl font-black text-emerald-950 mt-1">{categoryCounts.Twitter + categoryCounts.Other}</p>
+          <CardContent className="p-3.5">
+            <p className="text-[11px] text-emerald-700 font-semibold">WhatsApp</p>
+            <p className="text-xl font-black text-emerald-950 mt-1 tabular-nums">{categoryCounts.WhatsApp.toLocaleString()}</p>
+          </CardContent>
+        </Card>
+        <Card className="border-none shadow-sm bg-sky-50">
+          <CardContent className="p-3.5">
+            <p className="text-[11px] text-sky-700 font-semibold">Telegram</p>
+            <p className="text-xl font-black text-sky-950 mt-1 tabular-nums">{categoryCounts.Telegram.toLocaleString()}</p>
+          </CardContent>
+        </Card>
+        <Card className="border-none shadow-sm bg-slate-100">
+          <CardContent className="p-3.5">
+            <p className="text-[11px] text-slate-700 font-semibold">Twitter (X)</p>
+            <p className="text-xl font-black text-slate-900 mt-1 tabular-nums">{categoryCounts.Twitter.toLocaleString()}</p>
+          </CardContent>
+        </Card>
+        <Card className="border-none shadow-sm bg-amber-50">
+          <CardContent className="p-3.5">
+            <p className="text-[11px] text-amber-800 font-semibold">TikTok &amp; Other</p>
+            <p className="text-xl font-black text-amber-950 mt-1 tabular-nums">{(categoryCounts.TikTok + categoryCounts.Other).toLocaleString()}</p>
           </CardContent>
         </Card>
       </div>
@@ -283,7 +297,7 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
             </div>
           </div>
           <div className="flex flex-wrap gap-1.5 pt-2">
-            {["All", "Instagram", "YouTube", "Facebook", "Telegram", "Twitter", "Other"].map((cat) => (
+            {["All", "Instagram", "YouTube", "Facebook", "WhatsApp", "Telegram", "Twitter", "TikTok", "Other"].map((cat) => (
               <button
                 key={cat}
                 type="button"
