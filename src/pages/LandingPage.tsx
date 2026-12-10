@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { landingPages, generateLandingPageSEOContent } from "@/data/landingPages";
+import { toast } from "sonner";
+import { auth, googleProvider } from "@/lib/firebase";
+import { signInWithPopup } from "firebase/auth";
+import { useAuth } from "@/context/AuthContext";
+import pLogo from "@/assets/images/p_logo_icon_1788523129432.jpg";
+import Courses from "@/pages/Courses";
 import { 
   CheckCircle, 
   ShieldCheck, 
@@ -12,18 +18,38 @@ import {
   Users, 
   Heart, 
   Play,
-  CreditCard
+  CreditCard,
+  Loader2
 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
 export default function LandingPage() {
   const { slug } = useParams<{ slug: string }>();
+  const { user, loading: authLoading } = useAuth();
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [pageConfig, setPageConfig] = useState<any>(null);
   // Interactive Pricing Simulator (Strictly Client-side, no DB reads/writes!)
   const [simQuantity, setSimQuantity] = useState(1000);
   const [dirCategory, setDirCategory] = useState<string>("Recommended");
   const [dirLimit, setDirLimit] = useState<number>(25);
+
+  const handleGoogleLogin = async () => {
+    setIsLoggingIn(true);
+    try {
+      await signInWithPopup(auth, googleProvider);
+      toast.success("Logged in successfully! Now you can place your order below.");
+    } catch (error: any) {
+      console.error("Landing login error:", error);
+      if (error.code === "auth/popup-blocked") {
+        toast.error("Popup blocked by browser. Please allow popups for this site.");
+      } else {
+        toast.error(error.message || "Failed to sign in with Google");
+      }
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
 
   const isMobileUa =
     typeof navigator !== "undefined" &&
@@ -169,70 +195,119 @@ export default function LandingPage() {
   };
 
   return (
-    <div id="seo-landing-root" className="bg-white min-h-screen text-gray-800 selection:bg-primary/20">
-      
-      {/* 1. HERO SECTION */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-primary/20 text-white pt-7 pb-16 sm:pt-9 sm:pb-20 px-4 rounded-3xl mb-12 shadow-xl border border-slate-800">
+    <div id="seo-landing-root" className="min-h-screen text-gray-800 selection:bg-primary/20 space-y-10">
+
+      {/* 1. TOP LIVE WEBSITE PANEL (WhatsApp Bar + Direct Login when logged out, Full New Order Panel when logged in) */}
+      <section className="max-w-xl mx-auto space-y-4">
+        {/* Top WhatsApp Support Bar */}
+        <div className="flex justify-center">
+          <a
+            href={whatsappDirectUrl}
+            target={isMobileUa ? undefined : "_blank"}
+            rel={isMobileUa ? undefined : "noopener noreferrer"}
+            aria-label="WhatsApp message only at 7859002927"
+            className="group inline-flex items-center justify-between gap-2.5 sm:gap-3.5 px-3 sm:px-4 py-2 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-emerald-500/35 transition-colors text-left shadow-sm max-w-full"
+          >
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#25D366] text-white flex items-center justify-center shrink-0 shadow-sm">
+              <svg viewBox="0 0 24 24" className="w-4.5 h-4.5 sm:w-5 sm:h-5 fill-current" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
+              </svg>
+            </span>
+            <span className="flex flex-col leading-tight">
+              <span className="text-[10px] sm:text-[11px] font-medium text-emerald-300 whitespace-nowrap">
+                WhatsApp Message Only
+              </span>
+              <span className="text-sm sm:text-base font-extrabold text-white tracking-wide tabular-nums whitespace-nowrap">
+                7859002927
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold text-slate-950 bg-[#25D366] group-hover:bg-emerald-400 px-2.5 sm:px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap shrink-0">
+              Message <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+            </span>
+          </a>
+        </div>
+
+        {/* Live Website Experience: Full Order Panel when logged in, Direct Google Login when logged out */}
+        {!authLoading && user ? (
+          <Courses preserveDocumentTitle={true} />
+        ) : (
+          <div className="w-full max-w-md mx-auto pt-1 pb-2">
+            <Card className="border border-gray-100 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.08)] bg-white rounded-[2.5rem]">
+              <CardHeader className="p-7 pt-8 text-center space-y-4 flex flex-col items-center">
+                <div className="w-18 h-18 rounded-2xl overflow-hidden shadow-lg border-2 border-white bg-slate-950 flex items-center justify-center">
+                  <img
+                    src={pLogo}
+                    alt="Pyare SMM Panel"
+                    className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = "/logo.png";
+                    }}
+                  />
+                </div>
+                <CardTitle className="text-2xl font-bold tracking-tight text-gray-900">
+                  Welcome Back
+                </CardTitle>
+                <CardDescription className="text-gray-500 font-medium text-xs sm:text-sm">
+                  Continue with Google to access {pageConfig.mainKeyword} &amp; instant UPI panel.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="p-7 pt-0 space-y-5">
+                <div className="py-1">
+                  <Button
+                    variant="outline"
+                    type="button"
+                    className="w-full h-14 rounded-2xl border-2 border-gray-200 hover:border-primary/25 hover:bg-primary/5 transition-all duration-200 flex items-center justify-center gap-3 group shadow-sm active:scale-95 bg-white"
+                    onClick={handleGoogleLogin}
+                    disabled={isLoggingIn || authLoading}
+                  >
+                    {isLoggingIn ? (
+                      <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                    ) : (
+                      <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+                        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+                        <path d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.08H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.92l2.85-2.22c-.22-.67-.35-1.37-.35-2.1z" fill="#FBBC05" />
+                        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.08l3.66 2.84c.87-2.6 3.3-4.54 6.16-4.54z" fill="#EA4335" />
+                      </svg>
+                    )}
+                    <span className="text-base font-bold text-gray-700 group-hover:text-primary transition-colors">
+                      {isLoggingIn ? "Connecting..." : "Continue with Google"}
+                    </span>
+                  </Button>
+                </div>
+
+                <p className="text-center text-[11px] text-gray-400 font-medium px-2">
+                  By continuing, you agree to our Terms of Service and Privacy Policy. All logins are safely routed through secure SSL.
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+      </section>
+
+      {/* 2. SEO HERO & FULL LANDING PAGE ARTICLE CONTENT BELOW */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-primary/20 text-white py-12 px-5 rounded-3xl shadow-xl border border-slate-800">
         <div className="absolute top-0 right-0 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-0 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="max-w-4xl mx-auto text-center relative z-10 space-y-5">
-          {/* Top WhatsApp Support Bar */}
-          <div className="flex justify-center">
-            <a
-              href={whatsappDirectUrl}
-              target={isMobileUa ? undefined : "_blank"}
-              rel={isMobileUa ? undefined : "noopener noreferrer"}
-              aria-label="WhatsApp message only at 7859002927"
-              className="group inline-flex items-center justify-between gap-2.5 sm:gap-3.5 px-3 sm:px-4 py-2 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-emerald-500/35 transition-colors text-left shadow-sm max-w-full"
-            >
-              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#25D366] text-white flex items-center justify-center shrink-0 shadow-sm">
-                <svg viewBox="0 0 24 24" className="w-4.5 h-4.5 sm:w-5 sm:h-5 fill-current" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                  <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
-                </svg>
-              </span>
-              <span className="flex flex-col leading-tight">
-                <span className="text-[10px] sm:text-[11px] font-medium text-emerald-300 whitespace-nowrap">
-                  WhatsApp Message Only
-                </span>
-                <span className="text-sm sm:text-base font-extrabold text-white tracking-wide tabular-nums whitespace-nowrap">
-                  7859002927
-                </span>
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold text-slate-950 bg-[#25D366] group-hover:bg-emerald-400 px-2.5 sm:px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap shrink-0">
-                Message <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-              </span>
-            </a>
-          </div>
-
-          <p className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-primary tracking-wide pt-1">
+          <p className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-primary tracking-wide">
             <Zap className="w-3.5 h-3.5 fill-primary shrink-0" />
             <span>Verified Original SMM Services · {pageConfig.category}</span>
           </p>
           
-          <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white leading-tight text-balance max-w-3xl mx-auto">
+          <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight text-balance max-w-3xl mx-auto">
             {pageConfig.h1}
           </h1>
 
-          <p className="text-sm sm:text-lg text-slate-300 font-medium max-w-2xl mx-auto leading-relaxed">
+          <p className="text-sm sm:text-base text-slate-300 font-medium max-w-2xl mx-auto leading-relaxed">
             {pageConfig.introText}
           </p>
 
-          <div className="flex flex-col sm:flex-row gap-4 justify-center items-center pt-4">
-            <Link to="/courses" className="w-full sm:w-auto">
-              <Button size="lg" className="w-full sm:w-auto bg-primary text-white hover:bg-primary/95 text-sm font-bold h-12 px-8 rounded-full shadow-lg shadow-primary/20 gap-2">
-                Place Order Now <ArrowRight className="w-4 h-4" />
-              </Button>
-            </Link>
-            <Link to="/login" className="w-full sm:w-auto">
-              <Button size="lg" variant="outline" className="w-full sm:w-auto bg-white/5 border-white/20 text-white hover:bg-white/10 text-sm font-bold h-12 px-8 rounded-full">
-                Create Free Account
-              </Button>
-            </Link>
-          </div>
-
           {/* Quick trust highlights */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-10 border-t border-white/10 text-slate-300 text-xs font-medium">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-8 border-t border-white/10 text-slate-300 text-xs font-medium">
             <div className="flex items-center justify-center gap-2">
               <CheckCircle className="w-4 h-4 text-emerald-400" /> Start: 0-5 Minutes
             </div>
@@ -249,8 +324,8 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 2. CORE MARKETING & RICH KEYWORD DENSE CONTENT (For high-retention bot indexing) */}
-      <section className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 mb-16 px-2">
+      {/* 3. CORE MARKETING & RICH KEYWORD DENSE CONTENT (For high-retention bot indexing) */}
+      <section className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 px-2">
         
         {/* Main Content Body */}
         <div className="md:col-span-2 space-y-8">

@@ -62,7 +62,7 @@ const sortCategoriesWithInstagramFirst = (cats: any[]): string[] => {
   });
 };
 
-export default function Courses() {
+export default function Courses({ preserveDocumentTitle = false }: { preserveDocumentTitle?: boolean } = {}) {
   const { user, userProfile: profile, updateUserProfileLocal, refreshUserProfile } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -97,8 +97,10 @@ export default function Courses() {
   const [isServiceOpen, setIsServiceOpen] = useState(false);
 
   useEffect(() => {
-    document.title = "Pyare SMM Panel - #1 Cheapest SMM Panel for Instagram, YouTube, Facebook & Telegram";
-  }, []);
+    if (!preserveDocumentTitle) {
+      document.title = "Pyare SMM Panel - #1 Cheapest SMM Panel for Instagram, YouTube, Facebook & Telegram";
+    }
+  }, [preserveDocumentTitle]);
 
   // Category list sorted with Instagram strictly at top
   const categories = useMemo(() => {
@@ -821,7 +823,7 @@ export default function Courses() {
   const festivalConfig = getFestivalConfig(festivalTheme);
 
   return (
-    <div className="w-full max-w-xl mx-auto space-y-4 pb-12">
+    <div className={cn("w-full max-w-xl mx-auto space-y-4", preserveDocumentTitle ? "pb-4" : "pb-12")}>
       {/* Balance Card */}
       <Card className={cn("border border-white/10 shadow-xl overflow-hidden relative group text-white rounded-2xl", festivalConfig ? festivalConfig.cardBgClass : "bg-gradient-to-r from-[#0a0d14] via-[#111622] to-[#0a0d14] shadow-black/40")}>
         {!festivalConfig && (
