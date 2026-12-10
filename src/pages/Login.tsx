@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { auth, googleProvider } from "@/lib/firebase";
 import { signInWithPopup } from "firebase/auth";
@@ -107,33 +107,10 @@ export default function Login() {
           </CardContent>
         </Card>
 
-        <div className="mt-10 text-center space-y-4">
+        <div className="mt-8 text-center">
           <p className="text-gray-400 text-sm font-medium">
             Having trouble? <a href="#" className="text-primary font-bold hover:underline">Contact Support</a>
           </p>
-
-          <nav aria-label="SMM Panel Services" className="pt-4 border-t border-gray-200/70">
-            <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2">
-              Pyare SMM Panel — Wholesale Services India
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] font-medium text-gray-500">
-              <Link to="/p/smm-panel-india" className="hover:text-primary transition">SMM Panel India</Link>
-              <span className="text-gray-300">&middot;</span>
-              <Link to="/p/main-smm-provider" className="hover:text-primary transition">Main SMM Provider</Link>
-              <span className="text-gray-300">&middot;</span>
-              <Link to="/p/cheapest-smm-panel" className="hover:text-primary transition">Cheapest SMM Panel</Link>
-              <span className="text-gray-300">&middot;</span>
-              <Link to="/p/best-smm-panel-india" className="hover:text-primary transition">Best SMM Panel India</Link>
-              <span className="text-gray-300">&middot;</span>
-              <Link to="/p/instagram-followers-smm-panel" className="hover:text-primary transition">Instagram Followers</Link>
-              <span className="text-gray-300">&middot;</span>
-              <Link to="/p/instagram-reels-views-smm-panel" className="hover:text-primary transition">Reels Views</Link>
-              <span className="text-gray-300">&middot;</span>
-              <Link to="/p/youtube-views-subscribers-smm-panel" className="hover:text-primary transition">YouTube SMM Panel</Link>
-              <span className="text-gray-300">&middot;</span>
-              <Link to="/p/facebook-telegram-smm-panel" className="hover:text-primary transition">Facebook &amp; Telegram</Link>
-            </div>
-          </nav>
         </div>
       </div>
     </div>
