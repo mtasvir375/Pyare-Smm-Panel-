@@ -21,7 +21,7 @@ export function getSeoPageBySlug(slug?: string) {
   return generateLandingPageSEOContent(found);
 }
 
-export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = "https://pyaresmmpanel.online"): string {
+export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = "https://www.pyaresmmpanel.online"): string {
   const page = getSeoPageBySlug(slug);
   const cleanOrigin = origin.replace(/\/+$/, "");
   const canonicalUrl = `${cleanOrigin}/p/${page.slug}`;
@@ -163,7 +163,7 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
   return html;
 }
 
-export function generateDynamicSitemapXml(origin = "https://pyaresmmpanel.online"): string {
+export function generateDynamicSitemapXml(origin = "https://www.pyaresmmpanel.online"): string {
   const cleanOrigin = origin.replace(/\/+$/, "");
   const today = "2026-12-09";
   const staticUrls = [

@@ -75,8 +75,8 @@ export default function LandingPage() {
   useEffect(() => {
     if (!pageConfig) return;
 
-    const origin = typeof window !== "undefined" ? window.location.origin : "https://pyaresmmpanel.online";
-    const canonicalOrigin = origin.includes("pyaresmmpanel.online") ? "https://pyaresmmpanel.online" : origin;
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://www.pyaresmmpanel.online";
+    const canonicalOrigin = origin.includes("pyaresmmpanel.online") ? "https://www.pyaresmmpanel.online" : origin;
     const pageUrl = `${canonicalOrigin}/p/${pageConfig.slug}`;
 
     // Update Title
@@ -153,15 +153,6 @@ export default function LandingPage() {
       if (s) s.remove();
     };
   }, [pageConfig]);
-
-  if (shouldAutoRedirect) {
-    return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center">
-        <div className="animate-spin rounded-full h-9 w-9 border-4 border-primary border-t-transparent" />
-        <p className="mt-3 text-sm font-semibold text-gray-500">Opening Pyare SMM Panel...</p>
-      </div>
-    );
-  }
 
   if (shouldAutoRedirect) {
     return (

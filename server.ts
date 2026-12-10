@@ -9572,7 +9572,7 @@ export async function startServer() {
       }
     }
     res.header("Content-Type", "application/xml; charset=utf-8");
-    return res.send(generateDynamicSitemapXml("https://pyaresmmpanel.online"));
+    return res.send(generateDynamicSitemapXml("https://www.pyaresmmpanel.online"));
   });
 
   // Explicit Robots.txt Handler
@@ -9602,9 +9602,9 @@ export async function startServer() {
         const indexPath = path.join(process.cwd(), "index.html");
         const rawHtml = fs.readFileSync(indexPath, "utf-8");
         const transformed = await vite.transformIndexHtml(req.originalUrl, rawHtml);
-        const host = String(req.headers["x-forwarded-host"] || req.headers.host || "pyaresmmpanel.online");
+        const host = String(req.headers["x-forwarded-host"] || req.headers.host || "www.pyaresmmpanel.online");
         const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "https");
-        const origin = host.includes("pyaresmmpanel.online") ? "https://pyaresmmpanel.online" : `${proto}://${host}`;
+        const origin = host.includes("pyaresmmpanel.online") ? "https://www.pyaresmmpanel.online" : `${proto}://${host}`;
         const seoHtml = renderLandingPageHtml(transformed, req.params.slug, origin);
         res.status(200).set({ "Content-Type": "text/html; charset=utf-8" }).end(seoHtml);
       } catch (e) {
@@ -9620,9 +9620,9 @@ export async function startServer() {
     app.get("/p/:slug", (req, res) => {
       try {
         const rawHtml = fs.readFileSync(distIndexPath, "utf-8");
-        const host = String(req.headers["x-forwarded-host"] || req.headers.host || "pyaresmmpanel.online");
+        const host = String(req.headers["x-forwarded-host"] || req.headers.host || "www.pyaresmmpanel.online");
         const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "https");
-        const origin = host.includes("pyaresmmpanel.online") ? "https://pyaresmmpanel.online" : `${proto}://${host}`;
+        const origin = host.includes("pyaresmmpanel.online") ? "https://www.pyaresmmpanel.online" : `${proto}://${host}`;
         const seoHtml = renderLandingPageHtml(rawHtml, req.params.slug, origin);
         res.status(200).set({ "Content-Type": "text/html; charset=utf-8" }).end(seoHtml);
       } catch (e) {

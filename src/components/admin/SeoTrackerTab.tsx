@@ -32,7 +32,7 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
   const [loadingSignups, setLoadingSignups] = useState(false);
   const [hasLoadedSignups, setHasLoadedSignups] = useState(false);
 
-  const sitemapUrl = "https://pyaresmmpanel.online/sitemap.xml";
+  const sitemapUrl = "https://www.pyaresmmpanel.online/sitemap.xml";
   const searchConsoleUrl = "https://search.google.com/search-console";
 
   const categoryCounts = useMemo(() => {
@@ -196,7 +196,7 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
             </div>
             <div className="bg-white p-3 rounded-xl border border-gray-100 space-y-1">
               <p className="font-bold text-slate-900">3. Customer yahan se aaya ya nahi?</p>
-              <p className="text-gray-600">Jab koi visitor in 500 pages se aakar naya account banata hai, website automatically uska exact keyword page &amp; referrer save karti hai (niche button se dekhen).</p>
+              <p className="text-gray-600">Jab koi visitor in {landingPages.length} pages se aakar naya account banata hai, website automatically uska exact keyword page &amp; referrer save karti hai (niche button se dekhen).</p>
             </div>
           </div>
         </CardContent>

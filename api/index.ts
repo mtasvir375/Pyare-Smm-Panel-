@@ -2,7 +2,6 @@ import axios from "axios";
 import fs from "fs";
 import path from "path";
 import { createClient, Client } from "@libsql/client/web";
-import { renderLandingPageHtml, generateDynamicSitemapXml } from "./seoRenderer";
 
 const TURSO_URL = process.env.TURSO_DATABASE_URL || process.env.TURSO_URL || "libsql://pyare-smm-panel-pyaresmmpanel.aws-ap-south-1.turso.io";
 const TURSO_TOKEN = process.env.TURSO_AUTH_TOKEN || process.env.TURSO_TOKEN || "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3OTEwNjQ0NzgsImlkIjoiMDFhMTAzYzEtNzYwMS03NDk5LTljYWMtYzdkMDExOWU5M2ZkIiwia2lkIjoiYVFCV3BPanpQSVA2czQzcGlrZ29pbkJtVlNodDZOTmh0YndUejBpaDRGOCIsInJpZCI6IjM0MTg2ZDIxLTgwYTUtNDU1YS1hOWQ3LWJhNGQzZTJlNTIzYSJ9.MXelOKfVsMZZoYfKiflhegiqqXQD5-0HN_faUU4z7WtQdjiQQTWXpU-i8jF1DiQrRpFUUV5wol-7dikl8pW5Dw";
@@ -1370,55 +1369,6 @@ export default async function handler(req: any, res: any) {
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();
-  }
-
-  // Server-side SEO Landing Page HTML handler (/p/:slug via vercel.json rewrite)
-  if (req.query?.seoSlug !== undefined) {
-    const slug = Array.isArray(req.query.seoSlug) ? req.query.seoSlug[0] : String(req.query.seoSlug || "");
-    const proto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim() || "https";
-    const host = String(req.headers["x-forwarded-host"] || req.headers.host || "pyaresmmpanel.online").split(",")[0].trim();
-    const requestOrigin = host.includes("pyaresmmpanel.online") ? "https://pyaresmmpanel.online" : `${proto}://${host}`;
-
-    let baseHtml = (globalThis as any).__memBaseIndexHtml as string | undefined;
-    const cachedAt = Number((globalThis as any).__memBaseIndexHtmlAt || 0);
-    if (!baseHtml || Date.now() - cachedAt > 10 * 60 * 1000) {
-      const localPaths = [
-        path.join(process.cwd(), "dist", "index.html"),
-        path.join(process.cwd(), "index.html")
-      ];
-      for (const p of localPaths) {
-        try {
-          if (fs.existsSync(p)) {
-            const content = fs.readFileSync(p, "utf-8");
-            if (content && content.includes("<div id=\"root\"")) {
-              baseHtml = content;
-              break;
-            }
-          }
-        } catch (e) {}
-      }
-      if (!baseHtml) {
-        try {
-          const idxRes = await axios.get(`${proto}://${host}/index.html`, { timeout: 5000, responseType: "text" });
-          if (typeof idxRes.data === "string" && idxRes.data.includes("<head")) {
-            baseHtml = idxRes.data;
-          }
-        } catch (e) {}
-      }
-      if (baseHtml) {
-        (globalThis as any).__memBaseIndexHtml = baseHtml;
-        (globalThis as any).__memBaseIndexHtmlAt = Date.now();
-      }
-    }
-
-    if (!baseHtml) {
-      baseHtml = `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Pyare SMM Panel</title><meta name="title" content="Pyare SMM Panel" /><meta name="description" content="" /><meta name="keywords" content="" /><link rel="canonical" href="https://pyaresmmpanel.online/" /><meta property="og:type" content="website" /><meta property="og:url" content="https://pyaresmmpanel.online/" /><meta property="og:title" content="Pyare SMM Panel" /><meta property="og:description" content="" /><meta property="og:image" content="https://pyaresmmpanel.online/favicon.png" /><meta name="twitter:url" content="https://pyaresmmpanel.online/" /><meta name="twitter:title" content="Pyare SMM Panel" /><meta name="twitter:description" content="" /><meta name="twitter:image" content="https://pyaresmmpanel.online/favicon.png" /></head><body><div id="root"></div></body></html>`;
-    }
-
-    const renderedHtml = renderLandingPageHtml(baseHtml, slug, requestOrigin);
-    res.setHeader("Content-Type", "text/html; charset=utf-8");
-    res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
-    return res.status(200).send(renderedHtml);
   }
 
   // Robustly extract requested path from Vercel query rewrites, matched headers, or req.url
