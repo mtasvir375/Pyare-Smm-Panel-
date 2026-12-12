@@ -29,6 +29,11 @@ export interface ServiceItem {
   updatedAt?: string;
 }
 
+export interface CustomCategoryItem {
+  name: string;
+  iconUrl?: string;
+}
+
 export const DEFAULT_SERVICES: ServiceItem[] = [];
 
 export const DEFAULT_SETTINGS = {
@@ -42,5 +47,6 @@ export const DEFAULT_SETTINGS = {
   qrAutoEnabled: false,
   selectedTheme: "amber",
   selectedFestivalTheme: "none",
-  mobileOnlyMode: false
+  mobileOnlyMode: false,
+  customCategories: [] as CustomCategoryItem[]
 };

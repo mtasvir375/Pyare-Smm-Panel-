@@ -29,6 +29,25 @@ export default function Dashboard() {
   const [viewMode, setViewMode] = useState<'orders' | 'payments'>('orders');
   const [userDeposits, setUserDeposits] = useState<any[]>([]);
   const [loadingDeposits, setLoadingDeposits] = useState(false);
+  const [customCategoryLogoMap, setCustomCategoryLogoMap] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const loadCatLogos = async () => {
+      try {
+        const { getCachedSettings } = await import("@/lib/cache");
+        const s = await getCachedSettings(false);
+        const list = Array.isArray(s?.customCategories) ? s.customCategories : [];
+        const map: Record<string, string> = {};
+        list.forEach((cat: any) => {
+          if (cat?.name && cat?.iconUrl) {
+            map[String(cat.name).trim().toLowerCase()] = cat.iconUrl;
+          }
+        });
+        setCustomCategoryLogoMap(map);
+      } catch (e) {}
+    };
+    loadCatLogos();
+  }, []);
 
   const fetchUserDeposits = async () => {
     if (!user) return;
@@ -684,7 +703,11 @@ export default function Dashboard() {
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3 flex-1 min-w-0">
                     <div className="w-10 h-10 bg-gray-50 rounded-xl flex items-center justify-center shrink-0">
-                      <CategoryIcon category={order.category} className="w-5 h-5" />
+                      <CategoryIcon 
+                        category={order.category} 
+                        iconUrl={order.iconUrl || order.icon_url || customCategoryLogoMap[String(order.category || "").trim().toLowerCase()]}
+                        className="w-5 h-5" 
+                      />
                     </div>
                     <div className="min-w-0 py-1">
                       <h3 className="font-bold text-sm line-clamp-2 leading-tight">{order.title}</h3>

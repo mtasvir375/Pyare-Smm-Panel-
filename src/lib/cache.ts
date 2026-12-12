@@ -255,6 +255,7 @@ export const getCachedSettings = async (forceRefresh = false) => {
             selectedTheme: (res.data.selectedTheme === "charcoal" || !res.data.selectedTheme) ? "amber" : res.data.selectedTheme,
             selectedFestivalTheme: res.data.selectedFestivalTheme || "none",
             mobileOnlyMode: res.data.mobileOnlyMode !== undefined ? !!res.data.mobileOnlyMode : false,
+            customCategories: Array.isArray(res.data.customCategories) ? res.data.customCategories : [],
           };
 
           cachedSettings = settingsData;
@@ -285,6 +286,7 @@ export const getCachedSettings = async (forceRefresh = false) => {
             merchantName: tursoSettings.merchantName !== undefined ? tursoSettings.merchantName : DEFAULT_SETTINGS.merchantName,
             selectedTheme: (tursoSettings.selectedTheme === "charcoal" || !tursoSettings.selectedTheme) ? "amber" : tursoSettings.selectedTheme,
             selectedFestivalTheme: tursoSettings.selectedFestivalTheme || "none",
+            customCategories: Array.isArray(tursoSettings.customCategories) ? tursoSettings.customCategories : [],
           };
           cachedSettings = settingsData;
           lastSettingsFetch = Date.now();

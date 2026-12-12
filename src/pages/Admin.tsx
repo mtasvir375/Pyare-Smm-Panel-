@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { motion } from "motion/react";
 import { 
   Plus, 
@@ -48,6 +48,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { dbClient } from "@/lib/dbClient";
+import type { CustomCategoryItem } from "@/data/defaultServices";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -142,6 +143,13 @@ export default function Admin() {
   const [newCourseMinLimit, setNewCourseMinLimit] = useState("1000");
   const [newCourseType, setNewCourseType] = useState("likes");
   const [newCourseCategory, setNewCourseCategory] = useState("Instagram");
+  const BUILTIN_SERVICE_CATEGORIES = ["Instagram", "Facebook", "YouTube", "Telegram", "Twitter", "TikTok", "Other"];
+  const [customCategories, setCustomCategories] = useState<CustomCategoryItem[]>([]);
+  const [showCustomCategoryBox, setShowCustomCategoryBox] = useState(false);
+  const [customCategoryNameInput, setCustomCategoryNameInput] = useState("");
+  const [customCategoryIconInput, setCustomCategoryIconInput] = useState("");
+  const [uploadingCustomCategoryIcon, setUploadingCustomCategoryIcon] = useState(false);
+  const [savingCustomCategory, setSavingCustomCategory] = useState(false);
   const [newCourseProviderServiceId, setNewCourseProviderServiceId] = useState("");
   const [preventDuplicateLink, setPreventDuplicateLink] = useState(false);
   const [newCourseIsPackage, setNewCourseIsPackage] = useState(false);
@@ -693,13 +701,19 @@ export default function Admin() {
     setLoading(true);
     try {
       if (tab === "courses") {
-        const { getCachedCourses } = await import("@/lib/cache");
-        let allCourses = await getCachedCourses(force);
+        const { getCachedCourses, getCachedSettings } = await import("@/lib/cache");
+        const [allCourses, settingsSnapshot] = await Promise.all([
+          getCachedCourses(force),
+          getCachedSettings(force).catch(() => null)
+        ]);
+        if (settingsSnapshot && Array.isArray(settingsSnapshot.customCategories)) {
+          setCustomCategories(settingsSnapshot.customCategories);
+        }
         setTotalActiveServices(allCourses.length);
 
         let coursesList = [...allCourses];
         if (courseCategoryFilter && courseCategoryFilter !== "All") {
-          coursesList = coursesList.filter((c: any) => c.category === courseCategoryFilter);
+          coursesList = coursesList.filter((c: any) => String(c.category || "").toLowerCase() === courseCategoryFilter.toLowerCase());
         }
 
         if (courseSearch.trim()) {
@@ -803,6 +817,9 @@ export default function Admin() {
           
           const savedBackendUrl = settingsData.backendApiUrl || "";
           setBackendApiUrl(savedBackendUrl);
+          if (Array.isArray(settingsData.customCategories)) {
+            setCustomCategories(settingsData.customCategories);
+          }
         }
         fetchTursoStatus();
       }
@@ -1067,6 +1084,7 @@ export default function Admin() {
         qrAutoUrl: qrAutoUrl.trim(),
         smsForwarderEnabled: smsForwarderEnabled,
         smsForwarderSecret: smsForwarderSecret.trim(),
+        customCategories: customCategories,
         updatedAt: new Date().toISOString()
       };
 
@@ -1856,28 +1874,158 @@ export default function Admin() {
     }
   };
 
+  const compressLogoDataUrl = async (file: File): Promise<string> => {
+    const options = {
+      maxSizeMB: 0.08,
+      maxWidthOrHeight: 200,
+      useWebWorker: true
+    };
+    const compressedFile = await imageCompression(file, options);
+    return await imageCompression.getDataUrlFromFile(compressedFile);
+  };
+
   const handleIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       setUploadingIcon(true);
       try {
-        const options = {
-          maxSizeMB: 0.1,
-          maxWidthOrHeight: 200,
-          useWebWorker: true
-        };
-        const compressedFile = await imageCompression(file, options);
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          setNewCourseIcon(reader.result as string);
-          setUploadingIcon(false);
-        };
-        reader.readAsDataURL(compressedFile);
+        const dataUrl = await compressLogoDataUrl(file);
+        setNewCourseIcon(dataUrl);
       } catch (error) {
         toast.error("Failed to compress icon");
+      } finally {
         setUploadingIcon(false);
       }
     }
+  };
+
+  const customCategoryLogoMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    customCategories.forEach((cat) => {
+      if (cat?.name && cat?.iconUrl) {
+        map[cat.name.trim().toLowerCase()] = cat.iconUrl;
+      }
+    });
+    return map;
+  }, [customCategories]);
+
+  const allCategoryNames = useMemo(() => {
+    const baseWithoutOther = BUILTIN_SERVICE_CATEGORIES.filter((c) => c !== "Other");
+    const seen = new Set(baseWithoutOther.map((c) => c.toLowerCase()));
+    const result = [...baseWithoutOther];
+
+    customCategories.forEach((cat) => {
+      const clean = String(cat?.name || "").trim();
+      if (clean && !seen.has(clean.toLowerCase()) && clean.toLowerCase() !== "other") {
+        seen.add(clean.toLowerCase());
+        result.push(clean);
+      }
+    });
+
+    courses.forEach((c) => {
+      const clean = String(c?.category || "").trim();
+      if (clean && !seen.has(clean.toLowerCase()) && clean.toLowerCase() !== "other") {
+        seen.add(clean.toLowerCase());
+        result.push(clean);
+      }
+    });
+
+    result.push("Other");
+    return result;
+  }, [customCategories, courses]);
+
+  const persistCustomCategories = async (nextList: CustomCategoryItem[]) => {
+    setCustomCategories(nextList);
+    try {
+      const { getCachedSettings, clearCache } = await import("@/lib/cache");
+      const currentSettings = (await getCachedSettings(false).catch(() => null)) || {};
+      const mergedPayload = {
+        ...currentSettings,
+        customCategories: nextList,
+        updatedAt: new Date().toISOString()
+      };
+      await dbClient.saveDoc("settings", "payment", mergedPayload);
+      clearCache();
+      try {
+        localStorage.setItem("cached_settings", JSON.stringify(mergedPayload));
+        localStorage.setItem("cached_settings_time", Date.now().toString());
+        window.dispatchEvent(new CustomEvent("customCategoriesUpdated", { detail: nextList }));
+      } catch (e) {}
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save custom category");
+      throw err;
+    }
+  };
+
+  const handleCustomCategoryIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingCustomCategoryIcon(true);
+    try {
+      const dataUrl = await compressLogoDataUrl(file);
+      setCustomCategoryIconInput(dataUrl);
+    } catch (error) {
+      toast.error("Failed to compress category logo");
+    } finally {
+      setUploadingCustomCategoryIcon(false);
+    }
+  };
+
+  const handleSaveCustomCategory = async () => {
+    const trimmed = customCategoryNameInput.trim();
+    if (!trimmed) {
+      toast.error("Please enter a category name");
+      return;
+    }
+    const existingBuiltin = BUILTIN_SERVICE_CATEGORIES.find((b) => b.toLowerCase() === trimmed.toLowerCase());
+    const finalName = existingBuiltin || trimmed;
+
+    setSavingCustomCategory(true);
+    try {
+      const existingIdx = customCategories.findIndex((c) => c.name.toLowerCase() === finalName.toLowerCase());
+      let nextList: CustomCategoryItem[];
+      if (existingIdx >= 0) {
+        nextList = customCategories.map((c, idx) =>
+          idx === existingIdx
+            ? { name: finalName, iconUrl: customCategoryIconInput || c.iconUrl || "" }
+            : c
+        );
+      } else {
+        nextList = [...customCategories, { name: finalName, iconUrl: customCategoryIconInput || "" }];
+      }
+
+      await persistCustomCategories(nextList);
+      setNewCourseCategory(finalName);
+      setCustomCategoryNameInput("");
+      setCustomCategoryIconInput("");
+      setShowCustomCategoryBox(false);
+      toast.success(`Category "${finalName}" saved with logo!`);
+    } finally {
+      setSavingCustomCategory(false);
+    }
+  };
+
+  const handleUpdateExistingCategoryLogo = async (catName: string, file: File) => {
+    try {
+      const dataUrl = await compressLogoDataUrl(file);
+      const nextList = customCategories.map((c) =>
+        c.name.toLowerCase() === catName.toLowerCase() ? { ...c, iconUrl: dataUrl } : c
+      );
+      await persistCustomCategories(nextList);
+      toast.success(`Logo updated for "${catName}"`);
+    } catch (error) {
+      toast.error("Failed to update category logo");
+    }
+  };
+
+  const handleDeleteCustomCategory = async (catName: string) => {
+    if (!window.confirm(`Delete custom category "${catName}"? Services inside it will remain safe.`)) return;
+    const nextList = customCategories.filter((c) => c.name.toLowerCase() !== catName.toLowerCase());
+    await persistCustomCategories(nextList);
+    if (newCourseCategory.toLowerCase() === catName.toLowerCase()) {
+      setNewCourseCategory("Instagram");
+    }
+    toast.success(`Custom category "${catName}" removed`);
   };
 
   const handleCreateCourse = async () => {
@@ -1989,6 +2137,22 @@ export default function Admin() {
   const [editPackageQuantity, setEditPackageQuantity] = useState("");
   const [editServiceMode, setEditServiceMode] = useState<"single" | "package" | "combo">("single");
   const [editComboItems, setEditComboItems] = useState<Array<{ name: string; providerId: string; providerServiceId: string; quantity: string }>>([]);
+  const [editIconUrl, setEditIconUrl] = useState<string | null>(null);
+  const [uploadingEditIcon, setUploadingEditIcon] = useState(false);
+
+  const handleEditIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingEditIcon(true);
+    try {
+      const dataUrl = await compressLogoDataUrl(file);
+      setEditIconUrl(dataUrl);
+    } catch (error) {
+      toast.error("Failed to compress icon");
+    } finally {
+      setUploadingEditIcon(false);
+    }
+  };
 
   const startEditCourse = (course: any) => {
     setEditingCourse(course);
@@ -2001,6 +2165,7 @@ export default function Admin() {
     setEditCategory(course.category || "Other");
     setEditType(course.serviceType || course.service_type || "likes");
     setEditPreventDuplicate(!!(course.preventDuplicateLink || course.prevent_duplicate_link));
+    setEditIconUrl(course.iconUrl || course.icon_url || null);
     
     const isCombo = !!(course.isCombo || course.is_combo || course.serviceType === "combo" || course.service_type === "combo");
     const isPkg = !!(course.isPackage || course.is_package);
@@ -2053,6 +2218,7 @@ export default function Admin() {
         category: editCategory,
         serviceType: isCombo ? "combo" : editType,
         preventDuplicateLink: editPreventDuplicate,
+        iconUrl: editIconUrl || null,
         isPackage: isPkg,
         isCombo: isCombo,
         comboItems: formattedComboItems,
@@ -2227,13 +2393,9 @@ export default function Admin() {
                   onChange={(e) => setCourseCategoryFilter(e.target.value)}
                 >
                   <option value="All">All Categories</option>
-                  <option value="Instagram">Instagram</option>
-                  <option value="Facebook">Facebook</option>
-                  <option value="YouTube">YouTube</option>
-                  <option value="Telegram">Telegram</option>
-                  <option value="Twitter">Twitter</option>
-                  <option value="TikTok">TikTok</option>
-                  <option value="Other">Other</option>
+                  {allCategoryNames.map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
                 </select>
                 <Button 
                   className="w-full sm:w-auto h-9 px-4 rounded-xl text-xs flex items-center gap-1 bg-gray-900 text-white hover:bg-gray-800 border-none shadow-sm"
@@ -2256,7 +2418,7 @@ export default function Admin() {
                         <div className="w-10 h-10 bg-gray-50 rounded-xl flex items-center justify-center">
                           <CategoryIcon 
                             category={course.category} 
-                            iconUrl={course.iconUrl || course.icon_url}
+                            iconUrl={course.iconUrl || course.icon_url || customCategoryLogoMap[String(course.category || "").toLowerCase()]}
                             className="w-5 h-5" 
                           />
                         </div>
@@ -2343,20 +2505,155 @@ export default function Admin() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Service Category</label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Service Category</label>
+                    <button
+                      type="button"
+                      onClick={() => setShowCustomCategoryBox((prev) => !prev)}
+                      className="text-[11px] font-bold text-primary hover:text-primary/80 bg-primary/15 px-2.5 py-1 rounded-lg transition-colors flex items-center gap-1"
+                    >
+                      <Plus className="w-3 h-3" />
+                      {showCustomCategoryBox ? "Close" : "Custom Category"}
+                    </button>
+                  </div>
                   <select 
                     className="w-full h-10 rounded-md bg-white/10 border border-white/20 text-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                     value={newCourseCategory}
-                    onChange={(e) => setNewCourseCategory(e.target.value)}
+                    onChange={(e) => {
+                      if (e.target.value === "__CREATE_CUSTOM__") {
+                        setShowCustomCategoryBox(true);
+                      } else {
+                        setNewCourseCategory(e.target.value);
+                      }
+                    }}
                   >
-                    <option value="Instagram" className="bg-gray-900">Instagram</option>
-                    <option value="Facebook" className="bg-gray-900">Facebook</option>
-                    <option value="YouTube" className="bg-gray-900">YouTube</option>
-                    <option value="Telegram" className="bg-gray-900">Telegram</option>
-                    <option value="Twitter" className="bg-gray-900">Twitter</option>
-                    <option value="TikTok" className="bg-gray-900">TikTok</option>
-                    <option value="Other" className="bg-gray-900">Other</option>
+                    {allCategoryNames.map((cat) => (
+                      <option key={cat} value={cat} className="bg-gray-900">
+                        {cat}
+                      </option>
+                    ))}
+                    <option value="__CREATE_CUSTOM__" className="bg-gray-900 text-amber-400">
+                      + Create Custom Category...
+                    </option>
                   </select>
+
+                  {!showCustomCategoryBox && customCategoryLogoMap[newCourseCategory.toLowerCase()] && !newCourseIcon && (
+                    <div className="flex items-center gap-2 text-[11px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-2.5 py-1.5">
+                      <img
+                        src={customCategoryLogoMap[newCourseCategory.toLowerCase()]}
+                        alt={newCourseCategory}
+                        className="w-4 h-4 rounded object-contain bg-white/10"
+                      />
+                      <span>Custom logo active for {newCourseCategory}</span>
+                    </div>
+                  )}
+
+                  {showCustomCategoryBox && (
+                    <div className="mt-2 p-3.5 rounded-xl bg-white/5 border border-primary/40 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-white">Create Custom Category & Logo</span>
+                        <span className="text-[10px] text-gray-400">Auto-saves for all orders</span>
+                      </div>
+                      <Input
+                        placeholder="Category Name (e.g. Snapchat, WhatsApp, Threads)"
+                        className="bg-white/10 border-white/20 text-white text-sm h-9"
+                        value={customCategoryNameInput}
+                        onChange={(e) => setCustomCategoryNameInput(e.target.value)}
+                      />
+                      <div className="flex items-center gap-3">
+                        <div className="w-11 h-11 bg-white/10 rounded-xl border border-white/20 flex items-center justify-center overflow-hidden shrink-0">
+                          {customCategoryIconInput ? (
+                            <img src={customCategoryIconInput} alt="Category Logo" className="w-full h-full object-contain" />
+                          ) : (
+                            <ImageIcon className="w-5 h-5 text-gray-400" />
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <Input
+                            type="file"
+                            accept="image/*"
+                            className="bg-white/10 border-white/20 text-white text-xs h-9"
+                            onChange={handleCustomCategoryIconUpload}
+                            disabled={uploadingCustomCategoryIcon}
+                          />
+                          <p className="text-[10px] text-gray-400 mt-1">
+                            {uploadingCustomCategoryIcon ? "Compressing logo..." : "Upload 1:1 Logo for this category"}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="flex-1 h-9 rounded-lg font-bold text-xs"
+                          onClick={handleSaveCustomCategory}
+                          disabled={savingCustomCategory || uploadingCustomCategoryIcon}
+                        >
+                          {savingCustomCategory ? "Saving..." : "Save Category & Logo"}
+                        </Button>
+                        {customCategoryIconInput && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-9 text-xs text-gray-300 hover:text-white hover:bg-white/10"
+                            onClick={() => setCustomCategoryIconInput("")}
+                          >
+                            Clear Logo
+                          </Button>
+                        )}
+                      </div>
+
+                      {customCategories.length > 0 && (
+                        <div className="pt-2 border-t border-white/10 space-y-2">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                            Saved Custom Categories ({customCategories.length})
+                          </p>
+                          <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                            {customCategories.map((cat) => (
+                              <div
+                                key={cat.name}
+                                className="flex items-center justify-between gap-2 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => setNewCourseCategory(cat.name)}
+                                  className="flex items-center gap-2 min-w-0 flex-1 text-left"
+                                >
+                                  <div className="w-6 h-6 rounded-md bg-white/10 flex items-center justify-center overflow-hidden shrink-0">
+                                    <CategoryIcon category={cat.name} iconUrl={cat.iconUrl} className="w-4 h-4" />
+                                  </div>
+                                  <span className="text-xs font-medium text-white truncate">{cat.name}</span>
+                                </button>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <label className="cursor-pointer text-[10px] font-semibold bg-white/10 hover:bg-white/20 text-gray-200 px-2 py-1 rounded">
+                                    Logo
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      className="hidden"
+                                      onChange={(e) => {
+                                        const f = e.target.files?.[0];
+                                        if (f) handleUpdateExistingCategoryLogo(cat.name, f);
+                                      }}
+                                    />
+                                  </label>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteCustomCategory(cat.name)}
+                                    className="p-1 text-red-400 hover:text-red-300"
+                                    title="Remove Custom Category"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Service Title</label>
@@ -5440,6 +5737,36 @@ export default function Admin() {
           </DialogHeader>
 
           <div className="grid gap-4 py-4 md:grid-cols-2">
+            <div className="md:col-span-2 space-y-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Service Icon (Optional)</label>
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 bg-gray-100 rounded-xl border border-gray-200 flex items-center justify-center overflow-hidden shrink-0">
+                  <CategoryIcon
+                    category={editCategory}
+                    iconUrl={editIconUrl || customCategoryLogoMap[String(editCategory || "").toLowerCase()]}
+                    className="w-6 h-6"
+                  />
+                </div>
+                <Input
+                  type="file"
+                  accept="image/*"
+                  className="rounded-xl text-xs h-9"
+                  onChange={handleEditIconUpload}
+                  disabled={uploadingEditIcon}
+                />
+                {editIconUrl && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs text-red-500 hover:text-red-600 shrink-0"
+                    onClick={() => setEditIconUrl(null)}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </div>
+            </div>
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Service Category</label>
               <select 
@@ -5447,13 +5774,12 @@ export default function Admin() {
                 value={editCategory}
                 onChange={(e) => setEditCategory(e.target.value)}
               >
-                <option value="Instagram">Instagram</option>
-                <option value="Facebook">Facebook</option>
-                <option value="YouTube">YouTube</option>
-                <option value="Telegram">Telegram</option>
-                <option value="Twitter">Twitter</option>
-                <option value="TikTok">TikTok</option>
-                <option value="Other">Other</option>
+                {allCategoryNames.map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+                {editCategory && !allCategoryNames.some((c) => c.toLowerCase() === editCategory.toLowerCase()) && (
+                  <option value={editCategory}>{editCategory}</option>
+                )}
               </select>
             </div>
             <div className="space-y-2">

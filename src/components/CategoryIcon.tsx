@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { 
   Instagram, 
   Youtube, 
@@ -19,13 +20,20 @@ interface CategoryIconProps {
 }
 
 export default function CategoryIcon({ category, iconUrl, className }: CategoryIconProps) {
-  if (iconUrl && iconUrl.trim() !== "") {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [iconUrl]);
+
+  if (iconUrl && iconUrl.trim() !== "" && !imgError) {
     return (
       <img 
         src={iconUrl} 
         alt={category} 
-        className={cn("object-contain", className)} 
+        className={cn("object-contain rounded-md", className)} 
         referrerPolicy="no-referrer"
+        onError={() => setImgError(true)}
       />
     );
   }

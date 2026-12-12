@@ -102,6 +102,25 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
     }
   }, [preserveDocumentTitle]);
 
+  // Category logo lookup from Admin custom categories
+  const customCategoryLogoMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    const list = Array.isArray(paymentSettings?.customCategories) ? paymentSettings.customCategories : [];
+    list.forEach((cat: any) => {
+      if (cat?.name && cat?.iconUrl) {
+        map[String(cat.name).trim().toLowerCase()] = cat.iconUrl;
+      }
+    });
+    return map;
+  }, [paymentSettings]);
+
+  const getCategoryLogo = (catName: string) => {
+    const key = String(catName || "").trim().toLowerCase();
+    if (customCategoryLogoMap[key]) return customCategoryLogoMap[key];
+    const matched = courses.find(c => String(c.category || "").trim().toLowerCase() === key && (c.iconUrl || c.icon_url));
+    return matched?.iconUrl || matched?.icon_url;
+  };
+
   // Category list sorted with Instagram strictly at top
   const categories = useMemo(() => {
     const unique = Array.from(new Set(courses.map(c => String(c.category || "Other")))) as string[];
@@ -198,12 +217,23 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
     };
     fetchSettings();
 
+    const handleCustomCatUpdate = (e: any) => {
+      const nextCats = e?.detail;
+      if (Array.isArray(nextCats)) {
+        setPaymentSettings((prev: any) => ({ ...(prev || {}), customCategories: nextCats }));
+      } else {
+        fetchSettings();
+      }
+    };
+    window.addEventListener("customCategoriesUpdated", handleCustomCatUpdate);
+
     // Dynamically load Razorpay SDK
     const script = document.createElement("script");
     script.src = "https://checkout.razorpay.com/v1/checkout.js";
     script.async = true;
     document.body.appendChild(script);
     return () => {
+      window.removeEventListener("customCategoriesUpdated", handleCustomCatUpdate);
       if (document.body.contains(script)) {
         document.body.removeChild(script);
       }
@@ -880,7 +910,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
                 <div className="absolute left-3.5 top-1/2 -translate-y-1/2">
                   <CategoryIcon 
                     category={selectedCategory} 
-                    iconUrl={courses.find(c => c.category === selectedCategory)?.iconUrl || courses.find(c => c.category === selectedCategory)?.icon_url}
+                    iconUrl={getCategoryLogo(selectedCategory)}
                     className="w-5 h-5" 
                   />
                 </div>
@@ -917,7 +947,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
                         >
                           <CategoryIcon 
                             category={cat} 
-                            iconUrl={courses.find(c => c.category === cat)?.iconUrl || courses.find(c => c.category === cat)?.icon_url}
+                            iconUrl={getCategoryLogo(cat)}
                             className="w-4 h-4" 
                           />
                           {cat}
@@ -941,7 +971,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
                 <div className="absolute left-3.5 top-1/2 -translate-y-1/2">
                   <CategoryIcon 
                     category={selectedCategory} 
-                    iconUrl={selectedCourse?.iconUrl || selectedCourse?.icon_url || courses.find(c => c.category === selectedCategory)?.iconUrl || courses.find(c => c.category === selectedCategory)?.icon_url}
+                    iconUrl={selectedCourse?.iconUrl || selectedCourse?.icon_url || getCategoryLogo(selectedCategory)}
                     className="w-5 h-5" 
                   />
                 </div>
@@ -989,7 +1019,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
                       >
                         <CategoryIcon 
                         category={selectedCategory} 
-                        iconUrl={service.iconUrl || service.icon_url}
+                        iconUrl={service.iconUrl || service.icon_url || getCategoryLogo(selectedCategory)}
                         className="w-4 h-4 shrink-0" 
                       />
                         <div className="min-w-0 pr-2 flex-1">
@@ -1083,7 +1113,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
               <div className="w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center overflow-hidden">
                 <CategoryIcon 
                   category={selectedCourse.category} 
-                  iconUrl={selectedCourse.iconUrl}
+                  iconUrl={selectedCourse.iconUrl || selectedCourse.icon_url || getCategoryLogo(selectedCourse.category)}
                   className="w-6 h-6" 
                 />
               </div>

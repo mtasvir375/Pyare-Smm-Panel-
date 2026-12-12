@@ -1520,7 +1520,8 @@ export default async function handler(req: any, res: any) {
       const isFresh = req.query?.force === "true" || req.query?.fresh === "1" || req.query?.fresh === "true";
       if (req.method === "POST") {
         memSettingsCache = null;
-        const updated = { ...body, updatedAt: new Date().toISOString() };
+        const existing = (await getRestDoc("settings", "payment", true).catch(() => null)) || {};
+        const updated = { ...existing, ...body, updatedAt: new Date().toISOString() };
         await setTursoDoc("settings", "payment", updated).catch(() => {});
         await setRestDoc("settings", "payment", updated);
         return res.status(200).json({ success: true, message: "Settings saved", settings: updated });
