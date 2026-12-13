@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from "react";
 import { motion } from "motion/react";
-import { Search, Filter, Star, Users, BookOpen, QrCode, Upload, Share2, CheckCircle2, Image as ImageIcon, Wallet, AlertCircle, Copy, Check, Instagram, Youtube, Facebook, Music2, Send, Zap, RefreshCw } from "lucide-react";
+import { Search, Filter, Star, Users, BookOpen, QrCode, Upload, Share2, CheckCircle2, Image as ImageIcon, Wallet, AlertCircle, Copy, Check, Instagram, Youtube, Facebook, Music2, Send, Zap, RefreshCw, ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -898,13 +898,16 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
         </CardContent>
       </Card>
 
-      <Card className="border border-border bg-card shadow-sm rounded-[1.5rem] overflow-hidden transition-all duration-300">
+      <Card className="border border-border bg-card shadow-sm rounded-[1.5rem] overflow-visible transition-all duration-300">
         <CardContent className={cn(preserveDocumentTitle ? "p-3 space-y-2" : "p-4 space-y-4")}>
           <div className={preserveDocumentTitle ? "space-y-1" : "space-y-1.5"}>
             <Label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Category</Label>
             <div className="relative">
               <button
-                onClick={() => setIsCategoryOpen(!isCategoryOpen)}
+                onClick={() => {
+                  setIsServiceOpen(false);
+                  setIsCategoryOpen(!isCategoryOpen);
+                }}
                 className={cn("w-full pl-11 pr-10 rounded-xl border border-border bg-muted/40 flex items-center text-sm transition-all hover:bg-muted/70 text-left transition-colors duration-300", preserveDocumentTitle ? "h-10" : "h-12")}
               >
                 <div className="absolute left-3.5 top-1/2 -translate-y-1/2">
@@ -926,33 +929,45 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
                   <motion.div 
                     initial={{ opacity: 0, y: -10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="absolute z-50 w-full mt-2 bg-card border border-border rounded-2xl shadow-xl max-h-60 overflow-y-auto p-1.5 transition-all duration-300"
+                    className="absolute z-50 w-full mt-2 bg-card border border-border rounded-2xl shadow-xl max-h-[370px] sm:max-h-[420px] overflow-y-auto p-1.5 transition-all duration-300"
                   >
                     {categories.length === 0 ? (
                       <div className="p-4 text-center text-xs text-gray-400">
                         No services added yet. Please add services from Admin Panel.
                       </div>
                     ) : (
-                      categories.map((cat) => (
-                        <button
-                          key={cat}
-                          onClick={() => {
-                            setSelectedCategory(cat);
-                            setIsCategoryOpen(false);
-                          }}
-                          className={cn(
-                            "w-full flex items-center gap-3 p-3 rounded-xl text-sm transition-all hover:bg-muted/50",
-                            selectedCategory === cat ? "bg-primary/5 text-primary font-bold" : "text-gray-600"
-                          )}
-                        >
-                          <CategoryIcon 
-                            category={cat} 
-                            iconUrl={getCategoryLogo(cat)}
-                            className="w-4 h-4" 
-                          />
-                          {cat}
-                        </button>
-                      ))
+                      <>
+                        <div className="space-y-1.5">
+                          {categories.map((cat) => (
+                            <button
+                              key={cat}
+                              onClick={() => {
+                                setSelectedCategory(cat);
+                                setIsCategoryOpen(false);
+                              }}
+                              className={cn(
+                                "w-full flex items-center gap-3 px-3 py-2 rounded-xl border text-sm transition-all",
+                                selectedCategory === cat
+                                  ? "bg-primary/10 text-primary font-bold border-primary/50 shadow-xs"
+                                  : "bg-white text-gray-700 border-orange-200/80 hover:border-orange-300 hover:bg-orange-50/40"
+                              )}
+                            >
+                              <CategoryIcon 
+                                category={cat} 
+                                iconUrl={getCategoryLogo(cat)}
+                                className="w-4 h-4 shrink-0" 
+                              />
+                              <span className="truncate">{cat}</span>
+                            </button>
+                          ))}
+                        </div>
+                        {categories.length > 7 && (
+                          <div className="sticky bottom-0 left-0 right-0 bg-card/95 backdrop-blur-sm border-t border-border/60 px-3 py-1.5 mt-1.5 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-gray-500 pointer-events-none">
+                            <ChevronDown className="w-3.5 h-3.5 text-primary" />
+                            <span>Scroll for more ({categories.length} categories)</span>
+                          </div>
+                        )}
+                      </>
                     )}
                   </motion.div>
                 </>
@@ -964,7 +979,10 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
             <Label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Service</Label>
             <div className="relative">
               <button
-                onClick={() => setIsServiceOpen(!isServiceOpen)}
+                onClick={() => {
+                  setIsCategoryOpen(false);
+                  setIsServiceOpen(!isServiceOpen);
+                }}
                 className={cn("w-full pl-11 pr-10 rounded-xl border border-border bg-muted/40 flex items-center text-sm transition-all hover:bg-muted/70 text-left transition-colors duration-300", preserveDocumentTitle ? "min-h-10 py-1" : "min-h-12 py-2")}
                 disabled={!selectedCategory}
               >
@@ -1003,46 +1021,56 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
                   <motion.div 
                     initial={{ opacity: 0, y: -10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="absolute z-50 w-full mt-2 bg-card border border-border rounded-2xl shadow-xl max-h-60 overflow-y-auto p-1.5 transition-all duration-300"
+                    className="absolute z-50 w-full mt-2 bg-card border border-border rounded-2xl shadow-xl max-h-[360px] sm:max-h-[420px] overflow-y-auto p-1.5 transition-all duration-300"
                   >
-                    {filteredServices.map((service) => (
-                      <button
-                        key={service.id}
-                        onClick={() => {
-                          setSelectedCourseId(service.id);
-                          setIsServiceOpen(false);
-                        }}
-                        className={cn(
-                          "w-full flex items-center gap-3 p-3 rounded-xl text-sm transition-all hover:bg-muted/50 text-left",
-                          selectedCourseId === service.id ? "bg-primary/5 text-primary font-bold" : "text-gray-600"
-                        )}
-                      >
-                        <CategoryIcon 
-                        category={selectedCategory} 
-                        iconUrl={service.iconUrl || service.icon_url || getCategoryLogo(selectedCategory)}
-                        className="w-4 h-4 shrink-0" 
-                      />
-                        <div className="min-w-0 pr-2 flex-1">
-                          <p className="whitespace-normal leading-tight break-words flex items-center gap-1.5 flex-wrap">
-                            {service.title}
-                            {(service.isPackage || service.is_package) && (
-                              <Badge className="bg-primary/15 text-primary border-none text-[8px] h-3.5 px-1 font-bold shrink-0">
-                                PKG
-                              </Badge>
-                            )}
-                          </p>
-                          {!(service.isPackage || service.is_package) ? (
-                            <p className="text-[10px] text-gray-400 font-bold mt-0.5">
-                              ₹{service.pricePerThousand || service.price || 0} per 1000
-                            </p>
-                          ) : (
-                            <p className="text-[10px] text-primary font-bold mt-0.5">
-                              ₹{service.packagePrice || service.package_price || 0} (Package Price)
-                            </p>
+                    <div className="space-y-1.5">
+                      {filteredServices.map((service) => (
+                        <button
+                          key={service.id}
+                          onClick={() => {
+                            setSelectedCourseId(service.id);
+                            setIsServiceOpen(false);
+                          }}
+                          className={cn(
+                            "w-full flex items-center gap-2.5 px-3 py-2 rounded-xl border text-sm transition-all text-left",
+                            selectedCourseId === service.id
+                              ? "bg-primary/10 text-primary font-bold border-primary/50 shadow-xs"
+                              : "bg-white text-gray-700 border-orange-200/80 hover:border-orange-300 hover:bg-orange-50/40"
                           )}
-                        </div>
-                      </button>
-                    ))}
+                        >
+                          <CategoryIcon 
+                            category={selectedCategory} 
+                            iconUrl={service.iconUrl || service.icon_url || getCategoryLogo(selectedCategory)}
+                            className="w-4 h-4 shrink-0" 
+                          />
+                          <div className="min-w-0 pr-2 flex-1">
+                            <p className="whitespace-normal leading-snug break-words flex items-center gap-1.5 flex-wrap">
+                              {service.title}
+                              {(service.isPackage || service.is_package) && (
+                                <Badge className="bg-primary/15 text-primary border-none text-[8px] h-3.5 px-1 font-bold shrink-0">
+                                  PKG
+                                </Badge>
+                              )}
+                            </p>
+                            {!(service.isPackage || service.is_package) ? (
+                              <p className="text-[10px] text-gray-500 font-bold leading-tight mt-0.5 tabular-nums">
+                                ₹{service.pricePerThousand || service.price || 0} per 1000
+                              </p>
+                            ) : (
+                              <p className="text-[10px] text-primary font-bold leading-tight mt-0.5 tabular-nums">
+                                ₹{service.packagePrice || service.package_price || 0} (Package Price)
+                              </p>
+                            )}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                    {filteredServices.length > 6 && (
+                      <div className="sticky bottom-0 left-0 right-0 bg-card/95 backdrop-blur-sm border-t border-border/60 px-3 py-1.5 mt-1.5 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-gray-500 pointer-events-none">
+                        <ChevronDown className="w-3.5 h-3.5 text-primary" />
+                        <span>Scroll for more ({filteredServices.length} services)</span>
+                      </div>
+                    )}
                   </motion.div>
                 </>
               )}
