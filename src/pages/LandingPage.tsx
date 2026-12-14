@@ -1,6 +1,16 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { landingPages, landingPagesBySlug, generateLandingPageSEOContent } from "@/data/landingPages";
+import {
+  landingPages,
+  resolveLandingPageBySlug,
+  generateLandingPageSEOContent,
+  TOTAL_SMM_PAGES_COUNT,
+  TOTAL_LANDING_PAGES_COUNT,
+  getLandingPageAt,
+  getLandingPageIndexBySlug,
+  getTotalCategoryCounts,
+  searchAllLandingPages
+} from "@/data/landingPages";
 import { toast } from "sonner";
 import { auth, googleProvider } from "@/lib/firebase";
 import { signInWithPopup } from "firebase/auth";
@@ -67,7 +77,7 @@ export default function LandingPage() {
 
   // Find landing page config based on slug + save zero-DB-cost attribution
   useEffect(() => {
-    const found = slug ? landingPagesBySlug.get(slug) : undefined;
+    const found = slug ? resolveLandingPageBySlug(slug) : undefined;
     const resolved = found ? generateLandingPageSEOContent(found) : generateLandingPageSEOContent(landingPages[0]);
     setPageConfig(resolved);
     setDirCategory("Recommended");
@@ -801,30 +811,46 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 4. FILTERABLE INTERNAL LINKING DIRECTORY ACROSS ALL SMM SEO PAGES */}
+      {/* 4. FILTERABLE INTERNAL LINKING DIRECTORY ACROSS ALL 60,000+ SMM SEO PAGES */}
       <section className="max-w-5xl mx-auto px-4 mb-20">
         {(() => {
-          const smmOnlyPages = landingPages.filter((lp) => lp.category !== "Road Roller");
-          const filteredPages =
-            dirCategory === "Recommended"
-              ? [
-                  ...smmOnlyPages.slice(0, 8),
-                  ...smmOnlyPages.filter((lp) => lp.isHinglish && lp.category === pageConfig.category && lp.slug !== pageConfig.slug).slice(0, 12),
-                  ...smmOnlyPages.filter((lp) => lp.category === pageConfig.category && lp.slug !== pageConfig.slug).slice(0, 15)
-                ].filter((lp, i, arr) => arr.findIndex((x) => x.slug === lp.slug) === i)
-              : dirCategory === "Hinglish Guides"
-                ? smmOnlyPages.filter((lp) => lp.isHinglish)
-                : dirCategory === "All"
-                  ? smmOnlyPages
-                  : smmOnlyPages.filter((lp) => lp.category === dirCategory);
+          const totalCounts = getTotalCategoryCounts();
+          let visiblePages: typeof landingPages = [];
+          let totalMatchingCount = TOTAL_SMM_PAGES_COUNT;
 
-          const visiblePages = filteredPages.slice(0, dirLimit);
+          if (dirCategory === "Recommended") {
+            const curIdx = getLandingPageIndexBySlug(pageConfig.slug);
+            const recMap = new Map<string, typeof landingPages[number]>();
+            const addRec = (lp?: typeof landingPages[number]) => {
+              if (!lp || lp.category === "Road Roller" || lp.slug === pageConfig.slug || recMap.has(lp.slug)) return;
+              recMap.set(lp.slug, lp);
+            };
+            landingPages.slice(0, 8).forEach(addRec);
+            [7, 43, 353, 1999, 10015, 12505, 22515, 32515, 45005].forEach((step) => {
+              addRec(getLandingPageAt((curIdx + step) % TOTAL_LANDING_PAGES_COUNT));
+            });
+            searchAllLandingPages("", pageConfig.category, 25).forEach(addRec);
+            const recList = Array.from(recMap.values());
+            totalMatchingCount = recList.length;
+            visiblePages = recList.slice(0, dirLimit);
+          } else {
+            visiblePages = searchAllLandingPages("", dirCategory, dirLimit);
+            if (dirCategory === "All") {
+              totalMatchingCount = TOTAL_SMM_PAGES_COUNT;
+            } else if (dirCategory === "Hinglish Guides") {
+              totalMatchingCount = Math.floor(TOTAL_SMM_PAGES_COUNT * 0.45);
+            } else if (dirCategory === "Resellers") {
+              totalMatchingCount = 700;
+            } else {
+              totalMatchingCount = totalCounts[dirCategory] || visiblePages.length;
+            }
+          }
 
           return (
             <>
               <div className="border-t border-gray-100 pt-12 text-center mb-6 space-y-2">
-                <h2 className="text-xl font-bold text-slate-900">Explore All {smmOnlyPages.length.toLocaleString()} SMM Services &amp; Guides</h2>
-                <p className="text-xs text-gray-400">Browse wholesale SMM packages across Instagram, YouTube, Facebook, WhatsApp, Telegram, Twitter (X), TikTok &amp; Indian cities</p>
+                <h2 className="text-xl font-bold text-slate-900">Explore All {TOTAL_SMM_PAGES_COUNT.toLocaleString()} SMM Services &amp; Guides</h2>
+                <p className="text-xs text-gray-400">Browse wholesale SMM packages across Instagram, YouTube, Facebook, WhatsApp, Telegram, Twitter (X), TikTok, creator niches &amp; 125+ Indian cities</p>
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-2 mb-6">
@@ -842,7 +868,7 @@ export default function LandingPage() {
                         : "bg-white text-gray-600 border-gray-200 hover:border-gray-300"
                     }`}
                   >
-                    {cat === "All" ? `All (${smmOnlyPages.length})` : cat}
+                    {cat === "All" ? `All (${TOTAL_SMM_PAGES_COUNT.toLocaleString()})` : cat}
                   </button>
                 ))}
               </div>
@@ -862,7 +888,7 @@ export default function LandingPage() {
                 ))}
               </div>
 
-              {filteredPages.length > visiblePages.length && (
+              {visiblePages.length >= dirLimit && totalMatchingCount > visiblePages.length && (
                 <div className="mt-6 text-center">
                   <Button
                     type="button"
@@ -871,7 +897,7 @@ export default function LandingPage() {
                     onClick={() => setDirLimit((prev) => prev + 60)}
                     className="rounded-xl text-xs font-bold px-6"
                   >
-                    Show More ({filteredPages.length - visiblePages.length} remaining)
+                    Show More ({(totalMatchingCount - visiblePages.length).toLocaleString()} remaining)
                   </Button>
                 </div>
               )}

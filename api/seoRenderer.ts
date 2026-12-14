@@ -1,4 +1,12 @@
-import { landingPages, landingPagesBySlug, landingPagesIndexBySlug, generateLandingPageSEOContent } from "../src/data/landingPages";
+import {
+  landingPages,
+  resolveLandingPageBySlug,
+  getLandingPageIndexBySlug,
+  getLandingPageAt,
+  getLandingPageSlugAndPriorityAt,
+  TOTAL_LANDING_PAGES_COUNT,
+  generateLandingPageSEOContent
+} from "../src/data/landingPages";
 
 function escapeHtmlAttr(value: string): string {
   return String(value || "")
@@ -17,7 +25,7 @@ function escapeHtmlText(value: string): string {
 
 export function getSeoPageBySlug(slug?: string) {
   const clean = String(slug || "").trim().replace(/^\/+|\/+$/g, "");
-  const found = landingPagesBySlug.get(clean) || landingPages[0];
+  const found = resolveLandingPageBySlug(clean) || landingPages[0];
   return generateLandingPageSEOContent(found);
 }
 
@@ -160,7 +168,7 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
 
   html = html.replace(/<\/head>/i, `    ${structuredDataBlock}\n  </head>`);
 
-  const currentIndex = landingPagesIndexBySlug.get(page.slug) ?? 0;
+  const currentIndex = getLandingPageIndexBySlug(page.slug);
   const relatedMap = new Map<string, typeof landingPages[number]>();
   const addRel = (lp?: typeof landingPages[number]) => {
     if (!lp || lp.slug === page.slug || relatedMap.has(lp.slug)) return;
@@ -172,14 +180,15 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
   if (isRoadRoller) {
     landingPages.filter((lp) => lp.category === "Road Roller").forEach(addRel);
   } else {
-    landingPages.slice(0, 8).forEach(addRel);
-    for (let i = 1; i <= 10; i++) {
-      addRel(landingPages[(currentIndex + i) % landingPages.length]);
+    landingPages.slice(0, 6).forEach(addRel);
+    const strides = [1, 2, 3, 7, 17, 73, 353, 1499, 5003, 12503, 22507, 37511, 49999];
+    for (const step of strides) {
+      addRel(getLandingPageAt((currentIndex + step) % TOTAL_LANDING_PAGES_COUNT));
     }
-    for (let i = 1; i <= 4; i++) {
-      addRel(landingPages[(currentIndex - i + landingPages.length) % landingPages.length]);
+    for (let i = 1; i <= 5; i++) {
+      addRel(getLandingPageAt((currentIndex - i + TOTAL_LANDING_PAGES_COUNT) % TOTAL_LANDING_PAGES_COUNT));
     }
-    for (let i = 0; i < landingPages.length && relatedMap.size < 28; i++) {
+    for (let i = 0; i < landingPages.length && relatedMap.size < 32; i++) {
       if (landingPages[i].category === page.category) addRel(landingPages[i]);
     }
   }
@@ -221,11 +230,20 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
     : `
       <main id="seo-ssr-preview" style="max-width:860px;margin:0 auto;padding:32px 16px;font-family:system-ui,-apple-system,sans-serif;color:#111827;line-height:1.6;">
         <header>
-          <p style="font-size:12px;font-weight:700;color:#6366f1;text-transform:uppercase;letter-spacing:.06em;">Pyare SMM Panel — ${escapeHtmlText(page.category)}</p>
+          <p style="font-size:12px;font-weight:700;color:#6366f1;text-transform:uppercase;letter-spacing:.06em;">Pyare SMM Panel — ${escapeHtmlText(page.category)} (Updated Dec 2026)</p>
           <h1 style="font-size:32px;font-weight:800;margin:8px 0 12px;">${escapeHtmlText(page.h1)}</h1>
           <p style="font-size:16px;color:#374151;">${escapeHtmlText(page.introText)}</p>
           <p style="margin-top:16px;"><a href="/courses" style="font-weight:700;color:#4f46e5;">Place Order Now</a> &middot; <a href="/login" style="font-weight:700;color:#4f46e5;">Create Free Account</a></p>
         </header>
+        <section style="margin-top:20px;">
+          <h2>Key Highlights — ${escapeHtmlText(page.mainKeyword)}</h2>
+          <ul>
+            <li><strong>Start Time:</strong> Instant 0–5 Minutes Automated Processing</li>
+            <li><strong>Safety:</strong> 100% Password-Free Public Link Ordering</li>
+            <li><strong>Payments:</strong> 24/7 Paytm, PhonePe, Google Pay &amp; FamPay UPI QR</li>
+            <li><strong>Guarantee:</strong> 1-Click Refill Support &amp; Auto-Refund on Cancel</li>
+          </ul>
+        </section>
         <section style="margin-top:28px;">
           <h2>${escapeHtmlText(page.section1_title)}</h2>
           <p>${escapeHtmlText(page.section1_text)}</p>
@@ -246,33 +264,56 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
   return html;
 }
 
-export function generateDynamicSitemapXml(origin = "https://www.pyaresmmpanel.online"): string {
+export const SITEMAP_CHUNK_SIZE = 21000;
+
+export function getSitemapPartCount(): number {
+  return Math.ceil(TOTAL_LANDING_PAGES_COUNT / SITEMAP_CHUNK_SIZE);
+}
+
+export function generateSitemapIndexXml(origin = "https://www.pyaresmmpanel.online"): string {
   const cleanOrigin = origin.replace(/\/+$/, "");
-  const today = "2026-12-10";
-  const staticUrls = [
-    { loc: `${cleanOrigin}/`, priority: "1.0", changefreq: "daily" },
-    { loc: `${cleanOrigin}/login`, priority: "0.8", changefreq: "weekly" },
-    { loc: `${cleanOrigin}/courses`, priority: "0.9", changefreq: "daily" }
+  const today = "2026-12-14";
+  const parts = getSitemapPartCount();
+  const entries: string[] = [];
+  for (let i = 1; i <= parts; i++) {
+    entries.push(`  <sitemap><loc>${escapeHtmlText(`${cleanOrigin}/sitemap-${i}.xml`)}</loc><lastmod>${today}</lastmod></sitemap>`);
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join("\n")}\n</sitemapindex>\n`;
+}
+
+export function generateSitemapChunkXml(part: number, origin = "https://www.pyaresmmpanel.online"): string {
+  const cleanOrigin = origin.replace(/\/+$/, "");
+  const today = "2026-12-14";
+  const partsCount = getSitemapPartCount();
+  const safePart = Math.max(1, Math.min(partsCount, Math.floor(part || 1)));
+  const start = (safePart - 1) * SITEMAP_CHUNK_SIZE;
+  const end = Math.min(TOTAL_LANDING_PAGES_COUNT, start + SITEMAP_CHUNK_SIZE);
+
+  const lines: string[] = [
+    `<?xml version="1.0" encoding="UTF-8"?>`,
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
   ];
 
-  const pageUrls = landingPages.map((lp, idx) => ({
-    loc: `${cleanOrigin}/p/${lp.slug}`,
-    priority:
-      lp.category === "Road Roller"
-        ? "0.9"
-        : idx < 10 || (idx >= 500 && idx < 530) || (idx >= 800 && idx < 840)
-          ? "0.95"
-          : idx < 200 || lp.isHinglish
-            ? "0.9"
-            : "0.8",
-    changefreq: "weekly"
-  }));
+  if (safePart === 1) {
+    lines.push(
+      `<url><loc>${escapeHtmlText(`${cleanOrigin}/`)}</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
+      `<url><loc>${escapeHtmlText(`${cleanOrigin}/login`)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
+      `<url><loc>${escapeHtmlText(`${cleanOrigin}/courses`)}</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>`
+    );
+  }
 
-  const entries = [...staticUrls, ...pageUrls]
-    .map(
-      (u) => `<url><loc>${escapeHtmlText(u.loc)}</loc><lastmod>${today}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`
-    )
-    .join("\n");
+  for (let idx = start; idx < end; idx++) {
+    const info = getLandingPageSlugAndPriorityAt(idx);
+    if (!info) continue;
+    lines.push(
+      `<url><loc>${escapeHtmlText(`${cleanOrigin}/p/${info.slug}`)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>${info.priority}</priority></url>`
+    );
+  }
 
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
+  lines.push(`</urlset>`);
+  return lines.join("\n") + "\n";
+}
+
+export function generateDynamicSitemapXml(origin = "https://www.pyaresmmpanel.online"): string {
+  return generateSitemapIndexXml(origin);
 }

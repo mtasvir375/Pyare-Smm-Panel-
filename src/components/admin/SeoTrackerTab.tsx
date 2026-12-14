@@ -3,7 +3,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { landingPages } from "@/data/landingPages";
+import {
+  TOTAL_LANDING_PAGES_COUNT,
+  getTotalCategoryCounts,
+  searchAllLandingPages
+} from "@/data/landingPages";
 import { formatApiUrl } from "@/lib/apiConfig";
 import axios from "axios";
 import { toast } from "sonner";
@@ -36,46 +40,11 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
   const searchConsoleUrl = "https://search.google.com/search-console";
 
   const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = {
-      Instagram: 0,
-      YouTube: 0,
-      Facebook: 0,
-      WhatsApp: 0,
-      Telegram: 0,
-      Twitter: 0,
-      TikTok: 0,
-      Other: 0
-    };
-    for (const lp of landingPages) {
-      if (lp.category in counts) {
-        counts[lp.category]++;
-      } else {
-        counts.Other++;
-      }
-    }
-    return counts;
+    return getTotalCategoryCounts();
   }, []);
 
   const filteredPages = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    return landingPages
-      .filter((lp) => {
-        if (categoryFilter !== "All") {
-          if (categoryFilter === "Other") {
-            if (["Instagram", "YouTube", "Facebook", "WhatsApp", "Telegram", "Twitter", "TikTok"].includes(lp.category)) return false;
-          } else if (lp.category !== categoryFilter) {
-            return false;
-          }
-        }
-        if (!q) return true;
-        return (
-          lp.slug.toLowerCase().includes(q) ||
-          lp.mainKeyword.toLowerCase().includes(q) ||
-          lp.title.toLowerCase().includes(q) ||
-          lp.keywords.some((k) => k.toLowerCase().includes(q))
-        );
-      })
-      .slice(0, 40);
+    return searchAllLandingPages(searchTerm, categoryFilter, 40);
   }, [searchTerm, categoryFilter]);
 
   const handleCopySitemap = async () => {
@@ -120,7 +89,7 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
         <Card className="border-none shadow-sm bg-slate-900 text-white col-span-2 sm:col-span-1">
           <CardContent className="p-3.5">
             <p className="text-[11px] text-slate-300 font-semibold">Total Live Pages</p>
-            <p className="text-2xl font-black mt-1 tabular-nums">{landingPages.length.toLocaleString()}</p>
+            <p className="text-2xl font-black mt-1 tabular-nums">{TOTAL_LANDING_PAGES_COUNT.toLocaleString()}</p>
           </CardContent>
         </Card>
         <Card className="border-none shadow-sm bg-pink-50">
@@ -210,7 +179,7 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
             </div>
             <div className="bg-white p-3 rounded-xl border border-gray-100 space-y-1">
               <p className="font-bold text-slate-900">3. Customer yahan se aaya ya nahi?</p>
-              <p className="text-gray-600">Jab koi visitor in {landingPages.length} pages se aakar naya account banata hai, website automatically uska exact keyword page &amp; referrer save karti hai (niche button se dekhen).</p>
+              <p className="text-gray-600">Jab koi visitor in {TOTAL_LANDING_PAGES_COUNT.toLocaleString()} pages se aakar naya account banata hai, website automatically uska exact keyword page &amp; referrer save karti hai (niche button se dekhen).</p>
             </div>
           </div>
         </CardContent>
@@ -225,7 +194,7 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
               SEO &amp; Google Customers Tracker
             </CardTitle>
             <CardDescription className="text-xs text-gray-500">
-              Yahan un naye customers ki list dikhegi jo aapke {landingPages.length} SEO keyword pages ke zariye register hue hain (Zero background reads — sirf button dabane par load hoga).
+              Yahan un naye customers ki list dikhegi jo aapke {TOTAL_LANDING_PAGES_COUNT.toLocaleString()} SEO keyword pages ke zariye register hue hain (Zero background reads — sirf button dabane par load hoga).
             </CardDescription>
           </div>
           <Button
@@ -242,7 +211,7 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
           {!hasLoadedSignups ? (
             <div className="text-center py-8 bg-slate-50 rounded-xl border border-dashed border-slate-200">
               <TrendingUp className="w-8 h-8 text-indigo-400 mx-auto mb-2" />
-              <p className="text-xs font-semibold text-slate-700">Click "Check SEO Customers" to view signups coming from your {landingPages.length} SEO pages</p>
+              <p className="text-xs font-semibold text-slate-700">Click "Check SEO Customers" to view signups coming from your {TOTAL_LANDING_PAGES_COUNT.toLocaleString()} SEO pages</p>
               <p className="text-[11px] text-gray-400 mt-1">Only loads on click so zero database quota is used automatically.</p>
             </div>
           ) : seoSignups.length === 0 ? (
@@ -283,7 +252,7 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
         <CardHeader className="pb-3">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <CardTitle className="text-base font-bold">Browse &amp; Preview All {landingPages.length} Keyword Pages</CardTitle>
+              <CardTitle className="text-base font-bold">Browse &amp; Preview All {TOTAL_LANDING_PAGES_COUNT.toLocaleString()} Keyword Pages</CardTitle>
               <CardDescription className="text-xs text-gray-500">Kisi bhi platform, service, city ya keyword ko search karke uska live Google page check karein</CardDescription>
             </div>
             <div className="relative w-full md:w-72">
@@ -291,7 +260,7 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
               <Input
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search e.g. Jaipur, Reels, Telegram..."
+                placeholder="Search e.g. Jaipur, BGMI, 1000, Telegram..."
                 className="pl-9 rounded-xl bg-white"
               />
             </div>
@@ -336,7 +305,7 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
             ))}
           </div>
           <p className="text-[11px] text-gray-400 text-center mt-4">
-            Showing {filteredPages.length} matching pages (type any keyword above to filter across all {landingPages.length} pages).
+            Showing {filteredPages.length} matching pages (type any keyword above to filter across all {TOTAL_LANDING_PAGES_COUNT.toLocaleString()} pages).
           </p>
         </CardContent>
       </Card>

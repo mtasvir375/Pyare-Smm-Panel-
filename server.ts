@@ -38,7 +38,13 @@ import {
   getAllLocalCollections
 } from "./api/localDb";
 import { migrateAllFromFirebase } from "./api/migrateFromFirebase";
-import { renderLandingPageHtml, generateDynamicSitemapXml } from "./api/seoRenderer";
+import {
+  renderLandingPageHtml,
+  generateDynamicSitemapXml,
+  generateSitemapIndexXml,
+  generateSitemapChunkXml,
+  getSitemapPartCount
+} from "./api/seoRenderer";
 
 import admin from "firebase-admin";
 import { getFirestore } from "firebase-admin/firestore";
@@ -9412,7 +9418,7 @@ export async function startServer() {
     }
   });
 
-  // Explicit Sitemap Handler for Google Search Console and SEO Crawlers
+  // Explicit Sitemap Index & Split Chunk Handlers for Google Search Console and SEO Crawlers
   app.get("/sitemap.xml", (req, res) => {
     const pathsToTry = [
       path.join(process.cwd(), "dist", "sitemap.xml"),
@@ -9425,7 +9431,27 @@ export async function startServer() {
       }
     }
     res.header("Content-Type", "application/xml; charset=utf-8");
-    return res.send(generateDynamicSitemapXml("https://www.pyaresmmpanel.online"));
+    return res.send(generateSitemapIndexXml("https://www.pyaresmmpanel.online"));
+  });
+
+  app.get("/sitemap-:part.xml", (req, res) => {
+    const part = parseInt(String(req.params.part || ""), 10);
+    if (!Number.isFinite(part) || part < 1 || part > getSitemapPartCount()) {
+      return res.status(404).send("Sitemap part not found");
+    }
+    const filename = `sitemap-${part}.xml`;
+    const pathsToTry = [
+      path.join(process.cwd(), "dist", filename),
+      path.join(process.cwd(), "public", filename),
+    ];
+    for (const p of pathsToTry) {
+      if (fs.existsSync(p)) {
+        res.header("Content-Type", "application/xml; charset=utf-8");
+        return res.sendFile(p);
+      }
+    }
+    res.header("Content-Type", "application/xml; charset=utf-8");
+    return res.send(generateSitemapChunkXml(part, "https://www.pyaresmmpanel.online"));
   });
 
   // Explicit Robots.txt Handler

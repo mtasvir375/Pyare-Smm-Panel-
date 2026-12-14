@@ -1,3 +1,13 @@
+import {
+  VIRTUAL_50K_COUNT,
+  getVirtual50kBySlug,
+  getVirtual50kIndexBySlug,
+  getVirtual50kAt,
+  getVirtual50kSlugAndPriorityAt,
+  getVirtual50kCategoryCounts,
+  searchVirtual50k
+} from "./landingPages50k";
+
 export interface LandingPageConfig {
   slug: string;
   title: string;
@@ -2071,6 +2081,112 @@ export const landingPagesBySlug: Map<string, LandingPageConfig> = new Map(
 export const landingPagesIndexBySlug: Map<string, number> = new Map(
   landingPages.map((lp, idx) => [lp.slug, idx])
 );
+
+export const TOTAL_LANDING_PAGES_COUNT = landingPages.length + VIRTUAL_50K_COUNT;
+export const TOTAL_SMM_PAGES_COUNT =
+  landingPages.filter((lp) => lp.category !== "Road Roller").length + VIRTUAL_50K_COUNT;
+
+export function resolveLandingPageBySlug(slug?: string): LandingPageConfig | undefined {
+  const clean = String(slug || "").trim().replace(/^\/+|\/+$/g, "");
+  if (!clean) return undefined;
+  return landingPagesBySlug.get(clean) || getVirtual50kBySlug(clean) || undefined;
+}
+
+export function getLandingPageIndexBySlug(slug?: string): number {
+  const clean = String(slug || "").trim().replace(/^\/+|\/+$/g, "");
+  if (!clean) return 0;
+  const baseIdx = landingPagesIndexBySlug.get(clean);
+  if (baseIdx !== undefined) return baseIdx;
+  const vIdx = getVirtual50kIndexBySlug(clean);
+  return vIdx >= 0 ? landingPages.length + vIdx : 0;
+}
+
+export function getLandingPageAt(index: number): LandingPageConfig | undefined {
+  if (index < 0) return undefined;
+  if (index < landingPages.length) return landingPages[index];
+  return getVirtual50kAt(index - landingPages.length) || undefined;
+}
+
+export function getLandingPageSlugAndPriorityAt(
+  index: number
+): { slug: string; priority: string; isRoadRoller: boolean } | null {
+  if (index < 0) return null;
+  if (index < landingPages.length) {
+    const lp = landingPages[index];
+    const priority =
+      lp.category === "Road Roller"
+        ? "0.9"
+        : index < 10 || (index >= 500 && index < 530) || (index >= 800 && index < 840)
+          ? "0.95"
+          : index < 200 || lp.isHinglish
+            ? "0.9"
+            : "0.8";
+    return { slug: lp.slug, priority, isRoadRoller: lp.category === "Road Roller" };
+  }
+  const v = getVirtual50kSlugAndPriorityAt(index - landingPages.length);
+  return v ? { slug: v.slug, priority: v.priority, isRoadRoller: false } : null;
+}
+
+let _cachedTotalCategoryCounts: Record<string, number> | null = null;
+export function getTotalCategoryCounts(): Record<string, number> {
+  if (_cachedTotalCategoryCounts) return _cachedTotalCategoryCounts;
+  const counts = getVirtual50kCategoryCounts();
+  for (const lp of landingPages) {
+    if (lp.category in counts) {
+      counts[lp.category]++;
+    } else {
+      counts.Other++;
+    }
+  }
+  _cachedTotalCategoryCounts = counts;
+  return counts;
+}
+
+export function searchAllLandingPages(
+  query: string,
+  categoryFilter: string,
+  limit = 40
+): LandingPageConfig[] {
+  const q = query.trim().toLowerCase();
+  const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+  const mainCats = new Set(["Instagram", "YouTube", "Facebook", "WhatsApp", "Telegram", "Twitter", "TikTok"]);
+
+  const results: LandingPageConfig[] = [];
+
+  for (let i = 0; i < landingPages.length && results.length < limit; i++) {
+    const lp = landingPages[i];
+    if (categoryFilter && categoryFilter !== "All" && categoryFilter !== "Recommended") {
+      if (categoryFilter === "Hinglish Guides") {
+        if (!lp.isHinglish) continue;
+      } else if (categoryFilter === "Other") {
+        if (mainCats.has(lp.category)) continue;
+      } else if (lp.category !== categoryFilter) {
+        continue;
+      }
+    }
+    if (tokens.length > 0) {
+      const hay = `${lp.slug} ${lp.mainKeyword} ${lp.title} ${lp.keywords.join(" ")}`.toLowerCase();
+      let ok = true;
+      for (let t = 0; t < tokens.length; t++) {
+        if (!hay.includes(tokens[t])) {
+          ok = false;
+          break;
+        }
+      }
+      if (!ok) continue;
+    }
+    results.push(lp);
+  }
+
+  if (results.length < limit) {
+    const extra = searchVirtual50k(query, categoryFilter, limit - results.length, 0);
+    for (const item of extra) {
+      results.push(item);
+    }
+  }
+
+  return results;
+}
 
 function hashSlug(slug: string): number {
   let h = 2166136261;

@@ -4,7 +4,7 @@ import Navbar from "./Navbar";
 import { Toaster, toast } from "sonner";
 import WhatsAppButton from "./WhatsAppButton";
 import { useAuth } from "@/context/AuthContext";
-import { landingPagesBySlug } from "@/data/landingPages";
+import { resolveLandingPageBySlug } from "@/data/landingPages";
 
 export default function Layout() {
   const location = useLocation();
@@ -12,7 +12,7 @@ export default function Layout() {
   const pSlug = location.pathname.startsWith("/p/")
     ? location.pathname.slice(3).replace(/^\/+|\/+$/g, "")
     : "";
-  const isRoadRollerRoute = pSlug ? landingPagesBySlug.get(pSlug)?.category === "Road Roller" : false;
+  const isRoadRollerRoute = pSlug ? resolveLandingPageBySlug(pSlug)?.category === "Road Roller" : false;
 
   // Mobile-Only Mode state: check local cache first for instant response
   const [mobileOnlyMode, setMobileOnlyMode] = useState<boolean>(() => {
