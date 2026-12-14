@@ -826,7 +826,7 @@ export default function LandingPage() {
               recMap.set(lp.slug, lp);
             };
             landingPages.slice(0, 8).forEach(addRec);
-            [7, 43, 353, 1999, 10015, 12505, 22515, 32515, 45005].forEach((step) => {
+            [7, 43, 353, 1999, 10015, 12505, 22515, 32515, 45005, 62003, 78007, 92009].forEach((step) => {
               addRec(getLandingPageAt((curIdx + step) % TOTAL_LANDING_PAGES_COUNT));
             });
             searchAllLandingPages("", pageConfig.category, 25).forEach(addRec);
@@ -838,9 +838,9 @@ export default function LandingPage() {
             if (dirCategory === "All") {
               totalMatchingCount = TOTAL_SMM_PAGES_COUNT;
             } else if (dirCategory === "Hinglish Guides") {
-              totalMatchingCount = Math.floor(TOTAL_SMM_PAGES_COUNT * 0.45);
+              totalMatchingCount = Math.floor(TOTAL_SMM_PAGES_COUNT * 0.55);
             } else if (dirCategory === "Resellers") {
-              totalMatchingCount = 700;
+              totalMatchingCount = 1500;
             } else {
               totalMatchingCount = totalCounts[dirCategory] || visiblePages.length;
             }
@@ -850,7 +850,7 @@ export default function LandingPage() {
             <>
               <div className="border-t border-gray-100 pt-12 text-center mb-6 space-y-2">
                 <h2 className="text-xl font-bold text-slate-900">Explore All {TOTAL_SMM_PAGES_COUNT.toLocaleString()} SMM Services &amp; Guides</h2>
-                <p className="text-xs text-gray-400">Browse wholesale SMM packages across Instagram, YouTube, Facebook, WhatsApp, Telegram, Twitter (X), TikTok, creator niches &amp; 125+ Indian cities</p>
+                <p className="text-xs text-gray-400">Browse wholesale SMM packages, How-To growth guides &amp; monetization across Instagram, YouTube, Facebook, WhatsApp, Telegram, Twitter (X) &amp; TikTok</p>
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-2 mb-6">

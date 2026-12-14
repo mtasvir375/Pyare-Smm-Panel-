@@ -467,11 +467,167 @@ const CITY_INTENTS_10: CityIntentSpec[] = [
   { key: "under-50-rs-in", label: "Under ₹50", isHinglish: true }
 ];
 
-// Counts: 12,500 + 10,000 + 27,500 = 50,000 pages
-export const MATRIX1_COUNT = SERVICES_125.length * QTY_TIERS_10.length * QTY_MODIFIERS_10.length; // 125 * 10 * 10 = 12,500
-export const MATRIX2_COUNT = NICHES_25.length * NICHE_CORE_SERVICES_20.length * NICHE_INTENTS_20.length; // 25 * 20 * 20 = 10,000
-export const MATRIX3_COUNT = CITIES_125.length * CITY_SERVICES_22.length * CITY_INTENTS_10.length; // 125 * 22 * 10 = 27,500
-export const VIRTUAL_50K_COUNT = MATRIX1_COUNT + MATRIX2_COUNT + MATRIX3_COUNT; // 50,000
+// MATRIX 4: 50 Social Media Topics × 40 Search Phrases × 20 Goal Angles = 40,000 pages (Zero cities — pure Instagram, YouTube, Facebook, Telegram, WhatsApp, Twitter, TikTok searchable questions!)
+interface TopicSpec50 {
+  key: string;
+  label: string;
+  short: string;
+  category: string;
+  rateHint: string;
+  kw: string;
+}
+
+const TOPIC_SERVICES_50: TopicSpec50[] = [
+  // Instagram (14)
+  { key: "instagram-followers", label: "Instagram Followers", short: "IG Followers", category: "Instagram", rateHint: "₹12/1k", kw: "instagram followers" },
+  { key: "instagram-likes", label: "Instagram Likes", short: "IG Likes", category: "Instagram", rateHint: "₹4/1k", kw: "instagram likes" },
+  { key: "instagram-reels-views", label: "Instagram Reels Views", short: "IG Reels Views", category: "Instagram", rateHint: "₹1/1k", kw: "instagram reels views" },
+  { key: "instagram-reels-likes", label: "Instagram Reels Likes", short: "IG Reels Likes", category: "Instagram", rateHint: "₹4/1k", kw: "instagram reels likes" },
+  { key: "instagram-comments", label: "Instagram Comments", short: "IG Comments", category: "Instagram", rateHint: "₹25/1k", kw: "instagram comments" },
+  { key: "instagram-story-views", label: "Instagram Story Views", short: "IG Story Views", category: "Instagram", rateHint: "₹5/1k", kw: "instagram story views" },
+  { key: "instagram-reels-shares", label: "Instagram Reels Shares & Saves", short: "IG Shares & Saves", category: "Instagram", rateHint: "₹8/1k", kw: "instagram reels shares" },
+  { key: "instagram-real-followers", label: "Real Indian Instagram Followers", short: "Real IG Followers", category: "Instagram", rateHint: "₹22/1k", kw: "real instagram followers" },
+  { key: "instagram-nondrop-followers", label: "Non-Drop Instagram Followers", short: "Non-Drop IG", category: "Instagram", rateHint: "₹25/1k", kw: "non drop instagram followers" },
+  { key: "instagram-reels-viral", label: "Instagram Reels Viral Reach", short: "Reels Viral", category: "Instagram", rateHint: "₹2/1k", kw: "instagram reels viral" },
+  { key: "instagram-auto-likes", label: "Instagram Auto Likes", short: "IG Auto Likes", category: "Instagram", rateHint: "₹6/1k", kw: "instagram auto likes" },
+  { key: "instagram-live-views", label: "Instagram Live Video Views", short: "IG Live Views", category: "Instagram", rateHint: "₹40/1k", kw: "instagram live views" },
+  { key: "instagram-channel-members", label: "Instagram Broadcast Channel Members", short: "IG Channel", category: "Instagram", rateHint: "₹32/1k", kw: "instagram broadcast channel" },
+  { key: "instagram-blue-tick-growth", label: "Instagram Verification & Brand Followers", short: "IG Brand Trust", category: "Instagram", rateHint: "₹26/1k", kw: "instagram verified followers" },
+
+  // YouTube (10)
+  { key: "youtube-subscribers", label: "YouTube Subscribers", short: "YT Subscribers", category: "YouTube", rateHint: "₹180/1k", kw: "youtube subscribers" },
+  { key: "youtube-views", label: "YouTube Video Views", short: "YT Views", category: "YouTube", rateHint: "₹45/1k", kw: "youtube views" },
+  { key: "youtube-shorts-views", label: "YouTube Shorts Views", short: "YT Shorts Views", category: "YouTube", rateHint: "₹15/1k", kw: "youtube shorts views" },
+  { key: "youtube-watch-time", label: "YouTube 4000 Hours Watch Time", short: "YT 4000h Watch Time", category: "YouTube", rateHint: "Wholesale", kw: "youtube 4000 hours watch time" },
+  { key: "youtube-monetization", label: "YouTube Channel Monetization", short: "YT Monetization", category: "YouTube", rateHint: "Wholesale", kw: "youtube channel monetization" },
+  { key: "youtube-likes", label: "YouTube Video Likes", short: "YT Likes", category: "YouTube", rateHint: "₹20/1k", kw: "youtube likes" },
+  { key: "youtube-comments", label: "YouTube Custom Comments", short: "YT Comments", category: "YouTube", rateHint: "₹90/1k", kw: "youtube comments" },
+  { key: "youtube-live-viewers", label: "YouTube Live Stream Viewers", short: "YT Live Viewers", category: "YouTube", rateHint: "₹60/1k", kw: "youtube live viewers" },
+  { key: "youtube-shorts-likes", label: "YouTube Shorts Likes & Viral Boost", short: "YT Shorts Likes", category: "YouTube", rateHint: "₹18/1k", kw: "youtube shorts likes" },
+  { key: "youtube-nondrop-subscribers", label: "Non-Drop YouTube Subscribers", short: "Non-Drop YT Subs", category: "YouTube", rateHint: "₹240/1k", kw: "non drop youtube subscribers" },
+
+  // Facebook (9)
+  { key: "facebook-followers", label: "Facebook Followers", short: "FB Followers", category: "Facebook", rateHint: "₹22/1k", kw: "facebook followers" },
+  { key: "facebook-page-followers", label: "Facebook Page Followers", short: "FB Page Followers", category: "Facebook", rateHint: "₹25/1k", kw: "facebook page followers" },
+  { key: "facebook-content-monetization", label: "Facebook Content Monetization", short: "FB Monetization", category: "Facebook", rateHint: "Wholesale", kw: "facebook content monetization" },
+  { key: "facebook-60k-watch-time", label: "Facebook 60k Minutes Watch Time", short: "FB 60k Minutes", category: "Facebook", rateHint: "Wholesale", kw: "facebook 60k watch time" },
+  { key: "facebook-reels-views", label: "Facebook Reels Views", short: "FB Reels Views", category: "Facebook", rateHint: "₹4/1k", kw: "facebook reels views" },
+  { key: "facebook-likes", label: "Facebook Post & Photo Likes", short: "FB Post Likes", category: "Facebook", rateHint: "₹12/1k", kw: "facebook post likes" },
+  { key: "facebook-page-likes", label: "Facebook Page Likes", short: "FB Page Likes", category: "Facebook", rateHint: "₹32/1k", kw: "facebook page likes" },
+  { key: "facebook-comments", label: "Facebook Custom Comments", short: "FB Comments", category: "Facebook", rateHint: "₹45/1k", kw: "facebook comments" },
+  { key: "facebook-group-members", label: "Facebook Group Members", short: "FB Group Members", category: "Facebook", rateHint: "₹38/1k", kw: "facebook group members" },
+
+  // Telegram (6)
+  { key: "telegram-followers", label: "Telegram Channel Followers", short: "TG Followers", category: "Telegram", rateHint: "₹28/1k", kw: "telegram followers" },
+  { key: "telegram-channel-members", label: "Telegram Channel Members", short: "TG Channel Members", category: "Telegram", rateHint: "₹28/1k", kw: "telegram channel members" },
+  { key: "telegram-group-members", label: "Telegram Group Members", short: "TG Group Members", category: "Telegram", rateHint: "₹34/1k", kw: "telegram group members" },
+  { key: "telegram-post-views", label: "Telegram Post Views", short: "TG Post Views", category: "Telegram", rateHint: "₹2/1k", kw: "telegram post views" },
+  { key: "telegram-reactions", label: "Telegram Post Reactions", short: "TG Reactions", category: "Telegram", rateHint: "₹8/1k", kw: "telegram post reactions" },
+  { key: "telegram-poll-votes", label: "Telegram Poll & Contest Votes", short: "TG Poll Votes", category: "Telegram", rateHint: "₹12/1k", kw: "telegram poll votes" },
+
+  // WhatsApp (4)
+  { key: "whatsapp-channel-followers", label: "WhatsApp Channel Followers", short: "WA Channel Followers", category: "WhatsApp", rateHint: "₹42/1k", kw: "whatsapp channel followers" },
+  { key: "whatsapp-channel-members", label: "WhatsApp Channel Members", short: "WA Members", category: "WhatsApp", rateHint: "₹45/1k", kw: "whatsapp channel members" },
+  { key: "whatsapp-channel-reactions", label: "WhatsApp Channel Reactions", short: "WA Reactions", category: "WhatsApp", rateHint: "₹18/1k", kw: "whatsapp channel reactions" },
+  { key: "whatsapp-channel-boost", label: "WhatsApp Business Channel Boost", short: "WA Business Boost", category: "WhatsApp", rateHint: "₹40/1k", kw: "whatsapp channel growth" },
+
+  // Twitter / X (4)
+  { key: "twitter-followers", label: "Twitter (X) Followers", short: "Twitter Followers", category: "Twitter", rateHint: "₹55/1k", kw: "twitter followers" },
+  { key: "twitter-likes", label: "Twitter (X) Likes", short: "Twitter Likes", category: "Twitter", rateHint: "₹22/1k", kw: "twitter likes" },
+  { key: "twitter-retweets", label: "Twitter (X) Retweets & Shares", short: "Twitter Retweets", category: "Twitter", rateHint: "₹28/1k", kw: "twitter retweets" },
+  { key: "twitter-views", label: "Twitter (X) Impressions & Views", short: "Twitter Views", category: "Twitter", rateHint: "₹6/1k", kw: "twitter video views" },
+
+  // TikTok & Core SMM Panel (3)
+  { key: "tiktok-followers", label: "TikTok Followers", short: "TikTok Followers", category: "TikTok", rateHint: "₹35/1k", kw: "tiktok followers" },
+  { key: "tiktok-views-likes", label: "TikTok Views & Likes", short: "TikTok Views", category: "TikTok", rateHint: "₹1/1k", kw: "tiktok views likes" },
+  { key: "social-media-smm-panel", label: "All Social Media SMM Panel", short: "SMM Panel India", category: "Resellers", rateHint: "₹1+/1k", kw: "best smm panel india" }
+];
+
+interface SearchPhraseSpec40 {
+  key: string;
+  isHinglish: boolean;
+  prefixTitleEn: string;
+  titleFn: (t: TopicSpec50, angleLabel: string) => string;
+  h1Fn: (t: TopicSpec50, angleLabel: string) => string;
+}
+
+const SEARCH_PHRASES_40: SearchPhraseSpec40[] = [
+  { key: "how-to-increase", isHinglish: false, prefixTitleEn: "How to Increase", titleFn: (t, a) => `How to Increase ${t.label} — ${a}`, h1Fn: (t, a) => `How to Increase ${t.label} (${a})` },
+  { key: "how-to-get-more", isHinglish: false, prefixTitleEn: "How to Get More", titleFn: (t, a) => `How to Get More ${t.label} — ${a}`, h1Fn: (t, a) => `How to Get More ${t.label} (${a})` },
+  { key: "how-to-grow-fast", isHinglish: false, prefixTitleEn: "How to Grow", titleFn: (t, a) => `How to Grow ${t.label} Fast — ${a}`, h1Fn: (t, a) => `How to Grow ${t.label} Fast (${a})` },
+  { key: "best-way-to-increase", isHinglish: false, prefixTitleEn: "Best Way to Increase", titleFn: (t, a) => `Best Way to Increase ${t.label} — ${a}`, h1Fn: (t, a) => `Best Way to Increase ${t.label} (${a})` },
+  { key: "fast-increase-guide", isHinglish: false, prefixTitleEn: "Fast Increase", titleFn: (t, a) => `Increase ${t.label} Fast — ${a}`, h1Fn: (t, a) => `Fast Increase ${t.label} — ${a}` },
+  { key: "without-password-safe", isHinglish: false, prefixTitleEn: "No Password", titleFn: (t, a) => `Increase ${t.label} Without Password — ${a}`, h1Fn: (t, a) => `Safe ${t.label} Without Password (${a})` },
+  { key: "how-to-buy-cheap", isHinglish: false, prefixTitleEn: "Buy Cheap", titleFn: (t, a) => `How to Buy ${t.label} Cheap — ${a}`, h1Fn: (t, a) => `Buy Cheap ${t.label} Online (${a})` },
+  { key: "best-site-to-increase", isHinglish: false, prefixTitleEn: "Best Site", titleFn: (t, a) => `Best Site to Increase ${t.label} — ${a}`, h1Fn: (t, a) => `Best Website for ${t.label} — ${a}` },
+  { key: "best-panel-india", isHinglish: false, prefixTitleEn: "Best Panel", titleFn: (t, a) => `Best ${t.label} Panel India — ${a}`, h1Fn: (t, a) => `Best Indian Panel for ${t.label} (${a})` },
+  { key: "trusted-growth-site", isHinglish: false, prefixTitleEn: "Trusted Site", titleFn: (t, a) => `Trusted Website for ${t.label} — ${a}`, h1Fn: (t, a) => `Trusted ${t.label} Growth Site — ${a}` },
+  { key: "kaise-badhaye", isHinglish: true, prefixTitleEn: "Kaise Badhaye", titleFn: (t, a) => `${t.label} Kaise Badhaye — ${a}`, h1Fn: (t, a) => `${t.label} Kaise Badhaye (${a})` },
+  { key: "kaise-badhate-hain", isHinglish: true, prefixTitleEn: "Kaise Badhate Hain", titleFn: (t, a) => `${t.label} Kaise Badhate Hain — ${a}`, h1Fn: (t, a) => `${t.label} Kaise Badhate Hain (${a})` },
+  { key: "badhane-ka-tarika", isHinglish: true, prefixTitleEn: "Badhane Ka Tarika", titleFn: (t, a) => `${t.label} Badhane Ka Sahi Tarika — ${a}`, h1Fn: (t, a) => `${t.label} Badhane Ka Safe Tarika (${a})` },
+  { key: "badhane-wali-website", isHinglish: true, prefixTitleEn: "Badhane Wali Website", titleFn: (t, a) => `${t.label} Badhane Wali Website — ${a}`, h1Fn: (t, a) => `${t.label} Badhane Wali Best Website (${a})` },
+  { key: "jaldi-kaise-badhaye", isHinglish: true, prefixTitleEn: "Jaldi Kaise Badhaye", titleFn: (t, a) => `${t.label} Jaldi Kaise Badhaye — ${a}`, h1Fn: (t, a) => `${t.label} Jaldi Kaise Badhaye (${a})` },
+  { key: "real-kaise-badhaye", isHinglish: true, prefixTitleEn: "Real Kaise Badhaye", titleFn: (t, a) => `Real ${t.label} Kaise Badhaye — ${a}`, h1Fn: (t, a) => `Real ${t.label} Kaise Badhaye (${a})` },
+  { key: "bina-password-kaise-badhaye", isHinglish: true, prefixTitleEn: "Bina Password", titleFn: (t, a) => `Bina Password ${t.label} Kaise Badhaye — ${a}`, h1Fn: (t, a) => `Bina Password ${t.label} Kaise Badhaye (${a})` },
+  { key: "bina-login-kaise-badhaye", isHinglish: true, prefixTitleEn: "Bina Login", titleFn: (t, a) => `Bina Login ${t.label} Kaise Badhaye — ${a}`, h1Fn: (t, a) => `Bina Login ${t.label} Kaise Badhaye (${a})` },
+  { key: "bina-app-kaise-badhaye", isHinglish: true, prefixTitleEn: "Bina App", titleFn: (t, a) => `Bina App Download ${t.label} Kaise Badhaye`, h1Fn: (t, a) => `Bina APK App ${t.label} Kaise Badhaye (${a})` },
+  { key: "mobile-se-kaise-badhaye", isHinglish: true, prefixTitleEn: "Mobile Se", titleFn: (t, a) => `Mobile Se ${t.label} Kaise Badhaye — ${a}`, h1Fn: (t, a) => `Apne Phone Se ${t.label} Kaise Badhaye (${a})` },
+  { key: "1-din-me-kaise-badhaye", isHinglish: true, prefixTitleEn: "1 Din Me", titleFn: (t, a) => `1 Din Me ${t.label} Kaise Badhaye — ${a}`, h1Fn: (t, a) => `1 Din Me Tezi Se ${t.label} Kaise Badhaye (${a})` },
+  { key: "1-ghante-me-kaise-badhaye", isHinglish: true, prefixTitleEn: "1 Ghante Me", titleFn: (t, a) => `1 Ghante Me ${t.label} Kaise Badhaye — ${a}`, h1Fn: (t, a) => `1 Ghante Me ${t.label} Kaise Badhaye (${a})` },
+  { key: "zero-se-kaise-badhaye", isHinglish: true, prefixTitleEn: "Zero Se", titleFn: (t, a) => `Zero Se ${t.label} Kaise Badhaye — ${a}`, h1Fn: (t, a) => `Zero Se ${t.label} Kaise Badhaye (${a})` },
+  { key: "saste-me-kaise-badhaye", isHinglish: true, prefixTitleEn: "Saste Me", titleFn: (t, a) => `Sabse Saste Me ${t.label} Kaise Badhaye`, h1Fn: (t, a) => `Sabse Saste Me ${t.label} Kaise Badhaye (${a})` },
+  { key: "online-kaise-kharide", isHinglish: true, prefixTitleEn: "Online Kaise Kharide", titleFn: (t, a) => `${t.label} Online Kaise Kharide — ${a}`, h1Fn: (t, a) => `${t.label} Online Kaise Kharide (${a})` },
+  { key: "kahan-se-kharide", isHinglish: true, prefixTitleEn: "Kahan Se Kharide", titleFn: (t, a) => `${t.label} Kahan Se Kharide — ${a}`, h1Fn: (t, a) => `${t.label} Kahan Se Kharide — Safe Site (${a})` },
+  { key: "upi-se-kaise-badhaye", isHinglish: true, prefixTitleEn: "UPI Se", titleFn: (t, a) => `UPI Se ${t.label} Kaise Badhaye — ${a}`, h1Fn: (t, a) => `Instant UPI Se ${t.label} Kaise Badhaye (${a})` },
+  { key: "paytm-se-kaise-badhaye", isHinglish: true, prefixTitleEn: "Paytm Se", titleFn: (t, a) => `Paytm Se ${t.label} Kaise Badhaye — ${a}`, h1Fn: (t, a) => `Paytm QR Se ${t.label} Kaise Badhaye (${a})` },
+  { key: "phonepe-se-kaise-badhaye", isHinglish: true, prefixTitleEn: "PhonePe Se", titleFn: (t, a) => `PhonePe Se ${t.label} Kaise Badhaye — ${a}`, h1Fn: (t, a) => `PhonePe QR Se ${t.label} Kaise Badhaye (${a})` },
+  { key: "fampay-se-kaise-badhaye", isHinglish: true, prefixTitleEn: "FamPay Se", titleFn: (t, a) => `FamPay Se ${t.label} Kaise Badhaye — ${a}`, h1Fn: (t, a) => `FamPay UPI Se ${t.label} Kaise Badhaye (${a})` },
+  { key: "10-rupees-me-kaise-badhaye", isHinglish: true, prefixTitleEn: "₹10 Me", titleFn: (t, a) => `10 Rupaye Me ${t.label} Kaise Badhaye — ${a}`, h1Fn: (t, a) => `Sirf ₹10 Me ${t.label} Kaise Badhaye (${a})` },
+  { key: "50-rupees-me-kaise-badhaye", isHinglish: true, prefixTitleEn: "₹50 Me", titleFn: (t, a) => `50 Rupaye Me ${t.label} Kaise Badhaye — ${a}`, h1Fn: (t, a) => `₹50 Me ${t.label} Kaise Badhaye (${a})` },
+  { key: "non-drop-kaise-badhaye", isHinglish: true, prefixTitleEn: "Non-Drop", titleFn: (t, a) => `Non-Drop ${t.label} Kaise Badhaye — ${a}`, h1Fn: (t, a) => `Non-Drop ${t.label} Kaise Badhaye (${a})` },
+  { key: "indian-kaise-badhaye", isHinglish: true, prefixTitleEn: "Indian", titleFn: (t, a) => `Indian ${t.label} Kaise Badhaye — ${a}`, h1Fn: (t, a) => `Indian Audience Wale ${t.label} Kaise Badhaye (${a})` },
+  { key: "viral-karne-ka-tarika", isHinglish: true, prefixTitleEn: "Viral Karna", titleFn: (t, a) => `Content Viral Karne Ke Liye ${t.label}`, h1Fn: (t, a) => `Content Viral Karne Ke Liye ${t.label} (${a})` },
+  { key: "monetize-karne-ke-liye", isHinglish: true, prefixTitleEn: "Monetize Karna", titleFn: (t, a) => `Monetization Ke Liye ${t.label} — ${a}`, h1Fn: (t, a) => `Account Monetize Karne Ke Liye ${t.label} (${a})` },
+  { key: "organic-tarike-se-boost", isHinglish: true, prefixTitleEn: "Organic Boost", titleFn: (t, a) => `Organic Tarike Se ${t.label} Boost — ${a}`, h1Fn: (t, a) => `Organic Tarike Se ${t.label} Kaise Badhaye (${a})` },
+  { key: "2026-new-trick", isHinglish: true, prefixTitleEn: "2026 New Trick", titleFn: (t, a) => `${t.label} Badhane Ki 2026 New Trick — ${a}`, h1Fn: (t, a) => `${t.label} Badhane Ki 2026 Safe Trick (${a})` },
+  { key: "asli-website-kaun-si-hai", isHinglish: true, prefixTitleEn: "Asli Website", titleFn: (t, a) => `${t.label} Badhane Ki Asli Website Kaun Si Hai?`, h1Fn: (t, a) => `${t.label} Badhane Ki Asli Aur Trusted Website (${a})` },
+  { key: "free-vs-safe-panel", isHinglish: false, prefixTitleEn: "Safe vs Free", titleFn: (t, a) => `Safe ${t.label} Website vs Free Apps (${a})`, h1Fn: (t, a) => `Why Safe ${t.label} Beats Risky Free Apps (${a})` }
+];
+
+interface TopicAngleSpec20 {
+  key: string;
+  label: string;
+}
+
+const TOPIC_ANGLES_20: TopicAngleSpec20[] = [
+  { key: "for-new-account", label: "For New Account" },
+  { key: "for-creators", label: "For Creators & Influencers" },
+  { key: "for-reels-and-shorts", label: "For Reels & Shorts" },
+  { key: "for-business-page", label: "For Business Page" },
+  { key: "100-percent-safe", label: "100% Account Safe" },
+  { key: "instant-start-24x7", label: "Instant Start 24x7" },
+  { key: "with-refill-guarantee", label: "With Refill Guarantee" },
+  { key: "at-wholesale-price", label: "At Wholesale Price" },
+  { key: "step-by-step-guide", label: "Step-by-Step Guide" },
+  { key: "hindi-me-jankari", label: "Hindi Me Jankari" },
+  { key: "without-drop-risk", label: "Without Drop Risk" },
+  { key: "fast-viral-reach", label: "Fast Viral Reach" },
+  { key: "algorithm-boost-2026", label: "2026 Algorithm Boost" },
+  { key: "low-budget-pack", label: "Low Budget ₹10+ Pack" },
+  { key: "1k-to-10k-target", label: "1K to 10K Target" },
+  { key: "50k-to-100k-growth", label: "50K to 100K Growth" },
+  { key: "monetize-and-earn", label: "Monetize & Earn" },
+  { key: "without-otp-or-login", label: "Without OTP or Login" },
+  { key: "auto-upi-qr-panel", label: "Auto UPI QR Panel" },
+  { key: "reseller-direct-rate", label: "Reseller Direct Rate" }
+];
+
+// Counts: 12,500 + 10,000 + 27,500 + 40,000 = 90,000 virtual pages (+ 10,012 core = 100,012 total!)
+export const MATRIX1_COUNT = SERVICES_125.length * QTY_TIERS_10.length * QTY_MODIFIERS_10.length; // 12,500
+export const MATRIX2_COUNT = NICHES_25.length * NICHE_CORE_SERVICES_20.length * NICHE_INTENTS_20.length; // 10,000
+export const MATRIX3_COUNT = CITIES_125.length * CITY_SERVICES_22.length * CITY_INTENTS_10.length; // 27,500
+export const MATRIX4_COUNT = TOPIC_SERVICES_50.length * SEARCH_PHRASES_40.length * TOPIC_ANGLES_20.length; // 40,000
+export const VIRTUAL_50K_COUNT = MATRIX1_COUNT + MATRIX2_COUNT + MATRIX3_COUNT + MATRIX4_COUNT; // 90,000
 
 // Fast O(1) lookup indexes
 const svcByKey = new Map<string, number>();
@@ -500,6 +656,15 @@ CITY_SERVICES_22.forEach((s, i) => citySvcByKey.set(s.key, i));
 
 const cityIntentByKey = new Map<string, number>();
 CITY_INTENTS_10.forEach((it, i) => cityIntentByKey.set(it.key, i));
+
+const topicByKey = new Map<string, number>();
+TOPIC_SERVICES_50.forEach((t, i) => topicByKey.set(t.key, i));
+
+const phraseByKey = new Map<string, number>();
+SEARCH_PHRASES_40.forEach((p, i) => phraseByKey.set(p.key, i));
+
+const angleByKey = new Map<string, number>();
+TOPIC_ANGLES_20.forEach((a, i) => angleByKey.set(a.key, i));
 
 function buildMatrix1Config(sIdx: number, qIdx: number, mIdx: number): VirtualLandingPageConfig {
   const svc = SERVICES_125[sIdx];
@@ -638,9 +803,48 @@ function buildMatrix3Config(cIdx: number, sIdx: number, iIdx: number): VirtualLa
   };
 }
 
-// Parse slug in O(1) across all 50,000 virtual combinations
+function buildMatrix4Config(tIdx: number, pIdx: number, aIdx: number): VirtualLandingPageConfig {
+  const topic = TOPIC_SERVICES_50[tIdx];
+  const phrase = SEARCH_PHRASES_40[pIdx];
+  const angle = TOPIC_ANGLES_20[aIdx];
+  const slug = `${topic.key}-${phrase.key}-${angle.key}`;
+
+  const rawTitle = phrase.titleFn(topic, angle.label);
+  const title = rawTitle.length <= 72 ? rawTitle : `${topic.short} ${phrase.prefixTitleEn} (${angle.label})`;
+  const h1 = phrase.h1Fn(topic, angle.label);
+
+  const metaDesc = phrase.isHinglish
+    ? `${h1} — Sirf public link aur instant UPI QR (${topic.rateHint}) se ${topic.label} safely badhayen. Bina password ke 0-5 min start & refill guarantee.`
+    : `Discover ${h1}. Grow ${topic.label} safely starting near ${topic.rateHint} using only your public URL, 24/7 UPI QR deposits, and 1-click refill protection.`;
+
+  const introText = phrase.isHinglish
+    ? `Agar aap Google par "${topic.kw} ${phrase.key.replace(/-/g, " ")}" search kar rahe hain, to Pyare SMM Panel par ${angle.label} ke saath bina password aur bina kisi risky APK app ke ${topic.label} (${topic.rateHint}) turant badhayen.`
+    : `Looking for ${topic.kw} (${angle.label})? Pyare SMM Panel connects creators directly to fast, password-free ${topic.label} servers starting near ${topic.rateHint} with automated Paytm, PhonePe & GPay UPI deposits.`;
+
+  return {
+    slug,
+    title,
+    metaDesc,
+    keywords: [
+      `${topic.kw} ${phrase.key.replace(/-/g, " ")}`,
+      `${phrase.prefixTitleEn.toLowerCase()} ${topic.kw}`,
+      `${topic.kw} ${angle.label.toLowerCase()}`,
+      `${topic.category.toLowerCase()} smm panel india`,
+      "pyare smm panel"
+    ],
+    h1,
+    mainKeyword: `${topic.short} — ${phrase.prefixTitleEn} (${angle.label})`,
+    secondaryKeyword: `${topic.label} (${angle.label})`,
+    focusTopic: `${topic.label} (${phrase.prefixTitleEn}) — ${angle.label}`,
+    category: topic.category,
+    introText,
+    isHinglish: phrase.isHinglish
+  };
+}
+
+// Parse slug in O(1) across all 90,000 virtual combinations
 interface ParsedVirtualCoords {
-  matrix: 1 | 2 | 3;
+  matrix: 1 | 2 | 3 | 4;
   i: number;
   j: number;
   k: number;
@@ -649,6 +853,30 @@ interface ParsedVirtualCoords {
 
 function parseVirtual50kSlug(slug: string): ParsedVirtualCoords | null {
   if (!slug) return null;
+
+  // Try Matrix 4 first: {topic.key}-{phrase.key}-{angle.key}
+  for (let aIdx = 0; aIdx < TOPIC_ANGLES_20.length; aIdx++) {
+    const aSuffix = `-${TOPIC_ANGLES_20[aIdx].key}`;
+    if (slug.endsWith(aSuffix)) {
+      const rest = slug.slice(0, slug.length - aSuffix.length);
+      for (let tIdx = 0; tIdx < TOPIC_SERVICES_50.length; tIdx++) {
+        const tPrefix = `${TOPIC_SERVICES_50[tIdx].key}-`;
+        if (rest.startsWith(tPrefix)) {
+          const phrasePart = rest.slice(tPrefix.length);
+          const pIdx = phraseByKey.get(phrasePart);
+          if (pIdx !== undefined) {
+            const offset =
+              MATRIX1_COUNT +
+              MATRIX2_COUNT +
+              MATRIX3_COUNT +
+              (tIdx * SEARCH_PHRASES_40.length + pIdx) * TOPIC_ANGLES_20.length +
+              aIdx;
+            return { matrix: 4, i: tIdx, j: pIdx, k: aIdx, offset };
+          }
+        }
+      }
+    }
+  }
 
   // Try Matrix 3: {svc.key}-{intent.key}-{city.slug}
   for (let cIntentIdx = 0; cIntentIdx < CITY_INTENTS_10.length; cIntentIdx++) {
@@ -719,7 +947,8 @@ export function getVirtual50kBySlug(slug: string): VirtualLandingPageConfig | nu
   if (!coords) return null;
   if (coords.matrix === 1) return buildMatrix1Config(coords.i, coords.j, coords.k);
   if (coords.matrix === 2) return buildMatrix2Config(coords.i, coords.j, coords.k);
-  return buildMatrix3Config(coords.i, coords.j, coords.k);
+  if (coords.matrix === 3) return buildMatrix3Config(coords.i, coords.j, coords.k);
+  return buildMatrix4Config(coords.i, coords.j, coords.k);
 }
 
 export function getVirtual50kIndexBySlug(slug: string): number {
@@ -747,12 +976,21 @@ export function getVirtual50kAt(offset: number): VirtualLandingPageConfig | null
     return buildMatrix2Config(nIdx, sIdx, iIdx);
   }
   const m3Offset = m2Offset - MATRIX2_COUNT;
-  const perCity = CITY_SERVICES_22.length * CITY_INTENTS_10.length;
-  const cIdx = Math.floor(m3Offset / perCity);
-  const rem = m3Offset % perCity;
-  const sIdx = Math.floor(rem / CITY_INTENTS_10.length);
-  const iIdx = rem % CITY_INTENTS_10.length;
-  return buildMatrix3Config(cIdx, sIdx, iIdx);
+  if (m3Offset < MATRIX3_COUNT) {
+    const perCity = CITY_SERVICES_22.length * CITY_INTENTS_10.length;
+    const cIdx = Math.floor(m3Offset / perCity);
+    const rem = m3Offset % perCity;
+    const sIdx = Math.floor(rem / CITY_INTENTS_10.length);
+    const iIdx = rem % CITY_INTENTS_10.length;
+    return buildMatrix3Config(cIdx, sIdx, iIdx);
+  }
+  const m4Offset = m3Offset - MATRIX3_COUNT;
+  const perTopic = SEARCH_PHRASES_40.length * TOPIC_ANGLES_20.length;
+  const tIdx = Math.floor(m4Offset / perTopic);
+  const rem = m4Offset % perTopic;
+  const pIdx = Math.floor(rem / TOPIC_ANGLES_20.length);
+  const aIdx = rem % TOPIC_ANGLES_20.length;
+  return buildMatrix4Config(tIdx, pIdx, aIdx);
 }
 
 export function getVirtual50kSlugAndPriorityAt(offset: number): { slug: string; priority: string } | null {
@@ -781,14 +1019,26 @@ export function getVirtual50kSlugAndPriorityAt(offset: number): { slug: string; 
     };
   }
   const m3Offset = m2Offset - MATRIX2_COUNT;
-  const perCity = CITY_SERVICES_22.length * CITY_INTENTS_10.length;
-  const cIdx = Math.floor(m3Offset / perCity);
-  const rem = m3Offset % perCity;
-  const sIdx = Math.floor(rem / CITY_INTENTS_10.length);
-  const iIdx = rem % CITY_INTENTS_10.length;
+  if (m3Offset < MATRIX3_COUNT) {
+    const perCity = CITY_SERVICES_22.length * CITY_INTENTS_10.length;
+    const cIdx = Math.floor(m3Offset / perCity);
+    const rem = m3Offset % perCity;
+    const sIdx = Math.floor(rem / CITY_INTENTS_10.length);
+    const iIdx = rem % CITY_INTENTS_10.length;
+    return {
+      slug: `${CITY_SERVICES_22[sIdx].key}-${CITY_INTENTS_10[iIdx].key}-${CITIES_125[cIdx].slug}`,
+      priority: CITY_INTENTS_10[iIdx].isHinglish ? "0.9" : "0.8"
+    };
+  }
+  const m4Offset = m3Offset - MATRIX3_COUNT;
+  const perTopic = SEARCH_PHRASES_40.length * TOPIC_ANGLES_20.length;
+  const tIdx = Math.floor(m4Offset / perTopic);
+  const rem = m4Offset % perTopic;
+  const pIdx = Math.floor(rem / TOPIC_ANGLES_20.length);
+  const aIdx = rem % TOPIC_ANGLES_20.length;
   return {
-    slug: `${CITY_SERVICES_22[sIdx].key}-${CITY_INTENTS_10[iIdx].key}-${CITIES_125[cIdx].slug}`,
-    priority: CITY_INTENTS_10[iIdx].isHinglish ? "0.9" : "0.8"
+    slug: `${TOPIC_SERVICES_50[tIdx].key}-${SEARCH_PHRASES_40[pIdx].key}-${TOPIC_ANGLES_20[aIdx].key}`,
+    priority: SEARCH_PHRASES_40[pIdx].isHinglish ? "0.9" : "0.85"
   };
 }
 
@@ -810,6 +1060,7 @@ export function getVirtual50kCategoryCounts(): Record<string, number> {
   for (const s of SERVICES_125) addCat(s.category, QTY_TIERS_10.length * QTY_MODIFIERS_10.length);
   for (const s of NICHE_CORE_SERVICES_20) addCat(s.category, NICHES_25.length * NICHE_INTENTS_20.length);
   for (const s of CITY_SERVICES_22) addCat(s.category, CITIES_125.length * CITY_INTENTS_10.length);
+  for (const t of TOPIC_SERVICES_50) addCat(t.category, SEARCH_PHRASES_40.length * TOPIC_ANGLES_20.length);
   return counts;
 }
 
@@ -857,6 +1108,27 @@ export function searchVirtual50k(
           continue;
         }
         results.push(buildMatrix1Config(sIdx, qIdx, mIdx));
+        if (results.length >= limit) return results;
+      }
+    }
+  }
+
+  // Search Matrix 4 (40k Pure Social Media Searchable Questions — prioritize before city matrix!)
+  for (let tIdx = 0; tIdx < TOPIC_SERVICES_50.length; tIdx++) {
+    const topic = TOPIC_SERVICES_50[tIdx];
+    if (!categoryMatches(topic.category, categoryFilter)) continue;
+    for (let pIdx = 0; pIdx < SEARCH_PHRASES_40.length; pIdx++) {
+      const phrase = SEARCH_PHRASES_40[pIdx];
+      if (categoryFilter === "Hinglish Guides" && !phrase.isHinglish) continue;
+      for (let aIdx = 0; aIdx < TOPIC_ANGLES_20.length; aIdx++) {
+        const angle = TOPIC_ANGLES_20[aIdx];
+        const hay = `${topic.key} ${topic.label.toLowerCase()} ${phrase.key} ${phrase.prefixTitleEn.toLowerCase()} ${angle.key} ${angle.label.toLowerCase()}`;
+        if (!matchesTokens(hay)) continue;
+        if (skipped < skipCount) {
+          skipped++;
+          continue;
+        }
+        results.push(buildMatrix4Config(tIdx, pIdx, aIdx));
         if (results.length >= limit) return results;
       }
     }

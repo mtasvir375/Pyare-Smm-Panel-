@@ -181,7 +181,7 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
     landingPages.filter((lp) => lp.category === "Road Roller").forEach(addRel);
   } else {
     landingPages.slice(0, 6).forEach(addRel);
-    const strides = [1, 2, 3, 7, 17, 73, 353, 1499, 5003, 12503, 22507, 37511, 49999];
+    const strides = [1, 2, 3, 7, 17, 73, 353, 1499, 5003, 12503, 22507, 37511, 49999, 61001, 75007, 89999];
     for (const step of strides) {
       addRel(getLandingPageAt((currentIndex + step) % TOTAL_LANDING_PAGES_COUNT));
     }
