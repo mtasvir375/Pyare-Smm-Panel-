@@ -2,8 +2,6 @@ import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
-import { clientTursoSetDoc } from "@/lib/tursoClient";
-import { formatApiUrl } from "@/lib/apiConfig";
 import {
   Zap,
   CheckCircle2,
@@ -152,97 +150,38 @@ export const InstantZeroUtrPayment: React.FC<InstantZeroUtrPaymentProps> = ({
     }
   };
 
-  // 1. Create Payment Intent on mount
-  useEffect(() => {
-    let isMounted = true;
+  // 1. Create Payment Intent on mount (server-authoritative only)
+  const loadIntent = async (isMountedCheck?: () => boolean) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await axios.post("/api/payments/create-intent", {
+        amount
+      }, { timeout: 10000 });
 
-    const initIntent = async () => {
-      setLoading(true);
-      setError(null);
-      let intentObj: PaymentIntentResponse | null = null;
+      if (isMountedCheck && !isMountedCheck()) return;
 
-      try {
-        const res = await axios.post("/api/payments/create-intent", {
-          amount,
-          userId,
-          userEmail
-        }, { timeout: 8000 });
-
-        if (res.data?.success && isMounted) {
-          intentObj = res.data;
-        }
-      } catch (err: any) {
-        console.warn("[PAYMENT-INTENT-INIT]", err.message);
-      }
-
-      // Seamless fallback: If backend intent endpoint is cold-starting or offline,
-      // generate zero-collision QR directly using cached/default settings so customer is NEVER blocked!
-      if (!intentObj && isMounted) {
-        try {
-          const { getCachedSettings } = await import("@/lib/cache");
-          const settings = await getCachedSettings();
-          const upiId = (settings?.upiId || "mdsaudalam621@okicici").trim();
-          const payeeName = (settings?.merchantName || "Pyare SMM Panel").trim();
-          const part1 = Math.floor(100000 + Math.random() * 900000).toString();
-          const part2 = Math.floor(100000 + Math.random() * 900000).toString();
-          const orderRef = `${part1}${part2}`;
-          const now = Date.now();
-          const upiLink = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${amount.toFixed(2)}&tr=${orderRef}&tn=${orderRef}&cu=INR`;
-          
-          intentObj = {
-            intentId: `pi_${now}_${Math.random().toString(36).substring(2, 7)}`,
-            orderRef,
-            baseAmount: amount,
-            amount: amount,
-            upiId,
-            payeeName,
-            upiLink,
-            expiresAt: now + 5 * 60 * 1000
-          };
-        } catch (fbErr: any) {
-          setError("Failed to initialize payment QR. Please try again.");
-          setLoading(false);
-          return;
-        }
-      }
-
-      if (intentObj && isMounted) {
+      if (res.data?.success) {
+        const intentObj: PaymentIntentResponse = res.data;
         setIntent(intentObj);
         const rem = Math.max(0, Math.floor((intentObj.expiresAt - Date.now()) / 1000));
         setSecondsRemaining(rem > 0 ? rem : 300);
-        setLoading(false);
-
-        // Save directly into Turso Database
-        const intentPayload = {
-          ...intentObj,
-          userId: String(userId),
-          userEmail: userEmail ? String(userEmail) : "",
-          status: "pending",
-          createdAt: Date.now()
-        };
-
-        clientTursoSetDoc("payment_intents", intentObj.intentId, intentPayload).catch(() => {});
-        clientTursoSetDoc("payment_intents", intentObj.orderRef, intentPayload).catch(() => {});
-        axios.post(formatApiUrl('/api/db/set'), { collection: "payment_intents", id: intentObj.intentId, data: intentPayload }).catch(() => {});
-
-        // Send Telegram Bot Notification
-        try {
-          const tBotToken = "8268916986:AAGn5qnLukLpZGw9h9y1kcRzySd_2bS57k0";
-          const tChatId = "-1004483507103";
-          axios.post(`https://api.telegram.org/bot${tBotToken}/sendMessage`, {
-            chat_id: tChatId,
-            text: `📱 <b>[New Deposit QR Generated]</b>\n` +
-                  `👤 <b>User:</b> ${userEmail || userId}\n` +
-                  `💰 <b>Amount:</b> ₹${intentObj.amount.toFixed(2)}\n` +
-                  `🔢 <b>Unique 12-Digit Code:</b> <code>${intentObj.orderRef}</code>\n` +
-                  `⏳ <b>Status:</b> Waiting for user payment... (5m validity)`,
-            parse_mode: "HTML"
-          }).catch(() => {});
-        } catch (tgErr) {}
+      } else {
+        setError(res.data?.error || "Failed to initialize payment QR. Please try again.");
       }
-    };
+    } catch (err: any) {
+      if (isMountedCheck && !isMountedCheck()) return;
+      setError(err.response?.data?.error || "Failed to initialize payment QR. Please try again.");
+    } finally {
+      if (!isMountedCheck || isMountedCheck()) {
+        setLoading(false);
+      }
+    }
+  };
 
-    initIntent();
+  useEffect(() => {
+    let isMounted = true;
+    loadIntent(() => isMounted);
 
     return () => {
       isMounted = false;
@@ -362,33 +301,10 @@ export const InstantZeroUtrPayment: React.FC<InstantZeroUtrPaymentProps> = ({
         </div>
         <div className="flex flex-col gap-2">
           <Button
-            onClick={() => {
-              setError(null);
-              setLoading(true);
-              // Trigger reload of intent
-              const now = Date.now();
-              const part1 = Math.floor(100000 + Math.random() * 900000).toString();
-              const part2 = Math.floor(100000 + Math.random() * 900000).toString();
-              const orderRef = `${part1}${part2}`;
-              const upiId = "mdsaudalam621@okicici";
-              const payeeName = "Pyare SMM Panel";
-              const upiLink = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${amount.toFixed(2)}&tr=${orderRef}&tn=${orderRef}&cu=INR`;
-              setIntent({
-                intentId: `pi_${now}_${Math.random().toString(36).substring(2, 7)}`,
-                orderRef,
-                baseAmount: amount,
-                amount: amount,
-                upiId,
-                payeeName,
-                upiLink,
-                expiresAt: now + 5 * 60 * 1000
-              });
-              setSecondsRemaining(300);
-              setLoading(false);
-            }}
+            onClick={() => loadIntent()}
             className="w-full rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-11"
           >
-            Show Instant Payment QR
+            Retry Payment QR
           </Button>
           {onCancelOrSwitchManual && (
             <Button

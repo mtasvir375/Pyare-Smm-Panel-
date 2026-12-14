@@ -103,6 +103,42 @@
     "bank_alerts/{alertId}": {
       "schema": "object",
       "description": "Incoming bank credit SMS alerts"
+    },
+    "transactions/{txnId}": {
+      "schema": "object",
+      "description": "User ledger transactions"
+    },
+    "withdrawals/{withdrawalId}": {
+      "schema": "object",
+      "description": "Referral withdrawal requests"
+    },
+    "sms_forwarder_pool/{utr}": {
+      "schema": "object",
+      "description": "SMS forwarder UTR verification pool"
+    },
+    "sms_forwarder_logs/{logId}": {
+      "schema": "object",
+      "description": "SMS forwarder ingestion logs"
+    },
+    "pending_user_utrs/{utr}": {
+      "schema": "object",
+      "description": "Pending user UTR claims"
+    },
+    "api_keys/{apiKey}": {
+      "schema": "object",
+      "description": "Reseller API keys"
+    },
+    "gateway_orders/{orderId}": {
+      "schema": "object",
+      "description": "Server-bound payment gateway orders"
+    },
+    "claimed_payments/{claimId}": {
+      "schema": "object",
+      "description": "Atomic claimed payment locks"
+    },
+    "used_utrs/{utr}": {
+      "schema": "object",
+      "description": "Consumed UTR replay prevention records"
     }
   }
 }

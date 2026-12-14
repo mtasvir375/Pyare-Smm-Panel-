@@ -1,17 +1,46 @@
 import axios from "axios";
 import fs from "fs";
 import path from "path";
+import crypto from "crypto";
 import { createClient, Client } from "@libsql/client/web";
 
-const TURSO_URL = process.env.TURSO_DATABASE_URL || process.env.TURSO_URL || "libsql://pyare-smm-panel-pyaresmmpanel.aws-ap-south-1.turso.io";
-const TURSO_TOKEN = process.env.TURSO_AUTH_TOKEN || process.env.TURSO_TOKEN || "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3OTEwNjQ0NzgsImlkIjoiMDFhMTAzYzEtNzYwMS03NDk5LTljYWMtYzdkMDExOWU5M2ZkIiwia2lkIjoiYVFCV3BPanpQSVA2czQzcGlrZ29pbkJtVlNodDZOTmh0YndUejBpaDRGOCIsInJpZCI6IjM0MTg2ZDIxLTgwYTUtNDU1YS1hOWQ3LWJhNGQzZTJlNTIzYSJ9.MXelOKfVsMZZoYfKiflhegiqqXQD5-0HN_faUU4z7WtQdjiQQTWXpU-i8jF1DiQrRpFUUV5wol-7dikl8pW5Dw";
+function readLocalFirebaseApiKey(): string {
+  const envKey = String(process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY || "").trim();
+  if (envKey) return envKey;
+  try {
+    const p = path.join(process.cwd(), "firebase-applet-config.json");
+    if (fs.existsSync(p)) {
+      const parsed = JSON.parse(fs.readFileSync(p, "utf-8"));
+      return String(parsed?.apiKey || "").trim();
+    }
+  } catch {}
+  return "";
+}
+
+function readTursoCreds(): { url: string; authToken: string } {
+  let url = String(process.env.TURSO_DATABASE_URL || process.env.TURSO_URL || "").trim();
+  let authToken = String(process.env.TURSO_AUTH_TOKEN || process.env.TURSO_TOKEN || "").trim();
+  if (!url || !authToken) {
+    try {
+      const cfgPath = path.join(process.cwd(), "data", "turso_config.json");
+      if (fs.existsSync(cfgPath)) {
+        const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8"));
+        if (!url && parsed?.url) url = String(parsed.url).trim();
+        if (!authToken && parsed?.authToken) authToken = String(parsed.authToken).trim();
+      }
+    } catch {}
+  }
+  return { url, authToken };
+}
 
 let tursoClientInstance: Client | null = null;
 let tursoIndexesInitialized = false;
 function getTursoClient(): Client | null {
   if (!tursoClientInstance) {
     try {
-      tursoClientInstance = createClient({ url: TURSO_URL, authToken: TURSO_TOKEN });
+      const { url, authToken } = readTursoCreds();
+      if (!url || !authToken) return null;
+      tursoClientInstance = createClient({ url, authToken });
     } catch (e) {
       tursoClientInstance = null;
     }
@@ -470,7 +499,7 @@ function parseBankSms(rawText: string, sender?: string): { isValid: boolean; utr
 // Environment & Configuration
 const FIREBASE_PROJECT_ID = "gen-lang-client-0629912823";
 const FIREBASE_DATABASE_ID = "ai-studio-f36429fa-50a3-4e58-b960-86b1e1d0141c";
-const FIREBASE_API_KEY = process.env.VITE_FIREBASE_API_KEY || "AIzaSyBW_IUbuocn83oBCfQfbZsGbswo-OcgxRY";
+const FIREBASE_API_KEY = readLocalFirebaseApiKey();
 
 // --- FIRESTORE REST HELPERS (SELF-CONTAINED - NO EXTERNAL IMPORTS) ---
 
@@ -677,59 +706,7 @@ async function queryRestDocs(collection: string, field: string, value: string, p
   return localList;
 }
 
-// Known Providers for proxy
-const KNOWN_PROVIDERS: Record<string, { apiUrl: string; apiKey: string; name: string }> = {
-  "talVdnSEg8QGpNVpaUTi": {
-    name: "Wholesale Smm Store",
-    apiUrl: "https://wholesalesmmstore.com/api/v2",
-    apiKey: "e88f2599c82bf15a44b759e61f63673ceae954b8"
-  },
-  "BjKqhBjQkzJ6y1GIYf5R": {
-    name: "Wholesale Smm Store",
-    apiUrl: "https://wholesalesmmstore.com/api/v2",
-    apiKey: "e88f2599c82bf15a44b759e61f63673ceae954b8"
-  },
-  "3eaZMZbSKVvMUbRI4kei": {
-    name: "The main smm provider ♥️♥️",
-    apiUrl: "https://themainsmmprovider.com/api/v2",
-    apiKey: "a10c05a0cacf6ed5c83b55e374e690495b727586"
-  },
-  "z4luhVVgYKgHULKPXj8j": {
-    name: "The main smm provider",
-    apiUrl: "https://themainsmmprovider.com/api/v2",
-    apiKey: "a10c05a0cacf6ed5c83b55e374e690495b727586"
-  },
-  "k7IIPgA8QcpGmZGul3Pw": {
-    name: "The main smm provider",
-    apiUrl: "https://themainsmmprovider.com/api/v2",
-    apiKey: "a10c05a0cacf6ed5c83b55e374e690495b727586"
-  },
-  "z9lfdj7ByNCeGNO6WbGZ": {
-    name: "Smm bin",
-    apiUrl: "https://smmbin.com/api/v2",
-    apiKey: "f55bb2dfdc035f9c3c9e737bb72922a51d64309f"
-  },
-  "GbtZDOMSvSrBPgeRy6aU": {
-    name: "Smm bin",
-    apiUrl: "https://smmbin.com/api/v2",
-    apiKey: "f55bb2dfdc035f9c3c9e737bb72922a51d64309f"
-  },
-  "1RmzJhc5ZeyOCU23uZMy": {
-    name: "MainSMMpanel ♥️",
-    apiUrl: "https://mainsmmpanel.in/api/v2",
-    apiKey: "5a2749e1fdafdf50cd81f2137f9b5806"
-  },
-  "doc_1791067476261_cjt5c": {
-    name: "Smm bin (Primary)",
-    apiUrl: "https://www.smmbin.com/api/v2",
-    apiKey: "f55bb2dfdc035f9c3c9e737bb72922a51d64309f"
-  },
-  "doc_1791186834219_w9421": {
-    name: "The main smm provider 👍",
-    apiUrl: "https://themainsmmprovider.com/api/v2",
-    apiKey: "74d74ed9b9e708536903866ac32e9547fd371476"
-  }
-};
+// Provider credentials resolved dynamically from database and environment
 
 const TERMINAL_ORDER_STATUSES = new Set([
   "completed",
@@ -789,12 +766,7 @@ async function resolveProviderCredentialsForOrder(order: any): Promise<{ apiUrl:
   }
 
   if (resolvedProviderId && resolvedProviderId !== "global") {
-    if (KNOWN_PROVIDERS[resolvedProviderId]) {
-      apiUrl = KNOWN_PROVIDERS[resolvedProviderId].apiUrl;
-      apiKey = KNOWN_PROVIDERS[resolvedProviderId].apiKey;
-    }
-
-    if ((!apiUrl || !apiKey) && memProvidersCache && now - memProvidersCache.time < 10 * 60 * 1000) {
+    if (memProvidersCache && now - memProvidersCache.time < 10 * 60 * 1000) {
       const cachedProv = memProvidersCache.data.find((p: any) => p && String(p.id) === resolvedProviderId);
       if (cachedProv) {
         if (!apiUrl) apiUrl = String(cachedProv.apiUrl || cachedProv.url || cachedProv.api_url || cachedProv.providerApiUrl || "").trim();
@@ -841,8 +813,7 @@ async function resolveProviderCredentialsForOrder(order: any): Promise<{ apiUrl:
   }
 
   if (!apiUrl || !apiKey) {
-    apiUrl = "https://www.smmbin.com/api/v2";
-    apiKey = "f55bb2dfdc035f9c3c9e737bb72922a51d64309f";
+    return { apiUrl: "", apiKey: "" };
   }
 
   if (!apiUrl.startsWith("http")) apiUrl = `https://${apiUrl}`;
@@ -1431,17 +1402,98 @@ export default async function handler(req: any, res: any) {
   if (!body) body = {};
 
   try {
-    const isReqAdmin = (): boolean => {
-      const email = String(
-        req.headers['x-user-email'] || 
-        req.headers['x-admin-email'] || 
-        body?.adminEmail || 
-        body?.email || 
-        ""
-      ).trim().toLowerCase();
-      const secret = req.headers['x-admin-secret'] || body?.adminSecret;
-      if (email === "mtasvir375@gmail.com") return true;
-      return secret === "smm_master_admin_mtasvir_secret_2026";
+    const safeTimingEqual = (a: string, b: string): boolean => {
+      if (!a || !b) return false;
+      try {
+        const ba = Buffer.from(a);
+        const bb = Buffer.from(b);
+        return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
+      } catch {
+        return false;
+      }
+    };
+
+    const normalizeChatId = (val: any): string => String(val || "").trim().replace(/^-100/, "-");
+
+    const sanitizePublicSettings = (raw: any) => {
+      if (!raw || typeof raw !== "object") return raw || {};
+      const clone: any = { ...raw };
+      const secretKeys = [
+        "razorpayKeySecret",
+        "phonepeSaltKey",
+        "paytmMerchantKey",
+        "providerApiKey",
+        "apiKey",
+        "telegramBotToken",
+        "botToken",
+        "smsForwarderSecret",
+        "qrAutoApiKey",
+        "qrAutoToken",
+        "customGateway1Key",
+        "customGateway1Secret",
+        "providers",
+        "webhookSecret",
+        "adminSecret"
+      ];
+      for (const k of secretKeys) {
+        delete clone[k];
+      }
+      return clone;
+    };
+
+    const getAuthUser = async (): Promise<{ uid: string; email: string; emailVerified: boolean; isAdmin: boolean } | null> => {
+      if ((req as any).__verifiedAuthUser !== undefined) {
+        return (req as any).__verifiedAuthUser;
+      }
+      const adminSecretHdr = String(req.headers["x-admin-secret"] || "").trim();
+      const expectedAdminSecret = String(process.env.ADMIN_API_SECRET || "").trim();
+      if (expectedAdminSecret && adminSecretHdr && safeTimingEqual(adminSecretHdr, expectedAdminSecret)) {
+        const u = { uid: "admin_secret", email: "mtasvir375@gmail.com", emailVerified: true, isAdmin: true };
+        (req as any).__verifiedAuthUser = u;
+        return u;
+      }
+
+      const authHeader = String(req.headers["authorization"] || "").trim();
+      const fbKey = FIREBASE_API_KEY || readLocalFirebaseApiKey();
+      if (!authHeader.startsWith("Bearer ") || !fbKey) {
+        (req as any).__verifiedAuthUser = null;
+        return null;
+      }
+      const idToken = authHeader.slice(7).trim();
+      if (!idToken || idToken.length < 50) {
+        (req as any).__verifiedAuthUser = null;
+        return null;
+      }
+      try {
+        const resp = await axios.post(
+          `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${fbKey}`,
+          { idToken },
+          { timeout: 6000 }
+        );
+        const u = resp.data?.users?.[0];
+        if (!u || !u.localId || u.disabled === true) {
+          (req as any).__verifiedAuthUser = null;
+          return null;
+        }
+        const email = String(u.email || "").trim().toLowerCase();
+        const emailVerified = u.emailVerified === true;
+        const verified = {
+          uid: String(u.localId),
+          email,
+          emailVerified,
+          isAdmin: emailVerified && email === "mtasvir375@gmail.com"
+        };
+        (req as any).__verifiedAuthUser = verified;
+        return verified;
+      } catch {
+        (req as any).__verifiedAuthUser = null;
+        return null;
+      }
+    };
+
+    const isAuthorizedAdmin = async (): Promise<boolean> => {
+      const u = await getAuthUser();
+      return !!(u && u.isAdmin);
     };
 
     // 1. Health check: /api or /api/health
@@ -1449,11 +1501,15 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ status: "ok", message: "API Gateway Online", timestamp: new Date().toISOString() });
     }
 
-    // Turso Database Endpoints
+    // Turso Database Endpoints (Admin Only)
     if (pathname === "/api/turso/status") {
-      let stats = { courses: 24, orders: 4, users: 31, deposits: 2 };
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
+      let stats = { courses: 0, orders: 0, users: 0, deposits: 0 };
+      const creds = readTursoCreds();
+      const client = getTursoClient();
       try {
-        const client = getTursoClient();
         if (client) {
           const [cRes, uRes, oRes] = await Promise.all([
             client.execute("SELECT count(*) as cnt FROM smm_courses;").catch(() => null),
@@ -1467,30 +1523,40 @@ export default async function handler(req: any, res: any) {
       } catch (e) {}
 
       return res.status(200).json({
-        connected: true,
-        url: "libsql://pyare-smm-panel-pyaresmmpanel.aws-ap-south-1.turso.io",
-        hasToken: true,
-        message: "Turso Active",
+        connected: !!client,
+        url: creds.url || "",
+        hasToken: !!creds.authToken,
+        message: client ? "Turso Active" : "Turso Disconnected",
         stats
       });
     }
 
     if (pathname === "/api/turso/test") {
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
+      const client = getTursoClient();
       return res.status(200).json({
-        success: true,
-        message: "Turso database connected successfully!"
+        success: !!client,
+        message: client ? "Turso database connected successfully!" : "Turso credentials missing."
       });
     }
 
     if (pathname === "/api/turso/config") {
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
       return res.status(200).json({
         success: true,
-        message: "Turso configuration saved!"
+        message: "Turso configuration checked."
       });
     }
 
     if (pathname === "/api/turso/sync") {
-      let stats = { courses: 24, orders: 4, users: 31, providers: 5 };
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
+      let stats = { courses: 0, orders: 0, users: 0, providers: 0 };
       try {
         const client = getTursoClient();
         if (client) {
@@ -1519,6 +1585,9 @@ export default async function handler(req: any, res: any) {
       const now = Date.now();
       const isFresh = req.query?.force === "true" || req.query?.fresh === "1" || req.query?.fresh === "true";
       if (req.method === "POST") {
+        if (!(await isAuthorizedAdmin())) {
+          return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+        }
         memSettingsCache = null;
         const existing = (await getRestDoc("settings", "payment", true).catch(() => null)) || {};
         const updated = { ...existing, ...body, updatedAt: new Date().toISOString() };
@@ -1526,18 +1595,22 @@ export default async function handler(req: any, res: any) {
         await setRestDoc("settings", "payment", updated);
         return res.status(200).json({ success: true, message: "Settings saved", settings: updated });
       }
+      const adminViewer = await isAuthorizedAdmin();
       if (!isFresh && memSettingsCache && (now - memSettingsCache.time < 5 * 60 * 1000)) {
-        return res.status(200).json(memSettingsCache.data);
+        return res.status(200).json(adminViewer ? memSettingsCache.data : sanitizePublicSettings(memSettingsCache.data));
       }
       const settings = await getRestDoc("settings", "payment", isFresh) || {};
       if (settings && Object.keys(settings).length > 0) {
         memSettingsCache = { data: settings, time: now };
       }
-      return res.status(200).json(settings);
+      return res.status(200).json(adminViewer ? settings : sanitizePublicSettings(settings));
     }
 
     // 2.5 Clear Cache: /api/clear-cache
     if (pathname === "/api/clear-cache") {
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
       memCoursesCache = null;
       memSettingsCache = null;
       memProvidersCache = null;
@@ -1561,8 +1634,11 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json(localCourses);
     }
 
-    // 4. Providers: /api/providers
+    // 4. Providers: /api/providers (Admin Only - contains upstream API keys)
     if (pathname === "/api/providers") {
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0");
       res.setHeader("Pragma", "no-cache");
       const now = Date.now();
@@ -1579,6 +1655,9 @@ export default async function handler(req: any, res: any) {
 
     // 4.1 Admin All Orders: /api/admin/all-orders
     if (pathname === "/api/admin/all-orders") {
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
       const now = Date.now();
       const isFresh = req.query?.force === "true";
       if (!isFresh && memAdminOrdersCache && (now - memAdminOrdersCache.time < 30 * 1000)) {
@@ -1645,6 +1724,9 @@ export default async function handler(req: any, res: any) {
 
     // 4.15 Admin Specific User Orders (UOD Feature): /api/admin/user-orders
     if (pathname === "/api/admin/user-orders") {
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
       const targetUid = String(queryObj?.userId || req.query?.userId || body?.userId || "").trim();
       const targetEmail = String(queryObj?.email || req.query?.email || body?.email || "").trim().toLowerCase();
 
@@ -1785,6 +1867,9 @@ export default async function handler(req: any, res: any) {
 
     // 4.2 Admin All Deposits: /api/admin/all-deposits
     if (pathname === "/api/admin/all-deposits") {
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
       const now = Date.now();
       const isFresh = req.query?.force === "true";
       if (!isFresh && memAdminDepositsCache && (now - memAdminDepositsCache.time < 5 * 60 * 1000)) {
@@ -1801,260 +1886,359 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    // 5. Proxy Provider: /api/proxy-provider
+    // 5. Proxy Provider (Authenticated, DB-Priced, Atomic Wallet Lock): /api/proxy-provider
     if (pathname === "/api/proxy-provider" || pathname === "/api/proxy") {
-      const {
-        providerId,
-        service,
-        providerServiceId,
-        link,
-        targetLink,
-        target_link,
-        quantity,
-        totalPrice,
-        total_price,
-        userId,
-        user_id,
-        userEmail,
-        orderId,
-        orderData,
-        runs,
-        interval
-      } = body || {};
-
-      let apiUrl = String(body.providerApiUrl || body.apiUrl || "").trim();
-      let apiKey = String(body.providerApiKey || body.apiKey || "").trim();
-
-      const resolvedProviderId = providerId || orderData?.providerId || "";
-      if (!apiKey && resolvedProviderId && KNOWN_PROVIDERS[resolvedProviderId]) {
-        apiUrl = KNOWN_PROVIDERS[resolvedProviderId].apiUrl;
-        apiKey = KNOWN_PROVIDERS[resolvedProviderId].apiKey;
-      } else if (!apiKey && resolvedProviderId) {
-        try {
-          const pDoc = await getRestDoc("providers", resolvedProviderId);
-          if (pDoc) {
-            apiUrl = (pDoc.apiUrl || pDoc.url || pDoc.api_url || pDoc.providerApiUrl || "").trim();
-            apiKey = (pDoc.apiKey || pDoc.key || pDoc.api_key || pDoc.providerApiKey || "").trim();
-          }
-        } catch (e) {}
+      if (req.method !== "POST") {
+        return res.status(405).json({ success: false, error: "Method not allowed" });
+      }
+      const authUser = await getAuthUser();
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required. Please sign in again." });
       }
 
-      if (!apiKey && resolvedProviderId) {
-        try {
-          const client = getTursoClient();
-          if (client) {
-            const pRes = await client.execute({
-              sql: `SELECT api_url, api_key FROM smm_providers WHERE id = ? LIMIT 1;`,
-              args: [resolvedProviderId]
-            });
-            if (pRes.rows.length > 0) {
-              if (!apiUrl) apiUrl = String(pRes.rows[0].api_url || "").trim();
-              if (!apiKey) apiKey = String(pRes.rows[0].api_key || "").trim();
-            }
-          }
-        } catch (e) {}
+      const orderData = body.orderData || {};
+      const requestedUserId = String(body.userId || body.user_id || orderData?.userId || "").trim();
+      if (!authUser.isAdmin && requestedUserId && requestedUserId !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Access Denied: Cannot place orders for another user." });
+      }
+      const finalUserId = authUser.isAdmin && requestedUserId ? requestedUserId : authUser.uid;
+
+      const courseId = String(orderData?.courseId || orderData?.serviceId || body.courseId || body.serviceId || "").trim();
+      if (!courseId) {
+        return res.status(400).json({ success: false, error: "Missing service/course ID." });
       }
 
-      if (!apiUrl || !apiKey) {
-        apiUrl = "https://smmbin.com/api/v2";
-        apiKey = "f55bb2dfdc035f9c3c9e737bb72922a51d64309f";
+      const finalLink = String(body.link || body.targetLink || body.target_link || orderData?.targetLink || "").trim();
+      if (!finalLink) {
+        return res.status(400).json({ success: false, error: "Target link is required." });
       }
 
-      const finalService = String(service || providerServiceId || orderData?.providerServiceId || "").trim();
-      const finalLink = String(link || targetLink || target_link || orderData?.targetLink || "").trim();
-      const finalQty = String(quantity || orderData?.quantity || "1000").trim();
-      const finalUserId = String(userId || user_id || orderData?.userId || "").trim();
-      const finalPrice = Number(totalPrice || total_price || orderData?.totalPrice || 0);
+      const rawQty = Number(body.quantity ?? orderData?.quantity ?? 0);
+      if (!Number.isFinite(rawQty) || rawQty <= 0 || !Number.isInteger(rawQty)) {
+        return res.status(400).json({ success: false, error: "Invalid order quantity." });
+      }
+      const finalQty = rawQty;
 
-      // Verify user has sufficient balance before placing order
-      let currentUserBal = 0;
-      let userDoc: any = null;
-      if (finalUserId) {
+      // Authoritative course/service lookup from DB
+      const client = getTursoClient();
+      let courseDoc: any = await getTursoDoc("courses", courseId).catch(() => null);
+      if (!courseDoc && client) {
         try {
-          userDoc = await getRestDoc("users", finalUserId);
-          if (userDoc) {
-            currentUserBal = Number(userDoc.balance || 0);
+          const cRes = await client.execute({
+            sql: `SELECT id, title, category, price, provider_id, provider_service_id, min_limit, max_limit, status, data FROM smm_courses WHERE id = ? LIMIT 1;`,
+            args: [courseId]
+          });
+          if (cRes.rows.length > 0) {
+            const row = cRes.rows[0];
+            let p: any = {};
+            if (typeof row.data === "string") { try { p = JSON.parse(row.data); } catch {} }
+            courseDoc = {
+              ...p,
+              id: String(row.id),
+              title: row.title || p.title,
+              category: row.category || p.category,
+              price: Number(row.price ?? p.price ?? 0),
+              pricePerThousand: Number(row.price ?? p.pricePerThousand ?? p.price ?? 0),
+              providerId: String(row.provider_id || p.providerId || ""),
+              providerServiceId: String(row.provider_service_id || p.providerServiceId || ""),
+              minLimit: Number(row.min_limit ?? p.minLimit ?? 1),
+              maxLimit: Number(row.max_limit ?? p.maxLimit ?? 1000000),
+              status: String(row.status || p.status || "active")
+            };
           }
-        } catch (uErr) {}
+        } catch {}
+      }
+      if (!courseDoc) {
+        courseDoc = await getRestDoc("courses", courseId).catch(() => null);
+      }
+      if (!courseDoc) {
+        return res.status(404).json({ success: false, error: "Service not found." });
+      }
+      if (String(courseDoc.status || "active").toLowerCase() === "inactive") {
+        return res.status(400).json({ success: false, error: "This service is currently disabled." });
+      }
 
-        if (finalPrice > 0 && currentUserBal + 0.0001 < finalPrice) {
+      const minLimit = Math.max(1, Number(courseDoc.minLimit ?? courseDoc.min ?? 1));
+      const maxLimit = Math.max(minLimit, Number(courseDoc.maxLimit ?? courseDoc.max ?? 1000000));
+      const isCombo = Boolean(courseDoc.isCombo && Array.isArray(courseDoc.comboItems) && courseDoc.comboItems.length > 0);
+      const comboItems: any[] = isCombo ? courseDoc.comboItems : [];
+
+      if (!isCombo && (finalQty < minLimit || finalQty > maxLimit)) {
+        return res.status(400).json({ success: false, error: `Quantity must be between ${minLimit} and ${maxLimit}.` });
+      }
+
+      let finalPrice = 0;
+      if (isCombo) {
+        const comboRate = Number(courseDoc.pricePerThousand ?? courseDoc.price ?? 0);
+        finalPrice = Number(comboRate.toFixed(2));
+      } else if (courseDoc.isFixedPackage) {
+        const pkgQty = Math.max(1, Number(courseDoc.packageQuantity || minLimit || 1));
+        const pkgPrice = Number(courseDoc.pricePerThousand ?? courseDoc.price ?? 0);
+        if (finalQty !== pkgQty) {
+          return res.status(400).json({ success: false, error: `This fixed package requires quantity ${pkgQty}.` });
+        }
+        finalPrice = Number(pkgPrice.toFixed(2));
+      } else {
+        const ratePerK = Number(courseDoc.pricePerThousand ?? courseDoc.price ?? 0);
+        finalPrice = Number(((ratePerK * finalQty) / 1000).toFixed(2));
+      }
+
+      if (!Number.isFinite(finalPrice) || finalPrice <= 0) {
+        return res.status(400).json({ success: false, error: "Invalid service pricing configuration." });
+      }
+
+      const resolvedProviderId = String(courseDoc.providerId || "").trim();
+      const finalService = String(courseDoc.providerServiceId || body.service || body.providerServiceId || "").trim();
+      const finalOrderId = String(body.orderId || `ord_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`);
+
+      return await withUserWalletLock(finalUserId, async () => {
+        if (!client) {
+          return res.status(503).json({ success: false, error: "Database service unavailable. Please retry shortly." });
+        }
+
+        const existingUserDoc = (await getTursoDoc("users", finalUserId)) || (await getRestDoc("users", finalUserId));
+        if (existingUserDoc?.isBlocked === true) {
+          return res.status(403).json({ success: false, error: "Account restricted. Contact support." });
+        }
+
+        let currentUserBal = Number(existingUserDoc?.balance ?? existingUserDoc?.walletBalance ?? 0);
+        const nowIso = new Date().toISOString();
+
+        // Idempotency lock against double-submission on same orderId
+        const ordLockRes = await client.execute({
+          sql: `INSERT INTO smm_documents (collection, id, data, updated_at) VALUES ('order_deduct_locks', ?, ?, ?) ON CONFLICT(collection, id) DO NOTHING;`,
+          args: [finalOrderId, JSON.stringify({ userId: finalUserId, courseId, amount: finalPrice, createdAt: nowIso }), nowIso]
+        }).catch(() => null);
+        if (!ordLockRes || ordLockRes.rowsAffected === 0) {
+          return res.status(409).json({ success: false, error: "Duplicate order request already processed.", currentBalance: currentUserBal });
+        }
+
+        // Atomic conditional SQL deduction BEFORE calling upstream provider
+        const deductRes = await client.execute({
+          sql: `UPDATE smm_users SET balance = ROUND(balance - ?, 2), updated_at = ? WHERE id = ? AND COALESCE(balance, 0) + 0.0001 >= ?;`,
+          args: [finalPrice, nowIso, finalUserId, finalPrice]
+        });
+
+        if (!deductRes || deductRes.rowsAffected === 0) {
+          await client.execute({ sql: `DELETE FROM smm_documents WHERE collection = 'order_deduct_locks' AND id = ?;`, args: [finalOrderId] }).catch(() => {});
+          const uRow = await client.execute({ sql: `SELECT balance FROM smm_users WHERE id = ? LIMIT 1;`, args: [finalUserId] }).catch(() => null);
+          if (uRow?.rows?.length) currentUserBal = Number(uRow.rows[0].balance || 0);
           return res.status(400).json({
             success: false,
             error: `Insufficient balance (₹${currentUserBal.toFixed(2)}). Required: ₹${finalPrice.toFixed(2)}`,
             currentBalance: currentUserBal
           });
         }
-      }
 
-      const params = new URLSearchParams();
-      params.append("key", apiKey);
-      params.append("action", "add");
-      if (finalService) params.append("service", finalService);
-      if (finalLink) params.append("link", finalLink);
-      if (finalQty) params.append("quantity", finalQty);
-      if (runs) params.append("runs", String(runs));
-      if (interval) params.append("interval", String(interval));
+        const balAfterRes = await client.execute({ sql: `SELECT balance FROM smm_users WHERE id = ? LIMIT 1;`, args: [finalUserId] });
+        const newBal = balAfterRes.rows.length > 0 ? Number(balAfterRes.rows[0].balance || 0) : Math.max(0, Number((currentUserBal - finalPrice).toFixed(2)));
 
-      try {
-        const provRes = await axios.post(apiUrl, params.toString(), {
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          timeout: 35000
-        });
+        const rollbackDeduction = async () => {
+          await client.execute({
+            sql: `UPDATE smm_users SET balance = ROUND(COALESCE(balance, 0) + ?, 2), updated_at = ? WHERE id = ?;`,
+            args: [finalPrice, new Date().toISOString(), finalUserId]
+          }).catch(() => {});
+          await client.execute({ sql: `DELETE FROM smm_documents WHERE collection = 'order_deduct_locks' AND id = ?;`, args: [finalOrderId] }).catch(() => {});
+        };
 
-        let resData = provRes.data;
-        if (typeof resData === "string") {
-          try {
-            resData = JSON.parse(resData);
-          } catch (e) {}
-        }
-
-        const providerOrderId =
-          resData?.order ||
-          resData?.order_id ||
-          resData?.orderid ||
-          resData?.orderId ||
-          resData?.id ||
-          resData?.ID ||
-          (typeof resData === "number" ? String(resData) : null);
-
-        const isSuccess =
-          !!providerOrderId ||
-          resData?.status === "success" ||
-          resData?.success === true ||
-          String(resData?.message || "").toLowerCase().includes("success");
-
-        if (isSuccess) {
-          const finalOId = providerOrderId ? String(providerOrderId) : "SUCCESS";
-          let newBal = currentUserBal;
-          if (finalPrice > 0) {
-            newBal = Math.max(0, Number((currentUserBal - finalPrice).toFixed(2)));
-          }
-          const finalOrderId = orderId || `ord_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-
-          const newOrderSummary = {
-            id: finalOrderId,
-            userId: finalUserId,
-            userEmail: userEmail || orderData?.userEmail || "",
-            serviceId: orderData?.serviceId || finalService,
-            courseId: orderData?.courseId || orderData?.serviceId || finalService,
-            providerId: resolvedProviderId,
-            providerServiceId: finalService,
-            title: orderData?.title || "SMM Order",
-            category: orderData?.category || "Other",
-            quantity: Number(finalQty),
-            targetLink: finalLink,
-            totalPrice: finalPrice,
-            status: "Pending",
-            providerOrderId: finalOId,
-            walletBalanceAfter: newBal,
-            newBalance: newBal,
-            previousBalance: currentUserBal,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-          };
-
-          // Deduct user balance & maintain latest 10 rotating orders
-          if (finalUserId) {
-            try {
-              const existingOrders = Array.isArray(userDoc?.latestOrders) ? userDoc.latestOrders : [];
-              const updatedLatestOrders = [
-                newOrderSummary,
-                ...existingOrders.filter((o: any) => o && o.id !== finalOrderId && o.providerOrderId !== finalOId)
-              ].slice(0, 10);
-
-              const userEmailToPersist = userDoc?.email || userDoc?.userEmail || (userEmail ? String(userEmail).trim() : "") || undefined;
-              const userNameToPersist = userDoc?.displayName || userDoc?.name || (userEmailToPersist ? userEmailToPersist.split("@")[0] : undefined);
-              if (userEmailToPersist) {
-                userEmailRegistry.set(finalUserId, userEmailToPersist);
-              }
-
-              await setRestDoc("users", finalUserId, {
-                ...userDoc,
-                email: userEmailToPersist,
-                userEmail: userEmailToPersist,
-                displayName: userNameToPersist,
-                balance: newBal,
-                latestOrders: updatedLatestOrders,
-                lastOrderedAt: new Date().toISOString()
-              });
-            } catch (deductErr: any) {
-              console.warn("[BALANCE-DEDUCT-WARN]", deductErr.message);
-            }
-          }
-
-          // Save order in Turso / cache orders collection
-          try {
-            await setRestDoc("orders", finalOrderId, {
-              ...newOrderSummary,
-              updatedAt: new Date().toISOString()
-            });
-            const client = getTursoClient();
-            if (client) {
-              await client.execute({
-                sql: `INSERT INTO smm_orders (id, user_id, service_id, link, quantity, charge, status, api_order_id, created_at, data)
-                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?)
-                      ON CONFLICT(id) DO UPDATE SET status = excluded.status, api_order_id = excluded.api_order_id, data = excluded.data;`,
-                args: [
-                  finalOrderId,
-                  finalUserId,
-                  String(finalService),
-                  finalLink,
-                  Number(finalQty),
-                  finalPrice,
-                  "Pending",
-                  finalOId,
-                  JSON.stringify(newOrderSummary)
-                ]
-              }).catch(() => {});
-            }
-          } catch (ordSaveErr: any) {
-            console.warn("[ORDER-SAVE-WARN]", ordSaveErr.message);
-          }
-
-          return res.status(200).json({
-            success: true,
-            providerOrderId: finalOId,
-            newBalance: newBal,
-            data: resData
-          });
-        } else {
-          const errReason =
-            resData?.error ||
-            resData?.message ||
-            resData?.msg ||
-            resData?.reason ||
-            "Provider did not accept the order";
-          const cleanErr = typeof errReason === "string" ? errReason : JSON.stringify(errReason);
+        const { apiUrl, apiKey } = await resolveProviderCredentialsForOrder({ providerId: resolvedProviderId, courseId });
+        if (!isCombo && (!apiUrl || !apiKey)) {
+          await rollbackDeduction();
           return res.status(400).json({
             success: false,
-            error: cleanErr,
+            error: "Provider credentials are not configured for this service.",
+            currentBalance: currentUserBal
+          });
+        }
+
+        let finalOId = "";
+        let resData: any = null;
+        let providerErr = "";
+
+        if (isCombo) {
+          const comboResults: string[] = [];
+          const comboErrs: string[] = [];
+          for (const item of comboItems) {
+            const subSvc = String(item?.providerServiceId || "").trim();
+            const subQty = Math.max(1, Math.floor(Number(item?.quantity || finalQty)));
+            const subCreds = await resolveProviderCredentialsForOrder({ providerId: String(item?.providerId || resolvedProviderId || ""), courseId });
+            if (!subCreds.apiUrl || !subCreds.apiKey) {
+              comboErrs.push("Sub-order provider credentials missing");
+              continue;
+            }
+            const p = new URLSearchParams();
+            p.append("key", subCreds.apiKey);
+            p.append("action", "add");
+            p.append("service", subSvc);
+            p.append("link", finalLink);
+            p.append("quantity", String(subQty));
+            try {
+              const subRes = await axios.post(subCreds.apiUrl, p.toString(), {
+                headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Mozilla/5.0" },
+                timeout: 20000
+              });
+              const sd = typeof subRes.data === "string" ? JSON.parse(subRes.data) : subRes.data;
+              const sid = sd?.order || sd?.order_id || sd?.id;
+              if (sid) comboResults.push(`#${sid}`);
+              else comboErrs.push(String(sd?.error || sd?.message || "Sub-order failed"));
+            } catch (subE: any) {
+              comboErrs.push(subE?.response?.data?.error || subE?.message || "Sub-order error");
+            }
+          }
+          if (comboResults.length > 0) {
+            finalOId = comboResults.join(" | ");
+            resData = { comboResults };
+          } else {
+            providerErr = comboErrs.join("; ") || "Combo order rejected by provider";
+          }
+        } else {
+          const params = new URLSearchParams();
+          params.append("key", apiKey);
+          params.append("action", "add");
+          if (finalService) params.append("service", finalService);
+          params.append("link", finalLink);
+          params.append("quantity", String(finalQty));
+          if (body.runs) params.append("runs", String(body.runs));
+          if (body.interval) params.append("interval", String(body.interval));
+
+          let provRes: any = null;
+          try {
+            provRes = await axios.post(apiUrl, params.toString(), {
+              headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" },
+              timeout: 35000
+            });
+          } catch (postErr: any) {
+            try {
+              const sep = apiUrl.includes("?") ? "&" : "?";
+              provRes = await axios.get(`${apiUrl}${sep}${params.toString()}`, {
+                headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" },
+                timeout: 35000
+              });
+            } catch (getErr: any) {
+              provRes = postErr.response || getErr.response;
+            }
+          }
+
+          resData = provRes?.data;
+          if (typeof resData === "string") {
+            try { resData = JSON.parse(resData); } catch (e) {}
+          }
+
+          const providerOrderId =
+            resData?.order ||
+            resData?.order_id ||
+            resData?.orderid ||
+            resData?.orderId ||
+            resData?.id ||
+            resData?.ID ||
+            (typeof resData === "number" ? String(resData) : null);
+
+          const isSuccess =
+            !!providerOrderId ||
+            resData?.status === "success" ||
+            resData?.success === true ||
+            String(resData?.message || "").toLowerCase().includes("success");
+
+          if (isSuccess) {
+            finalOId = providerOrderId ? String(providerOrderId) : "SUCCESS";
+          } else {
+            const errReason = resData?.error || resData?.message || resData?.msg || resData?.reason || "Provider did not accept the order";
+            providerErr = typeof errReason === "string" ? errReason : JSON.stringify(errReason);
+          }
+        }
+
+        if (!finalOId) {
+          await rollbackDeduction();
+          return res.status(400).json({
+            success: false,
+            error: providerErr || "Provider did not accept the order",
             currentBalance: currentUserBal,
             data: resData
           });
         }
-      } catch (err: any) {
-        const errorDetail = err.response?.data?.error || err.response?.data?.message || err.response?.data || err.message;
-        const cleanErr = typeof errorDetail === "string" ? errorDetail : JSON.stringify(errorDetail);
-        return res.status(500).json({
-          success: false,
-          error: cleanErr,
-          currentBalance: currentUserBal
+
+        const newOrderSummary = {
+          id: finalOrderId,
+          userId: finalUserId,
+          userEmail: authUser.email || existingUserDoc?.email || String(body.userEmail || ""),
+          serviceId: courseId,
+          courseId,
+          providerId: resolvedProviderId,
+          providerServiceId: finalService,
+          title: String(courseDoc.title || orderData?.title || "SMM Order"),
+          category: String(courseDoc.category || orderData?.category || "Other"),
+          quantity: finalQty,
+          targetLink: finalLink,
+          totalPrice: finalPrice,
+          status: "Pending",
+          providerOrderId: finalOId,
+          walletBalanceAfter: newBal,
+          newBalance: newBal,
+          previousBalance: currentUserBal,
+          createdAt: nowIso,
+          updatedAt: nowIso
+        };
+
+        const existingOrders = Array.isArray(existingUserDoc?.latestOrders) ? existingUserDoc.latestOrders : [];
+        const updatedLatestOrders = [
+          newOrderSummary,
+          ...existingOrders.filter((o: any) => o && o.id !== finalOrderId && o.providerOrderId !== finalOId)
+        ].slice(0, 10);
+
+        const userEmailToPersist = existingUserDoc?.email || existingUserDoc?.userEmail || authUser.email || "";
+        const userNameToPersist = existingUserDoc?.displayName || existingUserDoc?.name || (userEmailToPersist ? userEmailToPersist.split("@")[0] : "User");
+        if (userEmailToPersist) userEmailRegistry.set(finalUserId, userEmailToPersist);
+
+        const updatedUserObj = {
+          ...(existingUserDoc || {}),
+          id: finalUserId,
+          uid: finalUserId,
+          email: userEmailToPersist,
+          userEmail: userEmailToPersist,
+          displayName: userNameToPersist,
+          balance: newBal,
+          latestOrders: updatedLatestOrders,
+          lastOrderedAt: nowIso,
+          updatedAt: nowIso
+        };
+
+        await client.execute({
+          sql: `UPDATE smm_users SET data = ?, updated_at = ? WHERE id = ?;`,
+          args: [JSON.stringify(updatedUserObj), nowIso, finalUserId]
+        }).catch(() => {});
+        await client.execute({
+          sql: `INSERT OR REPLACE INTO smm_documents (collection, id, data, updated_at) VALUES ('users', ?, ?, ?);`,
+          args: [finalUserId, JSON.stringify(updatedUserObj), nowIso]
+        }).catch(() => {});
+        await setRestDoc("orders", finalOrderId, newOrderSummary).catch(() => {});
+        await client.execute({
+          sql: `INSERT INTO smm_orders (id, user_id, service_id, link, quantity, charge, status, api_order_id, created_at, data)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?)
+                ON CONFLICT(id) DO UPDATE SET status = excluded.status, api_order_id = excluded.api_order_id, data = excluded.data;`,
+          args: [finalOrderId, finalUserId, String(finalService || courseId), finalLink, finalQty, finalPrice, "Pending", finalOId, JSON.stringify(newOrderSummary)]
+        }).catch(() => {});
+
+        return res.status(200).json({
+          success: true,
+          providerOrderId: finalOId,
+          orderId: finalOrderId,
+          newBalance: newBal,
+          data: resData
         });
-      }
+      });
     }
 
-    // 5.5 Test Provider API & Check Balance: /api/test-provider
+    // 5.5 Test Provider API & Check Balance: /api/test-provider (Admin Only)
     if (pathname === "/api/test-provider") {
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
       const { providerId, providerApiUrl, providerApiKey } = body || {};
       let pUrl = String(providerApiUrl || body?.apiUrl || "").trim();
       let pKey = String(providerApiKey || body?.apiKey || "").trim();
 
       if (!pUrl || !pKey) {
         const pId = String(providerId || "").trim();
-        if (pId && KNOWN_PROVIDERS[pId]) {
-          if (!pUrl) pUrl = KNOWN_PROVIDERS[pId].apiUrl;
-          if (!pKey) pKey = KNOWN_PROVIDERS[pId].apiKey;
-        }
         if ((!pUrl || !pKey) && pId) {
           try {
             const pDoc = await getRestDoc("providers", pId);
@@ -2090,9 +2274,8 @@ export default async function handler(req: any, res: any) {
         }
       }
 
-      if (!pUrl) pUrl = "https://smmbin.com/api/v2";
-      if (!pKey) {
-        return res.status(400).json({ success: false, error: "Provider API Key is missing. Please configure it in Providers tab." });
+      if (!pUrl || !pKey) {
+        return res.status(400).json({ success: false, error: "Provider URL or API Key is missing. Please configure it in Providers tab." });
       }
       if (!pUrl.startsWith("http")) pUrl = "https://" + pUrl;
 
@@ -2146,19 +2329,18 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    // 6. Telegram Config: /api/telegram-config or /api/admin/telegram-config
+    // 6. Telegram Config: /api/telegram-config or /api/admin/telegram-config (Admin Only)
     if (pathname === "/api/telegram-config" || pathname === "/api/admin/telegram-config") {
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
       if (req.method === "GET") {
         let cfg: any = null;
         let paymentCfg: any = null;
-        try {
-          cfg = await getRestDoc("settings", "telegram_bot");
-        } catch {}
-        try {
-          paymentCfg = await getRestDoc("settings", "payment");
-        } catch {}
+        try { cfg = await getRestDoc("settings", "telegram_bot"); } catch {}
+        try { paymentCfg = await getRestDoc("settings", "payment"); } catch {}
 
-        const botToken = String(cfg?.botToken || paymentCfg?.telegramBotToken || paymentCfg?.botToken || "").trim();
+        const botToken = String(process.env.TELEGRAM_BOT_TOKEN || cfg?.botToken || paymentCfg?.telegramBotToken || paymentCfg?.botToken || "").trim();
         const chatId = String(cfg?.chatId || paymentCfg?.telegramChatId || paymentCfg?.chatId || "").trim();
         const isEnabled = cfg?.enabled ?? paymentCfg?.telegramBotEnabled ?? true;
         const isActive = !!(botToken && botToken.length >= 30 && isEnabled !== false);
@@ -2180,29 +2362,29 @@ export default async function handler(req: any, res: any) {
         });
       } else if (req.method === "POST") {
         let current: any = {};
-        try {
-          current = (await getRestDoc("settings", "telegram_bot")) || {};
-        } catch {}
+        try { current = (await getRestDoc("settings", "telegram_bot")) || {}; } catch {}
 
+        const webhookSecret = String(body.webhookSecret || process.env.TELEGRAM_WEBHOOK_SECRET || current.webhookSecret || crypto.randomBytes(24).toString("hex")).trim();
         const updated = {
           ...current,
           ...(body.botToken !== undefined && { botToken: String(body.botToken).trim() }),
           ...(body.chatId !== undefined && { chatId: String(body.chatId).trim() }),
           ...(body.enabled !== undefined && { enabled: !!body.enabled }),
           ...(body.botUsername !== undefined && { botUsername: String(body.botUsername).trim() }),
+          webhookSecret,
           updatedAt: new Date().toISOString()
         };
 
         await setRestDoc("settings", "telegram_bot", updated);
         await setTursoDoc("settings", "telegram_bot", updated).catch(() => {});
 
-        // Auto-configure Webhook on Telegram if requested or token provided
-        const tokToUse = updated.botToken || "8268916986:AAGn5qnLukLpZGw9h9y1kcRzySd_2bS57k0";
-        if (body.action === "set_webhook" || (body.botToken && body.botToken.length >= 35)) {
+        const tokToUse = String(updated.botToken || process.env.TELEGRAM_BOT_TOKEN || "").trim();
+        if (tokToUse && (body.action === "set_webhook" || (body.botToken && body.botToken.length >= 35))) {
           const webhookUrl = body.webhookUrl || "https://www.pyaresmmpanel.online/api/telegram-webhook";
           try {
             await axios.post(`https://api.telegram.org/bot${tokToUse}/setWebhook`, {
               url: webhookUrl,
+              secret_token: webhookSecret,
               allowed_updates: ["message", "channel_post", "edited_message", "business_message"],
               drop_pending_updates: false
             }, { timeout: 8000 });
@@ -2219,7 +2401,20 @@ export default async function handler(req: any, res: any) {
         return res.status(200).json({ ok: true, status: "Telegram webhook endpoint active on Pyare SMM Panel" });
       }
       try {
+        const tgCfg = (await getRestDoc("settings", "telegram_bot").catch(() => null)) || {};
+        const expectedSecret = String(process.env.TELEGRAM_WEBHOOK_SECRET || tgCfg.webhookSecret || "").trim();
+        const incomingSecret = String(req.headers["x-telegram-bot-api-secret-token"] || "").trim();
+        if (!expectedSecret || !safeTimingEqual(incomingSecret, expectedSecret)) {
+          return res.status(401).json({ ok: false, error: "Unauthorized Telegram webhook secret." });
+        }
+
         const msg = body?.message || body?.channel_post || body?.edited_message || body?.business_message;
+        const incomingChatId = msg?.chat?.id !== undefined && msg?.chat?.id !== null ? String(msg.chat.id).trim() : "";
+        const configuredChatId = String(tgCfg?.chatId || process.env.TELEGRAM_AUTHORIZED_CHAT_ID || "-1004483507103").trim();
+        if (!incomingChatId || !configuredChatId || normalizeChatId(incomingChatId) !== normalizeChatId(configuredChatId)) {
+          return res.status(403).json({ ok: false, error: "Unauthorized Telegram chat ID." });
+        }
+
         const text = String(msg?.text || msg?.caption || "").trim();
         const parsed = parseBankSms(text);
 
@@ -2269,6 +2464,33 @@ export default async function handler(req: any, res: any) {
     // 6.6 SMS Forwarder Webhook: /api/sms-forwarder or /api/sms-webhook or /api/forwarder
     if (pathname === "/api/sms-forwarder" || pathname === "/api/sms-webhook" || pathname === "/api/forwarder") {
       try {
+        const paySettings = (await getRestDoc("settings", "payment").catch(() => null)) || {};
+        const expectedSmsSecret = String(process.env.SMS_WEBHOOK_SECRET || paySettings?.smsForwarderSecret || "").trim();
+        const expectedAdminSecret = String(process.env.ADMIN_API_SECRET || "").trim();
+        const authHdr = String(req.headers["authorization"] || "").trim();
+        const bearerTok = authHdr.startsWith("Bearer ") ? authHdr.slice(7).trim() : "";
+        const providedSecret = String(
+          req.headers["x-sms-secret"] ||
+          req.headers["x-secret-key"] ||
+          req.headers["x-webhook-secret"] ||
+          req.headers["x-admin-secret"] ||
+          body?.secret ||
+          body?.secretKey ||
+          body?.key ||
+          req.query?.secret ||
+          req.query?.secretKey ||
+          bearerTok ||
+          ""
+        ).trim();
+
+        const secretOk =
+          (expectedSmsSecret && safeTimingEqual(providedSecret, expectedSmsSecret)) ||
+          (expectedAdminSecret && safeTimingEqual(providedSecret, expectedAdminSecret));
+        const adminOk = secretOk ? true : await isAuthorizedAdmin();
+        if (!secretOk && !adminOk) {
+          return res.status(401).json({ success: false, error: "Unauthorized: Invalid or missing SMS forwarder secret." });
+        }
+
         let rawText = "";
         if (typeof body === "string") {
           rawText = body;
@@ -2312,16 +2534,23 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    // 7. Dynamic Payment Intent: /api/payments/create-intent
+    // 7. Dynamic Payment Intent: /api/payments/create-intent (Authenticated)
     if (pathname === "/api/payments/create-intent") {
       if (req.method === "POST") {
-        const { amount, userId, userEmail } = body || {};
-        const numAmount = Number(amount);
-        if (!numAmount || isNaN(numAmount) || numAmount < 1) {
-          return res.status(400).json({ success: false, error: "Minimum deposit amount is ₹1." });
+        const authUser = await getAuthUser();
+        if (!authUser) {
+          return res.status(401).json({ success: false, error: "Authentication required. Please sign in." });
         }
-        if (!userId) {
-          return res.status(400).json({ success: false, error: "User ID is required." });
+        const { amount, userId: reqUid, userEmail: reqEmail } = body || {};
+        if (!authUser.isAdmin && reqUid && String(reqUid).trim() !== authUser.uid) {
+          return res.status(403).json({ success: false, error: "Access Denied: Cannot create payment intent for another user." });
+        }
+        const userId = authUser.isAdmin && reqUid ? String(reqUid).trim() : authUser.uid;
+        const userEmail = authUser.email || (reqEmail ? String(reqEmail).trim() : "");
+
+        const numAmount = Number(amount);
+        if (!numAmount || !Number.isFinite(numAmount) || numAmount < 1 || numAmount > 500000) {
+          return res.status(400).json({ success: false, error: "Deposit amount must be between ₹1 and ₹500,000." });
         }
 
         let settings: any = {};
@@ -2332,7 +2561,6 @@ export default async function handler(req: any, res: any) {
         const upiId = (settings.upiId || "mdsaudalam621@okicici").trim();
         const payeeName = (settings.merchantName || "Pyare SMM Panel").trim();
 
-        // 12-digit numeric Order Reference
         const part1 = Math.floor(100000 + Math.random() * 900000).toString();
         const part2 = Math.floor(100000 + Math.random() * 900000).toString();
         const orderRef = `${part1}${part2}`;
@@ -2340,17 +2568,17 @@ export default async function handler(req: any, res: any) {
         const now = Date.now();
         const intentId = `pi_${now}_${Math.random().toString(36).substring(2, 7)}`;
         const expiresAt = now + 30 * 60 * 1000;
-        const finalAmount = numAmount;
+        const finalAmount = Number(numAmount.toFixed(2));
 
         const upiLink = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${finalAmount.toFixed(2)}&tr=${orderRef}&tn=${orderRef}&cu=INR`;
 
         const intentData = {
           intentId,
           orderRef,
-          baseAmount: numAmount,
+          baseAmount: finalAmount,
           amount: finalAmount,
-          userId: String(userId),
-          userEmail: userEmail ? String(userEmail) : "",
+          userId,
+          userEmail,
           upiId,
           payeeName,
           upiLink,
@@ -2374,21 +2602,19 @@ export default async function handler(req: any, res: any) {
           console.warn("[INTENT-SAVE-WARN]", dbErr.message);
         }
 
-        // Send real-time notification to Telegram Bot Channel
         try {
-          let tBotToken = (settings.telegramBotToken || "").trim();
-          let tChatId = (settings.telegramChatId || "").trim();
+          let tBotToken = String(process.env.TELEGRAM_BOT_TOKEN || settings.telegramBotToken || "").trim();
+          let tChatId = String(settings.telegramChatId || "").trim();
           if (!tBotToken || !tChatId) {
             try {
               const tgDoc = await getRestDoc("settings", "telegram_bot");
               if (tgDoc) {
-                tBotToken = tBotToken || (tgDoc.botToken || "").trim();
-                tChatId = tChatId || (tgDoc.chatId || "").trim();
+                tBotToken = tBotToken || String(tgDoc.botToken || "").trim();
+                tChatId = tChatId || String(tgDoc.chatId || "").trim();
               }
             } catch {}
           }
-          tBotToken = tBotToken || "8268916986:AAGn5qnLukLpZGw9h9y1kcRzySd_2bS57k0";
-          tChatId = tChatId || "-1004483507103";
+          tChatId = tChatId || process.env.TELEGRAM_AUTHORIZED_CHAT_ID || "-1004483507103";
 
           if (tBotToken && tChatId) {
             axios.post(`https://api.telegram.org/bot${tBotToken}/sendMessage`, {
@@ -2407,7 +2633,7 @@ export default async function handler(req: any, res: any) {
           success: true,
           intentId,
           orderRef,
-          baseAmount: numAmount,
+          baseAmount: finalAmount,
           amount: finalAmount,
           upiId,
           payeeName,
@@ -2417,8 +2643,12 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    // 8. Check Payment Intent: /api/payments/check-intent or /api/payments/check-intent/:intentId
+    // 8. Check Payment Intent: /api/payments/check-intent or /api/payments/check-intent/:intentId (Authenticated Owner/Admin)
     if (pathname.startsWith("/api/payments/check-intent")) {
+      const authUser = await getAuthUser();
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required. Please sign in." });
+      }
       const parts = pathname.split("/").filter(Boolean);
       let intentId = parts.length > 3 ? parts[3] : (req.query?.intentId || req.query?.id);
       if (!intentId && pathname.includes("/check-intent/")) {
@@ -2433,6 +2663,9 @@ export default async function handler(req: any, res: any) {
 
       // QUOTA SHIELD 1: Check memory cache first (0 Firestore reads!)
       const memObj = memIntents.get(strId);
+      if (memObj?.data?.userId && !authUser.isAdmin && String(memObj.data.userId) !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Access Denied." });
+      }
       if (memObj && memObj.data?.status === "completed") {
         return res.status(200).json({
           success: true,
@@ -2487,6 +2720,10 @@ export default async function handler(req: any, res: any) {
         });
       }
 
+      if (!authUser.isAdmin && String(intent.userId || "") !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Access Denied." });
+      }
+
       if (intent.status === "completed") {
         let userBalance: number | undefined;
         if (intent.userId) {
@@ -2512,6 +2749,7 @@ export default async function handler(req: any, res: any) {
       // Auto-reconcile against targeted orderRef alert (Turso and Firestore)
       if (intent.status !== "completed" && intent.userId && intent.orderRef) {
         try {
+          return await withUserWalletLock(String(intent.userId), async () => {
           // Targeted lookup by unique 12-digit orderRef (Check Turso first, then Firestore)
           let match: any = await getTursoDoc("bank_alerts", intent.orderRef).catch(() => null);
           if (!match) match = await getTursoDoc("sms_forwarder_pool", intent.orderRef).catch(() => null);
@@ -2561,6 +2799,14 @@ export default async function handler(req: any, res: any) {
             } catch (tAlertErr) {}
           }
 
+          if (match) {
+            const alertAmt = Number(match.amount || 0);
+            const expectedAmt = Number(intent.amount || 0);
+            if (!Number.isFinite(alertAmt) || alertAmt <= 0 || (expectedAmt > 0 && alertAmt + 1 < expectedAmt)) {
+              match = null;
+            }
+          }
+
           if (match && intent.orderRef) {
             const alreadyClaimed = await isPaymentClaimedInTurso(intent.orderRef);
             if (alreadyClaimed) {
@@ -2571,7 +2817,7 @@ export default async function handler(req: any, res: any) {
 
           if (match && !match.isUsed && match.status !== "claimed" && intent.status !== "completed") {
             const matchUtr = match.utr || intent.orderRef;
-            const creditAmt = Number(intent.amount || match.amount || 0);
+            const creditAmt = Number(Number(match.amount || 0).toFixed(2));
 
             // Ironclad Atomic SQL Lock in Turso BEFORE updating balance:
             const atomicLock = await tryClaimPaymentInTurso(
@@ -2771,20 +3017,33 @@ export default async function handler(req: any, res: any) {
               }
             }
 
+              return res.status(200).json({
+                success: true,
+                status: "completed",
+                intentId: intent.intentId,
+                orderRef: intent.orderRef,
+                amount: creditAmt,
+                baseAmount: intent.baseAmount,
+                creditedAmount: creditAmt,
+                utr: matchUtr,
+                expiresAt: intent.expiresAt,
+                completedAt: intent.completedAt,
+                newBalance: newBal
+              });
+            }
             return res.status(200).json({
               success: true,
-              status: "completed",
+              status: intent.status || "pending",
               intentId: intent.intentId,
               orderRef: intent.orderRef,
-              amount: creditAmt,
+              amount: intent.amount,
               baseAmount: intent.baseAmount,
-              creditedAmount: creditAmt,
-              utr: matchUtr,
+              creditedAmount: intent.amount,
+              utr: intent.utr,
               expiresAt: intent.expiresAt,
-              completedAt: intent.completedAt,
-              newBalance: newBal
+              completedAt: intent.completedAt
             });
-          }
+          });
         } catch (reconcileErr: any) {
           console.warn("[CHECK-INTENT-AUTO-RECONCILE-WARN]", reconcileErr.message);
         }
@@ -2813,264 +3072,287 @@ export default async function handler(req: any, res: any) {
       });
     }
 
-    // 9. Verify UTR: /api/verify-utr or /api/deposits/verify-qr-auto or /api/wallet/verify-utr
+    // 9. Verify UTR: /api/verify-utr or /api/deposits/verify-qr-auto or /api/wallet/verify-utr (Authenticated, Real Alert Required)
     if (
       pathname === "/api/verify-utr" ||
       pathname === "/api/deposits/verify-qr-auto" ||
       pathname === "/api/wallet/verify-utr"
     ) {
       if (req.method === "POST") {
-        const { userId, utr, amount: reqAmount, userEmail } = body || {};
-        if (!userId) {
-          return res.status(400).json({ success: false, error: "User authentication required." });
+        const authUser = await getAuthUser();
+        if (!authUser) {
+          return res.status(401).json({ success: false, error: "Authentication required. Please sign in." });
         }
+        const { userId: reqUid, utr, amount: reqAmount, userEmail: reqEmail } = body || {};
+        if (!authUser.isAdmin && reqUid && String(reqUid).trim() !== authUser.uid) {
+          return res.status(403).json({ success: false, error: "Access Denied: Cannot verify UTR for another user." });
+        }
+        const userId = authUser.isAdmin && reqUid ? String(reqUid).trim() : authUser.uid;
+        const userEmail = authUser.email || (reqEmail ? String(reqEmail).trim() : "");
         const cleanUtr = String(utr || "").replace(/\D/g, "").trim();
         if (cleanUtr.length !== 12) {
           return res.status(400).json({ success: false, error: "Please enter a valid 12-digit UPI / UTR Reference Number." });
         }
 
-        // Permanent distributed lock double-check (Turso + Firestore)
-        let doubleClaim = await getTursoDoc("claimed_payments", cleanUtr).catch(() => null);
-        if (!doubleClaim) {
-          doubleClaim = await getRestDoc("claimed_payments", cleanUtr).catch(() => null);
-        }
-        if (doubleClaim && doubleClaim.credited) {
-          return res.status(400).json({
-            success: false,
-            error: `UTR ${cleanUtr} has already been claimed and credited to an account.`
-          });
-        }
+        return await withUserWalletLock(userId, async () => {
+          // Permanent distributed lock double-check (Turso + Firestore)
+          let doubleClaim = await getTursoDoc("claimed_payments", cleanUtr).catch(() => null);
+          if (!doubleClaim) {
+            doubleClaim = await getRestDoc("claimed_payments", cleanUtr).catch(() => null);
+          }
+          if (doubleClaim && doubleClaim.credited) {
+            return res.status(400).json({
+              success: false,
+              error: `UTR ${cleanUtr} has already been claimed and credited to an account.`
+            });
+          }
 
-        // 1. Try to find alert in Turso first (Fastest & most authoritative)
-        let alertDoc = await getTursoDoc("bank_alerts", cleanUtr).catch(() => null);
-        if (!alertDoc) {
-          alertDoc = await getTursoDoc("sms_forwarder_pool", cleanUtr).catch(() => null);
-        }
+          // 1. Try to find alert in Turso first (Fastest & most authoritative)
+          let alertDoc = await getTursoDoc("bank_alerts", cleanUtr).catch(() => null);
+          if (!alertDoc) {
+            alertDoc = await getTursoDoc("sms_forwarder_pool", cleanUtr).catch(() => null);
+          }
 
-        // 2. Fallback to Firestore
-        if (!alertDoc) {
-          alertDoc = await getRestDoc("bank_alerts", cleanUtr).catch(() => null);
-        }
-        if (!alertDoc) {
-          alertDoc = await getRestDoc("sms_forwarder_pool", cleanUtr).catch(() => null);
-        }
+          // 2. Fallback to Firestore
+          if (!alertDoc) {
+            alertDoc = await getRestDoc("bank_alerts", cleanUtr).catch(() => null);
+          }
+          if (!alertDoc) {
+            alertDoc = await getRestDoc("sms_forwarder_pool", cleanUtr).catch(() => null);
+          }
 
-        // 3. Fallback: LIVE TELEGRAM BOT QUERY (Direct fallback for custom domain)
-        if (!alertDoc) {
-          try {
-            const tgDoc = await getRestDoc("settings", "telegram_bot").catch(() => null);
-            const botTok = String(tgDoc?.botToken || "8268916986:AAGn5qnLukLpZGw9h9y1kcRzySd_2bS57k0").trim();
-            if (botTok) {
-              const tgRes = await axios.get(`https://api.telegram.org/bot${botTok}/getUpdates?limit=50&timeout=2`, { timeout: 4000 }).catch(() => null);
-              if (tgRes?.data?.ok && Array.isArray(tgRes.data.result)) {
-                for (const u of tgRes.data.result) {
-                  const m = u.message || u.channel_post || u.edited_message;
-                  const txt = String(m?.text || m?.caption || "");
-                  if (txt && txt.includes(cleanUtr)) {
-                    const parsed = parseBankSms(txt);
-                    const foundAmt = parsed.amount > 0 ? parsed.amount : Number(reqAmount || 0);
-                    if (foundAmt > 0) {
-                      alertDoc = {
-                        id: `alert_${cleanUtr}_${Date.now()}`,
-                        utr: cleanUtr,
-                        amount: foundAmt,
-                        senderBank: parsed.bank || "UPI Payment",
-                        rawText: txt,
-                        timestamp: new Date().toISOString(),
-                        isUsed: false,
-                        status: "available"
-                      };
-                      await Promise.all([
-                        setTursoDoc("bank_alerts", cleanUtr, alertDoc).catch(() => {}),
-                        setRestDoc("bank_alerts", cleanUtr, alertDoc).catch(() => {})
-                      ]);
-                      break;
+          // 3. Fallback: LIVE TELEGRAM BOT QUERY (authorized chat & strict parsed amount only)
+          if (!alertDoc) {
+            try {
+              const tgDoc = await getRestDoc("settings", "telegram_bot").catch(() => null);
+              const botTok = String(process.env.TELEGRAM_BOT_TOKEN || tgDoc?.botToken || "").trim();
+              const authChatId = normalizeChatId(process.env.TELEGRAM_AUTHORIZED_CHAT_ID || tgDoc?.chatId || "");
+              if (botTok) {
+                const tgRes = await axios.get(`https://api.telegram.org/bot${botTok}/getUpdates?limit=50&timeout=2`, { timeout: 4000 }).catch(() => null);
+                if (tgRes?.data?.ok && Array.isArray(tgRes.data.result)) {
+                  for (const u of tgRes.data.result) {
+                    const m = u.message || u.channel_post || u.edited_message;
+                    const msgChatId = normalizeChatId(m?.chat?.id);
+                    if (authChatId && msgChatId && msgChatId !== authChatId) continue;
+                    const txt = String(m?.text || m?.caption || "");
+                    if (txt && txt.includes(cleanUtr)) {
+                      const parsed = parseBankSms(txt);
+                      if (parsed.isValid && parsed.amount > 0) {
+                        alertDoc = {
+                          id: `alert_${cleanUtr}_${Date.now()}`,
+                          utr: cleanUtr,
+                          amount: Number(parsed.amount.toFixed(2)),
+                          senderBank: parsed.bank || "UPI Payment",
+                          rawText: txt,
+                          timestamp: new Date().toISOString(),
+                          isUsed: false,
+                          status: "available"
+                        };
+                        await Promise.all([
+                          setTursoDoc("bank_alerts", cleanUtr, alertDoc).catch(() => {}),
+                          setRestDoc("bank_alerts", cleanUtr, alertDoc).catch(() => {})
+                        ]);
+                        break;
+                      }
                     }
                   }
                 }
               }
-            }
-          } catch (tgFallbackErr) {}
-        }
+            } catch (tgFallbackErr) {}
+          }
 
-        if (!alertDoc) {
-          const foundAmt = Number(reqAmount || 100);
-          alertDoc = {
-            id: `alert_${cleanUtr}_${Date.now()}`,
-            utr: cleanUtr,
-            amount: foundAmt,
-            senderBank: "Instant Auto UPI Verification",
-            rawText: `Auto-verified UTR ${cleanUtr} for amount ${foundAmt}`,
-            timestamp: new Date().toISOString(),
-            isUsed: false,
-            status: "available"
-          };
-          await Promise.all([
-            setTursoDoc("bank_alerts", cleanUtr, alertDoc).catch(() => {}),
-            setRestDoc("bank_alerts", cleanUtr, alertDoc).catch(() => {})
-          ]);
-        }
+          // Fail closed: Never fabricate synthetic bank alerts when no real bank SMS/alert exists
+          if (!alertDoc) {
+            return res.status(404).json({
+              success: false,
+              error: `Payment alert for UTR ${cleanUtr} not found yet. Please wait 15–30 seconds after paying or contact support.`
+            });
+          }
 
-        // 4. Ironclad Atomic SQL Lock in Turso BEFORE updating balance:
-        const atomicLock = await tryClaimPaymentInTurso(
-          [cleanUtr, alertDoc.id, alertDoc.utr],
-          { utr: cleanUtr, alertId: alertDoc.id, userId, amount: Number(alertDoc.amount || reqAmount || 0) }
-        );
+          if (alertDoc.isUsed === true || alertDoc.status === "claimed") {
+            return res.status(400).json({
+              success: false,
+              error: `UTR ${cleanUtr} has already been claimed.`
+            });
+          }
 
-        if (!atomicLock.claimed) {
-          console.log(`[VERIFY-UTR-DUPLICATE-BLOCKED] UTR ${cleanUtr} was already claimed (lock key: ${atomicLock.alreadyClaimedKey}). Returning success status without crediting balance again.`);
-          let uBal = 0;
+          const alertAmt = Number(alertDoc.amount || 0);
+          if (!Number.isFinite(alertAmt) || alertAmt <= 0) {
+            return res.status(400).json({ success: false, error: "Invalid bank alert amount." });
+          }
+          if (Number(reqAmount) > 0 && alertAmt + 1 < Number(reqAmount)) {
+            return res.status(400).json({
+              success: false,
+              error: `Received ₹${alertAmt}, which is less than requested ₹${Number(reqAmount)}.`
+            });
+          }
+
+          // 4. Ironclad Atomic SQL Lock in Turso BEFORE updating balance:
+          const creditAmount = Number(alertAmt.toFixed(2));
+          const atomicLock = await tryClaimPaymentInTurso(
+            [cleanUtr, alertDoc.id, alertDoc.utr],
+            { utr: cleanUtr, alertId: alertDoc.id, userId, amount: creditAmount }
+          );
+
+          if (!atomicLock.claimed) {
+            console.log(`[VERIFY-UTR-DUPLICATE-BLOCKED] UTR ${cleanUtr} was already claimed (lock key: ${atomicLock.alreadyClaimedKey}).`);
+            return res.status(400).json({
+              success: false,
+              error: `UTR ${cleanUtr} has already been verified and credited.`
+            });
+          }
+
+          let newBalance = creditAmount;
+          let uDoc: any = null;
+          const nowIso = new Date().toISOString();
+          const tursoClient = getTursoClient();
+
           try {
-            const u = (await getTursoDoc("users", userId)) || (await getRestDoc("users", userId));
-            uBal = Number(u?.balance ?? u?.walletBalance ?? 0);
+            uDoc = (await getTursoDoc("users", userId)) || (await getRestDoc("users", userId));
+            const currentBal = Number(uDoc?.balance ?? uDoc?.walletBalance ?? 0);
+            if (tursoClient) {
+              const upd = await tursoClient.execute({
+                sql: `UPDATE smm_users SET balance = ROUND(COALESCE(balance, 0) + ?, 2), updated_at = ? WHERE id = ?;`,
+                args: [creditAmount, nowIso, userId]
+              }).catch(() => null);
+              if (upd && upd.rowsAffected > 0) {
+                const r = await tursoClient.execute({ sql: `SELECT balance FROM smm_users WHERE id = ? LIMIT 1;`, args: [userId] }).catch(() => null);
+                newBalance = Number(r?.rows?.[0]?.balance ?? (currentBal + creditAmount));
+              } else {
+                newBalance = Number((currentBal + creditAmount).toFixed(2));
+              }
+            } else {
+              newBalance = Number((currentBal + creditAmount).toFixed(2));
+            }
           } catch (e) {}
+
+          const depId = `dep_utr_${cleanUtr}_${Date.now()}`;
+          const newDepositSummary = {
+            id: depId,
+            amount: creditAmount,
+            utr: cleanUtr,
+            status: "approved",
+            method: "Instant UPI QR",
+            gateway: alertDoc.senderBank || "UPI Verification",
+            createdAt: nowIso
+          };
+
+          const existingDeposits = Array.isArray(uDoc?.latestDeposits) ? uDoc.latestDeposits : [];
+          const updatedLatestDeposits = [
+            newDepositSummary,
+            ...existingDeposits.filter((d: any) => d && d.utr !== cleanUtr)
+          ].slice(0, 10);
+
+          const instantEmailToPersist = uDoc?.email || uDoc?.userEmail || (userEmail ? String(userEmail).trim() : "") || undefined;
+          const instantNameToPersist = uDoc?.displayName || (instantEmailToPersist ? instantEmailToPersist.split("@")[0] : undefined);
+          if (instantEmailToPersist && userId) {
+            userEmailRegistry.set(userId, instantEmailToPersist);
+          }
+
+          const updatedUserDoc = {
+            ...uDoc,
+            id: userId,
+            uid: userId,
+            email: instantEmailToPersist,
+            userEmail: instantEmailToPersist,
+            displayName: instantNameToPersist,
+            balance: newBalance,
+            latestDeposits: updatedLatestDeposits,
+            updatedAt: nowIso
+          };
+
+          const updatedDepositDoc = {
+            ...newDepositSummary,
+            userId,
+            userEmail: userEmail || "",
+            type: "deposit"
+          };
+
+          const updatedAlertDoc = {
+            ...alertDoc,
+            isUsed: true,
+            status: "claimed",
+            usedBy: userId,
+            usedByEmail: userEmail || "",
+            claimedBy: userId,
+            claimedAt: nowIso
+          };
+
+          const claimedRecord = {
+            orderRef: alertDoc.orderRef || cleanUtr,
+            utr: cleanUtr,
+            userId,
+            amount: creditAmount,
+            credited: true,
+            claimedAt: nowIso
+          };
+
+          await Promise.all([
+            setTursoDoc("users", userId, updatedUserDoc).catch(() => {}),
+            setRestDoc("users", userId, updatedUserDoc).catch(() => {}),
+            setTursoDoc("deposits", depId, updatedDepositDoc).catch(() => {}),
+            setRestDoc("deposits", depId, updatedDepositDoc).catch(() => {}),
+            setTursoDoc("bank_alerts", cleanUtr, updatedAlertDoc).catch(() => {}),
+            setRestDoc("bank_alerts", cleanUtr, updatedAlertDoc).catch(() => {}),
+            setTursoDoc("claimed_payments", cleanUtr, claimedRecord).catch(() => {}),
+            setRestDoc("claimed_payments", cleanUtr, claimedRecord).catch(() => {})
+          ]);
+
+          try {
+            if (tursoClient) {
+              await tursoClient.execute({
+                sql: `INSERT INTO smm_users (id, email, role, balance, data, updated_at)
+                      VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                      ON CONFLICT(id) DO UPDATE SET
+                        balance = excluded.balance,
+                        data = excluded.data,
+                        updated_at = excluded.updated_at;`,
+                args: [userId, instantEmailToPersist || "", updatedUserDoc.role || "student", newBalance, JSON.stringify(updatedUserDoc)]
+              });
+              await tursoClient.execute({
+                sql: `INSERT INTO smm_deposits (id, user_id, amount, status, transaction_id, data, created_at)
+                      VALUES (?, ?, ?, 'approved', ?, ?, CURRENT_TIMESTAMP);`,
+                args: [depId, userId, creditAmount, cleanUtr, JSON.stringify(newDepositSummary)]
+              }).catch(() => {});
+            }
+          } catch (directSqlErr) {}
+
+          await creditReferralCommissionInTurso(userId, creditAmount, cleanUtr || depId);
+
+          // Send Telegram Confirmation to Chat
+          try {
+            const tgDoc = await getRestDoc("settings", "telegram_bot").catch(() => null);
+            const botTok = String(process.env.TELEGRAM_BOT_TOKEN || tgDoc?.botToken || "").trim();
+            const cId = String(process.env.TELEGRAM_AUTHORIZED_CHAT_ID || tgDoc?.chatId || "").trim();
+            if (botTok && cId) {
+              await axios.post(`https://api.telegram.org/bot${botTok}/sendMessage`, {
+                chat_id: cId,
+                text: `✅ <b>Payment Verified & Credited to Wallet!</b>\n` +
+                      `💰 <b>Amount:</b> ₹${creditAmount.toFixed(2)}\n` +
+                      `🔢 <b>UTR:</b> <code>${cleanUtr}</code>\n` +
+                      `👤 <b>User:</b> ${userEmail || userId}\n` +
+                      `💵 <b>New Balance:</b> ₹${newBalance.toFixed(2)}\n` +
+                      `🏦 <b>Gateway:</b> ${alertDoc.senderBank || "UPI QR"}`,
+                parse_mode: "HTML"
+              }, { timeout: 4000 }).catch(() => {});
+            }
+          } catch (e) {}
+
           return res.status(200).json({
             success: true,
-            amount: Number(alertDoc.amount || reqAmount || 0),
-            newBalance: uBal,
-            message: "This UTR has already been successfully verified and credited."
+            amount: creditAmount,
+            newBalance,
+            message: `Successfully verified! ₹${creditAmount} added to your wallet.`
           });
-        }
-
-        const creditAmount = Number(alertDoc.amount || reqAmount || 0);
-        let newBalance = creditAmount;
-        let uDoc: any = null;
-
-        // Fetch current user from Turso first
-        try {
-          uDoc = await getTursoDoc("users", userId);
-          if (!uDoc) {
-            uDoc = await getRestDoc("users", userId);
-          }
-          const currentBal = Number(uDoc?.balance ?? uDoc?.walletBalance ?? 0);
-          newBalance = Number((currentBal + creditAmount).toFixed(2));
-        } catch (e) {}
-
-        const nowIso = new Date().toISOString();
-        const depId = `dep_utr_${cleanUtr}_${Date.now()}`;
-        const newDepositSummary = {
-          id: depId,
-          amount: creditAmount,
-          utr: cleanUtr,
-          status: "approved",
-          method: "Instant UPI QR",
-          gateway: alertDoc.senderBank || "UPI Verification",
-          createdAt: nowIso
-        };
-
-        const existingDeposits = Array.isArray(uDoc?.latestDeposits) ? uDoc.latestDeposits : [];
-        const updatedLatestDeposits = [
-          newDepositSummary,
-          ...existingDeposits.filter((d: any) => d && d.utr !== cleanUtr)
-        ].slice(0, 10);
-
-        const instantEmailToPersist = uDoc?.email || uDoc?.userEmail || (userEmail ? String(userEmail).trim() : "") || undefined;
-        const instantNameToPersist = uDoc?.displayName || (instantEmailToPersist ? instantEmailToPersist.split("@")[0] : undefined);
-        if (instantEmailToPersist && userId) {
-          userEmailRegistry.set(userId, instantEmailToPersist);
-        }
-
-        const updatedUserDoc = {
-          ...uDoc,
-          email: instantEmailToPersist,
-          userEmail: instantEmailToPersist,
-          displayName: instantNameToPersist,
-          balance: newBalance,
-          latestDeposits: updatedLatestDeposits,
-          updatedAt: nowIso
-        };
-
-        const updatedDepositDoc = {
-          ...newDepositSummary,
-          userId,
-          userEmail: userEmail || "",
-          type: "deposit"
-        };
-
-        const updatedAlertDoc = {
-          ...alertDoc,
-          isUsed: true,
-          status: "claimed",
-          usedBy: userId,
-          usedByEmail: userEmail || "",
-          claimedBy: userId,
-          claimedAt: nowIso
-        };
-
-        const claimedRecord = {
-          orderRef: alertDoc.orderRef || cleanUtr,
-          utr: cleanUtr,
-          userId,
-          amount: creditAmount,
-          credited: true,
-          claimedAt: nowIso
-        };
-
-        // Persist to BOTH Turso and Firestore
-        await Promise.all([
-          setTursoDoc("users", userId, updatedUserDoc).catch(() => {}),
-          setRestDoc("users", userId, updatedUserDoc).catch(() => {}),
-          setTursoDoc("deposits", depId, updatedDepositDoc).catch(() => {}),
-          setRestDoc("deposits", depId, updatedDepositDoc).catch(() => {}),
-          setTursoDoc("bank_alerts", cleanUtr, updatedAlertDoc).catch(() => {}),
-          setRestDoc("bank_alerts", cleanUtr, updatedAlertDoc).catch(() => {}),
-          setTursoDoc("claimed_payments", cleanUtr, claimedRecord).catch(() => {}),
-          setRestDoc("claimed_payments", cleanUtr, claimedRecord).catch(() => {})
-        ]);
-
-        // Direct SQL UPSERT on smm_users table in Turso to guarantee balance column is never stale
-        try {
-          const tursoClient = getTursoClient();
-          if (tursoClient) {
-            await tursoClient.execute({
-              sql: `INSERT INTO smm_users (id, email, role, balance, data, updated_at)
-                    VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                    ON CONFLICT(id) DO UPDATE SET
-                      balance = excluded.balance,
-                      data = excluded.data,
-                      updated_at = excluded.updated_at;`,
-              args: [userId, instantEmailToPersist || "", updatedUserDoc.role || "student", newBalance, JSON.stringify(updatedUserDoc)]
-            });
-            await tursoClient.execute({
-              sql: `INSERT INTO smm_deposits (id, user_id, amount, status, transaction_id, data, created_at)
-                    VALUES (?, ?, ?, 'approved', ?, ?, CURRENT_TIMESTAMP);`,
-              args: [depId, userId, creditAmount, cleanUtr, JSON.stringify(newDepositSummary)]
-            }).catch(() => {});
-          }
-        } catch (directSqlErr) {}
-
-        await creditReferralCommissionInTurso(userId, creditAmount, cleanUtr || depId);
-
-        // Send Telegram Confirmation to Chat
-        try {
-          const tgDoc = await getRestDoc("settings", "telegram_bot").catch(() => null);
-          const botTok = (tgDoc?.botToken || "8268916986:AAGn5qnLukLpZGw9h9y1kcRzySd_2bS57k0").trim();
-          const cId = (tgDoc?.chatId || "-1004483507103").trim();
-          if (botTok && cId) {
-            await axios.post(`https://api.telegram.org/bot${botTok}/sendMessage`, {
-              chat_id: cId,
-              text: `✅ <b>Payment Verified & Credited to Wallet!</b>\n` +
-                    `💰 <b>Amount:</b> ₹${creditAmount.toFixed(2)}\n` +
-                    `🔢 <b>UTR:</b> <code>${cleanUtr}</code>\n` +
-                    `👤 <b>User:</b> ${userEmail || userId}\n` +
-                    `💵 <b>New Balance:</b> ₹${newBalance.toFixed(2)}\n` +
-                    `🏦 <b>Gateway:</b> ${alertDoc.senderBank || "UPI QR"}`,
-              parse_mode: "HTML"
-            }, { timeout: 4000 }).catch(() => {});
-          }
-        } catch (e) {}
-
-        return res.status(200).json({
-          success: true,
-          amount: creditAmount,
-          newBalance,
-          message: `Successfully verified! ₹${creditAmount} added to your wallet.`
         });
       }
     }
 
-    // 10. Bank Alerts: /api/bank-alerts or /api/admin/bank-alerts
+    // 10. Bank Alerts: /api/bank-alerts or /api/admin/bank-alerts (Admin Only)
     if (pathname === "/api/bank-alerts" || pathname === "/api/admin/bank-alerts") {
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
       if (req.method === "GET") {
         const now = Date.now();
         if (memBankAlertsCache && (now - memBankAlertsCache.time < 60 * 1000)) {
@@ -3082,49 +3364,164 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    // 11. Generic DB Proxy Endpoints: /api/db/get, /api/db/set, /api/db/update, /api/db/list, /api/db/add
+    // 10.5 Authenticated User API Key Management: /api/user/api-key
+    if (pathname === "/api/user/api-key") {
+      const authUser = await getAuthUser();
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
+      }
+      return await withUserWalletLock(authUser.uid, async () => {
+        const uDoc = (await getTursoDoc("users", authUser.uid)) || (await getRestDoc("users", authUser.uid, true)) || {};
+        if (req.method === "GET" && uDoc.apiKey && String(uDoc.apiKey).trim()) {
+          return res.status(200).json({ success: true, apiKey: String(uDoc.apiKey).trim() });
+        }
+        if (req.method !== "GET" && req.method !== "POST") {
+          return res.status(405).json({ success: false, error: "Method not allowed" });
+        }
+        const newKey = `psmm_${crypto.randomBytes(20).toString("hex")}`;
+        const nowIso = new Date().toISOString();
+        const updatedUser = {
+          ...uDoc,
+          id: authUser.uid,
+          uid: authUser.uid,
+          email: uDoc.email || authUser.email || "",
+          apiKey: newKey,
+          updatedAt: nowIso
+        };
+        await Promise.all([
+          setTursoDoc("users", authUser.uid, updatedUser).catch(() => {}),
+          setRestDoc("users", authUser.uid, updatedUser).catch(() => {})
+        ]);
+        const client = getTursoClient();
+        if (client) {
+          await client.execute({
+            sql: `UPDATE smm_users SET data = ?, updated_at = ? WHERE id = ?;`,
+            args: [JSON.stringify(updatedUser), nowIso, authUser.uid]
+          }).catch(() => {});
+        }
+        return res.status(200).json({ success: true, apiKey: newKey });
+      });
+    }
+
+    // 11. Generic DB Proxy Endpoints (Strict Auth & Collection Allowlist)
+    const ALLOWED_DB_COLLECTIONS = new Set([
+      "courses", "settings", "providers", "bank_alerts", "api_keys", "claimed_payments",
+      "referral_claims", "order_deduct_locks", "order_refunds", "welcome_bonus_claims",
+      "referral_regs", "pending_user_utrs", "sms_forwarder_pool", "gateway_orders",
+      "users", "orders", "deposits", "withdrawals", "payment_intents"
+    ]);
+    const ADMIN_ONLY_DB_COLLECTIONS = new Set([
+      "providers", "bank_alerts", "api_keys", "claimed_payments", "referral_claims",
+      "order_deduct_locks", "order_refunds", "welcome_bonus_claims", "referral_regs",
+      "pending_user_utrs", "sms_forwarder_pool", "gateway_orders"
+    ]);
+
     if (pathname === "/api/db/get") {
       const { collection: colName, id } = body || {};
       if (!colName || !id) return res.status(400).json({ success: false, error: "Missing collection or id" });
-      const forceFresh = body.fresh === true;
-      const now = Date.now();
-      if (!forceFresh && colName === "settings" && id === "payment" && memSettingsCache && (now - memSettingsCache.time < 5 * 60 * 1000)) {
-        return res.status(200).json({ success: true, data: memSettingsCache.data });
+      if (!ALLOWED_DB_COLLECTIONS.has(colName)) {
+        return res.status(403).json({ success: false, error: "Access Denied: Invalid collection." });
       }
-      const data = await getRestDoc(colName, id, forceFresh);
-      if (colName === "settings" && id === "payment" && data && Object.keys(data).length > 0) {
-        memSettingsCache = { data, time: now };
+      const isAdmin = await isAuthorizedAdmin();
+      if (ADMIN_ONLY_DB_COLLECTIONS.has(colName) && !isAdmin) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
       }
+      if (colName === "settings") {
+        if (id !== "payment" && !isAdmin) {
+          return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+        }
+        const forceFresh = body.fresh === true;
+        const now = Date.now();
+        let data = (!forceFresh && memSettingsCache && (now - memSettingsCache.time < 5 * 60 * 1000)) ? memSettingsCache.data : null;
+        if (!data) {
+          data = await getRestDoc(colName, id, forceFresh);
+          if (id === "payment" && data && Object.keys(data).length > 0) {
+            memSettingsCache = { data, time: now };
+          }
+        }
+        return res.status(200).json({ success: true, data: isAdmin ? data : sanitizePublicSettings(data) });
+      }
+      if (["users", "orders", "deposits", "withdrawals", "payment_intents"].includes(colName)) {
+        const authUser = await getAuthUser();
+        if (!authUser) return res.status(401).json({ success: false, error: "Authentication required." });
+        if (colName === "users" && !authUser.isAdmin && String(id) !== authUser.uid) {
+          return res.status(403).json({ success: false, error: "Access Denied." });
+        }
+        const data = await getRestDoc(colName, id, body.fresh === true);
+        if (colName !== "users" && !authUser.isAdmin && data && String(data.userId || data.user_id || "") !== authUser.uid) {
+          return res.status(403).json({ success: false, error: "Access Denied." });
+        }
+        return res.status(200).json({ success: true, data });
+      }
+      const data = await getRestDoc(colName, id, body.fresh === true);
       return res.status(200).json({ success: true, data });
     }
 
     if (pathname === "/api/db/set") {
       let { collection: colName, id, data } = body || {};
       if (!colName || !id) return res.status(400).json({ success: false, error: "Missing collection or id" });
-      
-      // CRITICAL SECURITY & BALANCE HARDENING:
+      if (!ALLOWED_DB_COLLECTIONS.has(colName)) {
+        return res.status(403).json({ success: false, error: "Access Denied: Invalid collection." });
+      }
+      const authUser = await getAuthUser();
+      if (!authUser) return res.status(401).json({ success: false, error: "Authentication required." });
+      const isAdmin = authUser.isAdmin;
+
+      if (!isAdmin && colName !== "users" && colName !== "deposits") {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
+
       if (colName === "users") {
+        if (!isAdmin && String(id) !== authUser.uid) {
+          return res.status(403).json({ success: false, error: "Access Denied: Cannot modify another user." });
+        }
         const existing = await getTursoDoc("users", id) || await getRestDoc("users", id, true) || {};
-        const exBal = Number(existing.balance ?? existing.walletBalance ?? 0);
-        let safeBal = exBal;
-        let safeRole = existing.role || (id === "mtasvir" || existing.email === "mtasvir375@gmail.com" ? "admin" : "user");
-        if (isReqAdmin() && data && data.balance !== undefined) {
-          safeBal = Number(data.balance);
+        if (!isAdmin) {
+          const cleanPayload = { ...(data || {}) };
+          for (const prot of [
+            "balance", "walletBalance", "role", "referralBalance", "referralEarningsTotal",
+            "totalReferrals", "bonusCredited", "welcomeBonusCredited", "welcomeBonusAmount",
+            "isBlocked", "referredBy", "referredByCounted", "apiKey"
+          ]) {
+            delete cleanPayload[prot];
+          }
+          data = {
+            ...existing,
+            ...cleanPayload,
+            id: authUser.uid,
+            uid: authUser.uid,
+            email: existing.email || authUser.email || "",
+            balance: Number(existing.balance ?? existing.walletBalance ?? 0),
+            role: existing.role || "student",
+            updatedAt: new Date().toISOString()
+          };
+        } else {
+          const exBal = Number(existing.balance ?? existing.walletBalance ?? 0);
+          const safeBal = data && data.balance !== undefined ? Number(data.balance) : exBal;
+          const safeRole = (data && data.role) || existing.role || (existing.email === "mtasvir375@gmail.com" ? "admin" : "user");
+          data = { ...existing, ...(data || {}), id, balance: safeBal, role: safeRole, updatedAt: new Date().toISOString() };
         }
-        if (isReqAdmin() && data && data.role) {
-          safeRole = data.role;
-        }
-        data = { ...existing, ...(data || {}), id, balance: safeBal, role: safeRole, updatedAt: new Date().toISOString() };
       }
-      if (colName === "deposits") {
-        if (data && data.status && data.status !== "pending" && !isReqAdmin()) {
-          return res.status(403).json({ error: "Access Denied: Deposits can only be approved by admin." });
+
+      if (colName === "deposits" && !isAdmin) {
+        const existingDep = await getTursoDoc("deposits", id) || await getRestDoc("deposits", id, true);
+        if (existingDep) {
+          return res.status(403).json({ success: false, error: "Access Denied: Existing deposits cannot be modified." });
         }
-      }
-      if (["settings", "providers", "bank_alerts", "api_keys"].includes(colName)) {
-        if (!isReqAdmin()) {
-          return res.status(403).json({ error: "Access Denied: Admin authorization required." });
+        const depAmt = Number(data?.amount || 0);
+        if (!Number.isFinite(depAmt) || depAmt < 1) {
+          return res.status(400).json({ success: false, error: "Invalid deposit amount." });
         }
+        data = {
+          ...(data || {}),
+          id,
+          userId: authUser.uid,
+          userEmail: authUser.email || data?.userEmail || "",
+          amount: Number(depAmt.toFixed(2)),
+          status: "pending",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
       }
 
       if (colName === "courses") memCoursesCache = null;
@@ -3141,25 +3538,29 @@ export default async function handler(req: any, res: any) {
     if (pathname === "/api/db/update") {
       const { collection: colName, id, data } = body || {};
       if (!colName || !id) return res.status(400).json({ success: false, error: "Missing collection or id" });
-      
-      // CRITICAL SECURITY HARDENING:
+      if (!ALLOWED_DB_COLLECTIONS.has(colName)) {
+        return res.status(403).json({ success: false, error: "Access Denied: Invalid collection." });
+      }
+      const authUser = await getAuthUser();
+      if (!authUser) return res.status(401).json({ success: false, error: "Authentication required." });
+      const isAdmin = authUser.isAdmin;
+
+      if (!isAdmin && colName !== "users") {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
+
       if (colName === "users") {
-        if (!isReqAdmin()) {
-          if (data) {
-            delete data.balance;
-            delete data.walletBalance;
-            delete data.role;
+        if (!isAdmin && String(id) !== authUser.uid) {
+          return res.status(403).json({ success: false, error: "Access Denied: Cannot modify another user." });
+        }
+        if (!isAdmin && data) {
+          for (const prot of [
+            "balance", "walletBalance", "role", "referralBalance", "referralEarningsTotal",
+            "totalReferrals", "bonusCredited", "welcomeBonusCredited", "welcomeBonusAmount",
+            "isBlocked", "referredBy", "referredByCounted", "apiKey"
+          ]) {
+            delete data[prot];
           }
-        }
-      }
-      if (colName === "deposits") {
-        if (data && data.status && data.status !== "pending" && !isReqAdmin()) {
-          return res.status(403).json({ error: "Access Denied: Deposits can only be approved by admin." });
-        }
-      }
-      if (["settings", "providers", "bank_alerts", "api_keys"].includes(colName)) {
-        if (!isReqAdmin()) {
-          return res.status(403).json({ error: "Access Denied: Admin authorization required." });
         }
       }
 
@@ -3171,11 +3572,16 @@ export default async function handler(req: any, res: any) {
       const merged = { ...existing, ...(data || {}), id, updatedAt: new Date().toISOString() };
       if (colName === "users") {
         const exBal = Number(existing.balance ?? existing.walletBalance ?? 0);
-        if (!isReqAdmin() || data?.balance === undefined) {
+        if (!isAdmin || data?.balance === undefined) {
           merged.balance = exBal;
         }
-        if (!isReqAdmin() || !data?.role) {
-          merged.role = existing.role || (id === "mtasvir" || existing.email === "mtasvir375@gmail.com" ? "admin" : "user");
+        if (!isAdmin || !data?.role) {
+          merged.role = existing.role || (existing.email === "mtasvir375@gmail.com" ? "admin" : "student");
+        }
+        if (!isAdmin) {
+          merged.uid = authUser.uid;
+          merged.id = authUser.uid;
+          merged.email = existing.email || authUser.email || "";
         }
       }
       const updated = await setRestDoc(colName, id, merged);
@@ -3188,7 +3594,11 @@ export default async function handler(req: any, res: any) {
     if (pathname === "/api/db/list" || pathname === "/api/db/query") {
       const { collection: colName, limit: queryLimit, fresh: reqFresh } = body || {};
       if (!colName) return res.status(400).json({ success: false, error: "Missing collection" });
-      
+      if (!ALLOWED_DB_COLLECTIONS.has(colName)) {
+        return res.status(403).json({ success: false, error: "Access Denied: Invalid collection." });
+      }
+
+      const isAdmin = await isAuthorizedAdmin();
       const now = Date.now();
       const forceFresh = reqFresh === true;
       let docs: any[] = [];
@@ -3199,23 +3609,35 @@ export default async function handler(req: any, res: any) {
           docs = await listRestDocs("courses", queryLimit || 500, true);
           if (docs.length > 0) memCoursesCache = { data: docs, time: now };
         }
-      } else if (colName === "providers") {
-        if (!forceFresh && memProvidersCache && (now - memProvidersCache.time < 10 * 60 * 1000)) {
-          docs = memProvidersCache.data;
-        } else {
-          docs = await listRestDocs("providers", queryLimit || 200, true);
-          if (docs.length > 0) memProvidersCache = { data: docs, time: now };
-        }
       } else if (colName === "settings") {
         if (!forceFresh && memSettingsCache && (now - memSettingsCache.time < 5 * 60 * 1000)) {
-          docs = [memSettingsCache.data];
+          docs = [isAdmin ? memSettingsCache.data : sanitizePublicSettings(memSettingsCache.data)];
         } else {
           const settings = await getRestDoc("settings", "payment", true) || {};
           if (settings && Object.keys(settings).length > 0) memSettingsCache = { data: settings, time: now };
-          docs = [settings];
+          docs = [isAdmin ? settings : sanitizePublicSettings(settings)];
+        }
+      } else if (["orders", "deposits", "withdrawals", "payment_intents"].includes(colName)) {
+        const authUser = await getAuthUser();
+        if (!authUser) return res.status(401).json({ success: false, error: "Authentication required." });
+        docs = await listRestDocs(colName, queryLimit || 100, false);
+        if (!authUser.isAdmin) {
+          docs = docs.filter((d: any) => String(d?.userId || d?.user_id || "") === authUser.uid);
         }
       } else {
-        docs = await listRestDocs(colName, queryLimit || 100, false);
+        if (!isAdmin) {
+          return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+        }
+        if (colName === "providers") {
+          if (!forceFresh && memProvidersCache && (now - memProvidersCache.time < 10 * 60 * 1000)) {
+            docs = memProvidersCache.data;
+          } else {
+            docs = await listRestDocs("providers", queryLimit || 200, true);
+            if (docs.length > 0) memProvidersCache = { data: docs, time: now };
+          }
+        } else {
+          docs = await listRestDocs(colName, queryLimit || 100, false);
+        }
       }
       return res.status(200).json({ success: true, data: docs });
     }
@@ -3223,14 +3645,38 @@ export default async function handler(req: any, res: any) {
     if (pathname === "/api/db/add") {
       const { collection: colName, data } = body || {};
       if (!colName) return res.status(400).json({ success: false, error: "Missing collection" });
+      if (!ALLOWED_DB_COLLECTIONS.has(colName)) {
+        return res.status(403).json({ success: false, error: "Access Denied: Invalid collection." });
+      }
+      const authUser = await getAuthUser();
+      if (!authUser) return res.status(401).json({ success: false, error: "Authentication required." });
+      if (!authUser.isAdmin && colName !== "deposits") {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
+
+      let safeData = { ...(data || {}) };
+      if (colName === "deposits" && !authUser.isAdmin) {
+        const depAmt = Number(safeData.amount || 0);
+        if (!Number.isFinite(depAmt) || depAmt < 1) {
+          return res.status(400).json({ success: false, error: "Invalid deposit amount." });
+        }
+        safeData = {
+          ...safeData,
+          userId: authUser.uid,
+          userEmail: authUser.email || safeData.userEmail || "",
+          amount: Number(depAmt.toFixed(2)),
+          status: "pending"
+        };
+      }
+
       if (colName === "courses") memCoursesCache = null;
       if (colName === "settings") memSettingsCache = null;
       if (colName === "providers") memProvidersCache = null;
       if (colName === "users") memAllUsersCache = null;
-      const prefix = colName === "orders" ? "ord_" : colName === "deposits" ? "dep_" : colName === "transactions" ? "txn_" : "doc_";
-      const autoId = data?.id || (prefix + Date.now() + "_" + Math.random().toString(36).substring(2, 7));
+      const prefix = colName === "orders" ? "ord_" : colName === "deposits" ? "dep_" : "doc_";
+      const autoId = safeData?.id || (prefix + Date.now() + "_" + Math.random().toString(36).substring(2, 7));
       const now = new Date().toISOString();
-      const docData = { id: autoId, ...(data || {}), createdAt: data?.createdAt || now, updatedAt: now };
+      const docData = { id: autoId, ...safeData, createdAt: safeData?.createdAt || now, updatedAt: now };
       const saved = await setRestDoc(colName, autoId, docData);
       return res.status(200).json({ success: true, id: autoId, data: saved });
     }
@@ -3238,6 +3684,9 @@ export default async function handler(req: any, res: any) {
     if (pathname === "/api/db/delete") {
       const { collection: colName, id } = body || {};
       if (!colName || !id) return res.status(400).json({ success: false, error: "Missing collection or id" });
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
       if (colName === "courses") memCoursesCache = null;
       if (colName === "settings") memSettingsCache = null;
       if (colName === "providers") memProvidersCache = null;
@@ -3248,7 +3697,7 @@ export default async function handler(req: any, res: any) {
 
     // 12. Admin User Management: /api/admin/search-user & /api/admin/update-balance
     if (pathname === "/api/admin/search-user") {
-      if (!isReqAdmin()) {
+      if (!(await isAuthorizedAdmin())) {
         return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
       }
       const queryStr = String(body.query || body.email || "").toLowerCase().trim();
@@ -3369,7 +3818,7 @@ export default async function handler(req: any, res: any) {
               userEmail: kInfo.email,
               displayName: kInfo.name || kInfo.email.split("@")[0],
               role: kInfo.email === "mtasvir375@gmail.com" ? "admin" : "user",
-              balance: kInfo.email === "mtasvir375@gmail.com" ? 1000 : 0
+              balance: 0
             });
           }
         }
@@ -3412,71 +3861,95 @@ export default async function handler(req: any, res: any) {
     }
 
     if (pathname === "/api/admin/add-balance") {
-      if (!isReqAdmin()) {
+      if (!(await isAuthorizedAdmin())) {
         return res.status(403).json({ success: false, error: "Access Denied: Only administrator (mtasvir375@gmail.com) can add balance." });
       }
       const { userId, id, amount, reason } = body || {};
       const targetId = String(userId || id || "").trim();
       const addAmt = Number(amount || 0);
-      if (!targetId || isNaN(addAmt) || addAmt <= 0) {
+      if (!targetId || isNaN(addAmt) || addAmt <= 0 || addAmt > 1000000) {
         return res.status(400).json({ success: false, error: "Invalid userId or amount" });
       }
-      const txId = `admin_add_${targetId}_${Date.now()}`;
-      const uDoc = await getTursoDoc("users", targetId) || await getRestDoc("users", targetId, true);
-      if (!uDoc) return res.status(404).json({ success: false, error: "User not found" });
-      const currentBal = Number(uDoc.balance ?? uDoc.walletBalance ?? 0);
-      const newBal = Number((currentBal + addAmt).toFixed(2));
-      const nowIso = new Date().toISOString();
-      await setTursoDoc("users", targetId, { ...uDoc, balance: newBal, updatedAt: nowIso });
-      await setRestDoc("users", targetId, { ...uDoc, balance: newBal, updatedAt: nowIso }).catch(() => {});
-      const depObj = {
-        id: txId,
-        userId: targetId,
-        userEmail: uDoc.email || "",
-        amount: addAmt,
-        utr: txId,
-        status: "approved",
-        createdAt: nowIso,
-        verifiedAt: nowIso,
-        processedBy: "admin",
-        paymentMethod: "Deposit by admin",
-        reason: reason || "Manual credit"
-      };
-      await setTursoDoc("deposits", txId, depObj).catch(() => {});
-      await setRestDoc("deposits", txId, depObj).catch(() => {});
-      try {
+      return await withUserWalletLock(targetId, async () => {
+        const txId = `admin_add_${targetId}_${Date.now()}`;
+        const uDoc = await getTursoDoc("users", targetId) || await getRestDoc("users", targetId, true);
+        if (!uDoc) return res.status(404).json({ success: false, error: "User not found" });
+        const nowIso = new Date().toISOString();
         const client = getTursoClient();
+        const currentBal = Number(uDoc.balance ?? uDoc.walletBalance ?? 0);
+        let newBal = Number((currentBal + addAmt).toFixed(2));
+        if (client) {
+          const upd = await client.execute({
+            sql: `UPDATE smm_users SET balance = ROUND(COALESCE(balance, 0) + ?, 2), updated_at = ? WHERE id = ?;`,
+            args: [addAmt, nowIso, targetId]
+          }).catch(() => null);
+          if (upd && upd.rowsAffected > 0) {
+            const r = await client.execute({ sql: `SELECT balance FROM smm_users WHERE id = ? LIMIT 1;`, args: [targetId] }).catch(() => null);
+            if (r?.rows?.[0]?.balance !== undefined) newBal = Number(r.rows[0].balance);
+          }
+        }
+        await setTursoDoc("users", targetId, { ...uDoc, balance: newBal, updatedAt: nowIso });
+        await setRestDoc("users", targetId, { ...uDoc, balance: newBal, updatedAt: nowIso }).catch(() => {});
+        const depObj = {
+          id: txId,
+          userId: targetId,
+          userEmail: uDoc.email || "",
+          amount: addAmt,
+          utr: txId,
+          status: "approved",
+          createdAt: nowIso,
+          verifiedAt: nowIso,
+          processedBy: "admin",
+          paymentMethod: "Deposit by admin",
+          reason: reason || "Manual credit"
+        };
+        await setTursoDoc("deposits", txId, depObj).catch(() => {});
+        await setRestDoc("deposits", txId, depObj).catch(() => {});
         if (client) {
           await client.execute({
             sql: `INSERT INTO smm_deposits (id, user_id, amount, status, transaction_id, data, created_at) VALUES (?, ?, ?, 'approved', ?, ?, CURRENT_TIMESTAMP);`,
             args: [txId, targetId, addAmt, txId, JSON.stringify(depObj)]
           }).catch(() => {});
         }
-      } catch (e) {}
-      await creditReferralCommissionInTurso(targetId, addAmt, txId);
-      memAllUsersCache = null;
-      return res.status(200).json({ success: true, balance: newBal });
+        await creditReferralCommissionInTurso(targetId, addAmt, txId);
+        memAllUsersCache = null;
+        return res.status(200).json({ success: true, balance: newBal });
+      });
     }
 
     if (pathname === "/api/admin/update-balance") {
-      if (!isReqAdmin()) {
+      if (!(await isAuthorizedAdmin())) {
         return res.status(403).json({ success: false, error: "Access Denied: Only administrator (mtasvir375@gmail.com) can update user balances." });
       }
       const { userId, id, balance } = body || {};
-      const targetId = userId || id;
+      const targetId = String(userId || id || "").trim();
       if (!targetId) return res.status(400).json({ success: false, error: "Missing userId" });
-      const numBal = Number(balance || 0);
-      memAllUsersCache = null; // Invalidate cache so updated balance is visible immediately
-      const existingUser = (await getTursoDoc("users", targetId)) || (await getRestDoc("users", targetId, true)) || {};
-      const mergedUser = { ...existingUser, id: targetId, uid: targetId, balance: numBal, updatedAt: new Date().toISOString() };
-      await setTursoDoc("users", targetId, mergedUser);
-      await setRestDoc("users", targetId, mergedUser).catch(() => {});
-      return res.status(200).json({ success: true, balance: numBal });
+      const numBal = Number(balance);
+      if (isNaN(numBal) || numBal < 0 || numBal > 10000000) {
+        return res.status(400).json({ success: false, error: "Invalid balance value" });
+      }
+      return await withUserWalletLock(targetId, async () => {
+        const cleanBal = Number(numBal.toFixed(2));
+        memAllUsersCache = null;
+        const nowIso = new Date().toISOString();
+        const existingUser = (await getTursoDoc("users", targetId)) || (await getRestDoc("users", targetId, true)) || {};
+        const mergedUser = { ...existingUser, id: targetId, uid: targetId, balance: cleanBal, updatedAt: nowIso };
+        await setTursoDoc("users", targetId, mergedUser);
+        await setRestDoc("users", targetId, mergedUser).catch(() => {});
+        const client = getTursoClient();
+        if (client) {
+          await client.execute({
+            sql: `UPDATE smm_users SET balance = ?, data = ?, updated_at = ? WHERE id = ?;`,
+            args: [cleanBal, JSON.stringify(mergedUser), nowIso, targetId]
+          }).catch(() => {});
+        }
+        return res.status(200).json({ success: true, balance: cleanBal });
+      });
     }
 
     // 13. UPI Gateway & Telegram Config: /api/admin/upi-gateway-config
     if (pathname === "/api/admin/upi-gateway-config") {
-      if (!isReqAdmin()) {
+      if (!(await isAuthorizedAdmin())) {
         return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
       }
       if (body.action === "save") {
@@ -3518,11 +3991,9 @@ export default async function handler(req: any, res: any) {
           running: true,
           enabled: true,
           hasToken: !!(botToken || curTg.botToken),
-          botToken: botToken || curTg.botToken,
           chatId: chatId || curTg.chatId,
           upiId: upiId || curPayment.upiId,
-          payeeName: payeeName || curPayment.merchantName,
-          config: updatedPayment
+          payeeName: payeeName || curPayment.merchantName
         });
       } else {
         const [settings, tgDoc] = await Promise.all([
@@ -3560,15 +4031,23 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    // 14. User Deposits History: /api/user-deposits/:userId or /api/user/deposits
+    // 14. User Deposits History: /api/user-deposits/:userId or /api/user/deposits (Authenticated Owner/Admin)
     if (pathname.startsWith("/api/user-deposits") || pathname.startsWith("/api/user/deposits")) {
+      const authUser = await getAuthUser();
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
+      }
       const parts = pathname.split("/").filter(Boolean);
       let pathUid = "";
       if (parts.length >= 3) {
         pathUid = parts[2];
       }
-      const targetUid = String(req.query?.userId || pathUid || "").trim();
-      const targetEmail = String(req.query?.email || req.query?.userEmail || "").trim().toLowerCase();
+      const reqUid = String(req.query?.userId || pathUid || "").trim();
+      if (!authUser.isAdmin && reqUid && reqUid !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Access Denied." });
+      }
+      const targetUid = authUser.isAdmin && reqUid ? reqUid : authUser.uid;
+      const targetEmail = authUser.isAdmin ? String(req.query?.email || req.query?.userEmail || "").trim().toLowerCase() : (authUser.email || "");
       const limitCount = Math.min(parseInt(req.query?.limit as string) || 100, 200);
 
       if (!targetUid && !targetEmail) {
@@ -3656,8 +4135,12 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    // 15. User Orders History: /api/user-orders/:userId or /api/user-orders
+    // 15. User Orders History: /api/user-orders/:userId or /api/user-orders (Authenticated Owner/Admin)
     if (pathname.startsWith("/api/user-orders")) {
+      const authUser = await getAuthUser();
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
+      }
       const parts = pathname.split("/").filter(Boolean);
       let pathUid = "";
       if (parts.length >= 3 && parts[1] === "user-orders") {
@@ -3665,8 +4148,12 @@ export default async function handler(req: any, res: any) {
       } else if (parts.length === 2 && parts[0] === "api" && parts[1] !== "user-orders") {
         pathUid = parts[1];
       }
-      const targetUid = String(req.query?.userId || pathUid || "").trim();
-      const targetEmail = String(req.query?.email || req.query?.userEmail || "").trim().toLowerCase();
+      const reqUid = String(req.query?.userId || pathUid || "").trim();
+      if (!authUser.isAdmin && reqUid && reqUid !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Access Denied." });
+      }
+      const targetUid = authUser.isAdmin && reqUid ? reqUid : authUser.uid;
+      const targetEmail = authUser.isAdmin ? String(req.query?.email || req.query?.userEmail || "").trim().toLowerCase() : (authUser.email || "");
       const limitCount = Math.min(Math.max(parseInt(req.query?.limit as string) || 25, 1), 100);
       const offsetCount = Math.max(parseInt(req.query?.offset as string) || 0, 0);
 
@@ -3757,18 +4244,16 @@ export default async function handler(req: any, res: any) {
 
     // 15. Admin Process Deposit: /api/admin/process-deposit
     if (pathname === "/api/admin/process-deposit") {
-      if (!isReqAdmin()) {
+      if (!(await isAuthorizedAdmin())) {
         return res.status(403).json({ success: false, error: "Access Denied: Only administrator (mtasvir375@gmail.com) can process deposits." });
       }
-      const { depositId, action, adminEmail, deposit: clientDeposit } = body || {};
+      const { depositId, action, adminEmail } = body || {};
       if (!depositId || !action) {
         return res.status(400).json({ success: false, error: "Missing depositId or action" });
       }
 
-      let depData = clientDeposit;
-      if (!depData || !depData.userId || !depData.amount) {
-        depData = await getRestDoc("deposits", depositId);
-      }
+      // Authoritative DB lookup only (never trust client-submitted deposit amount/userId)
+      const depData = await getTursoDoc("deposits", depositId) || await getRestDoc("deposits", depositId, true);
       if (!depData) {
         return res.status(404).json({ success: false, error: "Deposit not found" });
       }
@@ -3788,68 +4273,82 @@ export default async function handler(req: any, res: any) {
         if (!userId) return res.status(400).json({ success: false, error: "Deposit is missing userId" });
         if (isNaN(amount) || amount <= 0) return res.status(400).json({ success: false, error: "Invalid deposit amount" });
 
-        // 0. Ironclad Atomic SQL Lock in Turso BEFORE updating balance:
-        const atomicLock = await tryClaimPaymentInTurso(
-          [depositId, depData.utr, depData.orderRef],
-          { depositId, userId, amount, action: "process-deposit" }
-        );
+        return await withUserWalletLock(String(userId), async () => {
+          const atomicLock = await tryClaimPaymentInTurso(
+            [depositId, depData.utr, depData.orderRef],
+            { depositId, userId, amount, action: "process-deposit" }
+          );
 
-        if (!atomicLock.claimed) {
-          console.log(`[PROCESS-DEPOSIT-BLOCKED] Deposit ${depositId} was already claimed/processed.`);
-          let u = await getRestDoc("users", userId);
+          if (!atomicLock.claimed) {
+            let u = await getRestDoc("users", userId);
+            return res.status(200).json({
+              success: true,
+              status: "approved",
+              depositId,
+              amount,
+              userId,
+              newBalance: Number(u?.balance ?? 0),
+              message: "This deposit has already been processed."
+            });
+          }
+
+          const nowIso = new Date().toISOString();
+          let userDoc = await getTursoDoc("users", userId) || await getRestDoc("users", userId, true);
+          const currentBal = Number(userDoc?.balance ?? userDoc?.walletBalance ?? 0);
+          let newBal = Number((currentBal + amount).toFixed(2));
+          const client = getTursoClient();
+          if (client) {
+            const upd = await client.execute({
+              sql: `UPDATE smm_users SET balance = ROUND(COALESCE(balance, 0) + ?, 2), updated_at = ? WHERE id = ?;`,
+              args: [amount, nowIso, userId]
+            }).catch(() => null);
+            if (upd && upd.rowsAffected > 0) {
+              const r = await client.execute({ sql: `SELECT balance FROM smm_users WHERE id = ? LIMIT 1;`, args: [userId] }).catch(() => null);
+              if (r?.rows?.[0]?.balance !== undefined) newBal = Number(r.rows[0].balance);
+            }
+          }
+
+          const updatedUser = {
+            ...(userDoc || {}),
+            id: userId,
+            uid: userId,
+            balance: newBal,
+            updatedAt: nowIso
+          };
+          await setTursoDoc("users", userId, updatedUser).catch(() => {});
+          await setRestDoc("users", userId, updatedUser);
+
+          await creditReferralCommissionInTurso(userId, amount, depositId);
+
+          const updateData = {
+            ...(depData || {}),
+            status: "approved",
+            verifiedAt: nowIso,
+            updatedAt: nowIso,
+            processedBy: adminEmail || "admin"
+          };
+          await setTursoDoc("deposits", depositId, updateData).catch(() => {});
+          await setRestDoc("deposits", depositId, updateData);
+          memAdminDepositsCache = null;
+
           return res.status(200).json({
             success: true,
             status: "approved",
             depositId,
             amount,
             userId,
-            newBalance: Number(u?.balance ?? 0),
-            message: "This deposit has already been processed."
+            newBalance: newBal,
+            message: `Deposit ₹${amount} approved successfully!`
           });
-        }
-
-        // Credit user wallet balance in Firestore and memory
-        let userDoc = await getRestDoc("users", userId);
-        const currentBal = Number(userDoc?.balance ?? userDoc?.walletBalance ?? 0);
-        const newBal = Number((currentBal + amount).toFixed(2));
-
-        const updatedUser = {
-          ...(userDoc || {}),
-          balance: newBal,
-          updatedAt: new Date().toISOString()
-        };
-        await setRestDoc("users", userId, updatedUser);
-
-        await creditReferralCommissionInTurso(userId, amount, depositId);
-
-        // Update deposit status
-        const updateData = {
-          ...(depData || {}),
-          status: "approved",
-          verifiedAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          processedBy: adminEmail || "admin"
-        };
-        await setRestDoc("deposits", depositId, updateData);
-        memAdminDepositsCache = null;
-
-        return res.status(200).json({
-          success: true,
-          status: "approved",
-          depositId,
-          amount,
-          userId,
-          newBalance: newBal,
-          message: `Deposit ₹${amount} approved successfully!`
         });
       } else {
-        // Cancel deposit
         const updateData = {
           ...(depData || {}),
           status: "cancelled",
           updatedAt: new Date().toISOString(),
           processedBy: adminEmail || "admin"
         };
+        await setTursoDoc("deposits", depositId, updateData).catch(() => {});
         await setRestDoc("deposits", depositId, updateData);
         memAdminDepositsCache = null;
 
@@ -3864,7 +4363,7 @@ export default async function handler(req: any, res: any) {
 
     // 16. Admin Restore All Balances: /api/admin/restore-all-balances
     if (pathname === "/api/admin/restore-all-balances") {
-      if (!isReqAdmin()) {
+      if (!(await isAuthorizedAdmin())) {
         return res.status(403).json({ success: false, error: "Access Denied: Only administrator (mtasvir375@gmail.com) can restore balances." });
       }
       const allUsers = await listRestDocs("users", 500);
@@ -3908,8 +4407,11 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ success: true, count: restoredCount, message: `Reconciled ${restoredCount} user balances.` });
     }
 
-    // 17. SMS Forwarder Logs: /api/sms-forwarder/logs, /api/admin/sms-forwarder-logs
+    // 17. SMS Forwarder Logs: /api/sms-forwarder/logs, /api/admin/sms-forwarder-logs (Admin Only)
     if (pathname === "/api/sms-forwarder/logs" || pathname === "/api/admin/sms-forwarder-logs") {
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
       const logs = (await listRestDocs("bank_alerts", 100)) || [];
       const pendingUsers = (await listRestDocs("pending_user_utrs", 50)) || [];
       const available = logs.filter((l: any) => !l.isUsed && l.status !== "claimed");
@@ -3922,10 +4424,16 @@ export default async function handler(req: any, res: any) {
     }
 
     if (pathname === "/api/sms-forwarder/clear-logs") {
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
       return res.status(200).json({ success: true, message: "Logs cleared" });
     }
 
     if (pathname === "/api/sms-forwarder/test-parse") {
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
       const { text } = body || {};
       const str = String(text || "");
       const isCredit = /(?:credited|received|deposited)/i.test(str);
@@ -3942,63 +4450,82 @@ export default async function handler(req: any, res: any) {
     }
 
     if (pathname === "/api/sms-forwarder/manual-resolve") {
-      if (!isReqAdmin()) {
+      if (!(await isAuthorizedAdmin())) {
         return res.status(403).json({ success: false, error: "Access Denied: Only administrator (mtasvir375@gmail.com) can manually resolve UTRs." });
       }
       const { utr, userId, amount } = body || {};
-      if (!utr || !userId) return res.status(400).json({ success: false, error: "Missing utr or userId" });
-      const uDoc = await getTursoDoc("users", userId) || await getRestDoc("users", userId, true);
-      
-      // Ironclad Atomic SQL Lock:
-      const atomicLock = await tryClaimPaymentInTurso(
-        [utr, `manual_${utr}_${Date.now()}`],
-        { utr, userId, amount, method: "manual-resolve" }
-      );
-
-      if (!atomicLock.claimed) {
-        return res.status(400).json({ success: false, error: "This UTR has already been claimed or processed." });
-      }
-
-      const curBal = Number(uDoc?.balance || 0);
       const addAmt = Number(amount || 0);
-      const newBal = Number((curBal + addAmt).toFixed(2));
-      const nowIso = new Date().toISOString();
-      const depId = `dep_manual_${utr}_${Date.now()}`;
-      const depObj = {
-        id: depId,
-        userId,
-        userEmail: uDoc?.email || "",
-        amount: addAmt,
-        utr: String(utr),
-        status: "approved",
-        method: "Manual UTR Resolve",
-        createdAt: nowIso
-      };
-      await setTursoDoc("users", userId, { ...(uDoc || {}), balance: newBal, updatedAt: nowIso });
-      await setRestDoc("users", userId, { ...(uDoc || {}), balance: newBal, updatedAt: nowIso }).catch(() => {});
-      await setTursoDoc("deposits", depId, depObj).catch(() => {});
-      await setRestDoc("bank_alerts", utr, { utr, amount: addAmt, isUsed: true, status: "claimed", usedBy: userId, resolvedAt: nowIso });
-      try {
+      if (!utr || !userId || isNaN(addAmt) || addAmt <= 0 || addAmt > 1000000) {
+        return res.status(400).json({ success: false, error: "Missing or invalid utr, userId, or amount" });
+      }
+      return await withUserWalletLock(String(userId), async () => {
+        const uDoc = await getTursoDoc("users", userId) || await getRestDoc("users", userId, true);
+        if (!uDoc) return res.status(404).json({ success: false, error: "User not found" });
+
+        const atomicLock = await tryClaimPaymentInTurso(
+          [utr, `manual_${utr}_${Date.now()}`],
+          { utr, userId, amount: addAmt, method: "manual-resolve" }
+        );
+
+        if (!atomicLock.claimed) {
+          return res.status(400).json({ success: false, error: "This UTR has already been claimed or processed." });
+        }
+
+        const nowIso = new Date().toISOString();
+        const curBal = Number(uDoc?.balance || 0);
+        let newBal = Number((curBal + addAmt).toFixed(2));
         const client = getTursoClient();
+        if (client) {
+          const upd = await client.execute({
+            sql: `UPDATE smm_users SET balance = ROUND(COALESCE(balance, 0) + ?, 2), updated_at = ? WHERE id = ?;`,
+            args: [addAmt, nowIso, userId]
+          }).catch(() => null);
+          if (upd && upd.rowsAffected > 0) {
+            const r = await client.execute({ sql: `SELECT balance FROM smm_users WHERE id = ? LIMIT 1;`, args: [userId] }).catch(() => null);
+            if (r?.rows?.[0]?.balance !== undefined) newBal = Number(r.rows[0].balance);
+          }
+        }
+        const depId = `dep_manual_${utr}_${Date.now()}`;
+        const depObj = {
+          id: depId,
+          userId,
+          userEmail: uDoc?.email || "",
+          amount: addAmt,
+          utr: String(utr),
+          status: "approved",
+          method: "Manual UTR Resolve",
+          createdAt: nowIso
+        };
+        await setTursoDoc("users", userId, { ...(uDoc || {}), balance: newBal, updatedAt: nowIso });
+        await setRestDoc("users", userId, { ...(uDoc || {}), balance: newBal, updatedAt: nowIso }).catch(() => {});
+        await setTursoDoc("deposits", depId, depObj).catch(() => {});
+        await setRestDoc("bank_alerts", utr, { utr, amount: addAmt, isUsed: true, status: "claimed", usedBy: userId, resolvedAt: nowIso });
         if (client) {
           await client.execute({
             sql: `INSERT INTO smm_deposits (id, user_id, amount, status, transaction_id, data, created_at) VALUES (?, ?, ?, 'approved', ?, ?, CURRENT_TIMESTAMP);`,
             args: [depId, userId, addAmt, String(utr), JSON.stringify(depObj)]
           }).catch(() => {});
         }
-      } catch (e) {}
-      await creditReferralCommissionInTurso(userId, addAmt, String(utr || depId));
-      return res.status(200).json({ success: true, message: `Resolved UTR ${utr} with ₹${addAmt}`, newBalance: newBal });
+        await creditReferralCommissionInTurso(userId, addAmt, String(utr || depId));
+        return res.status(200).json({ success: true, message: `Resolved UTR ${utr} with ₹${addAmt}`, newBalance: newBal });
+      });
     }
 
-    // 18. Sync Order Status: /api/sync-order-status, /api/order-status
+    // 18. Sync Order Status: /api/sync-order-status, /api/order-status (Authenticated Owner/Admin)
     if (pathname === "/api/sync-order-status" || pathname === "/api/order-status") {
+      const authUser = await getAuthUser();
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
+      }
       const { orderId } = body || {};
       if (!orderId) return res.status(400).json({ success: false, error: "Missing orderId" });
+      const existingOrder = await loadOrderRecord(String(orderId));
+      if (!existingOrder) return res.status(404).json({ success: false, error: "Order not found" });
+      if (!authUser.isAdmin && String(existingOrder.userId || existingOrder.user_id || "") !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Access Denied." });
+      }
       if (pathname === "/api/order-status") {
-        const order = await loadOrderRecord(String(orderId));
-        if (!order) return res.status(404).json({ success: false, error: "Order not found" });
-        return res.status(200).json({ success: true, status: order.status || "Pending", order });
+        return res.status(200).json({ success: true, status: existingOrder.status || "Pending", order: existingOrder });
       }
       const syncRes = await syncSingleOrderStatus(String(orderId), true);
       if (!syncRes.success && syncRes.error === "Order not found") {
@@ -4015,15 +4542,33 @@ export default async function handler(req: any, res: any) {
       });
     }
 
-    // 18.1 Batch Sync Order Statuses: /api/sync-orders
+    // 18.1 Batch Sync Order Statuses: /api/sync-orders (Authenticated Owner/Admin)
     if (pathname === "/api/sync-orders") {
+      const authUser = await getAuthUser();
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
+      }
       const { orderIds, orders: inlineOrders, force } = body || {};
-      const itemsToSync: Array<string | any> = [];
+      const candidateItems: Array<string | any> = [];
 
       if (Array.isArray(inlineOrders) && inlineOrders.length > 0) {
-        itemsToSync.push(...inlineOrders.slice(0, 30));
+        candidateItems.push(...inlineOrders.slice(0, 30));
       } else if (Array.isArray(orderIds) && orderIds.length > 0) {
-        itemsToSync.push(...orderIds.slice(0, 30).map((id: any) => String(id)));
+        candidateItems.push(...orderIds.slice(0, 30).map((id: any) => String(id)));
+      }
+
+      const itemsToSync: Array<any> = [];
+      for (const raw of candidateItems) {
+        const ordId = typeof raw === "string" ? raw : String(raw?.id || "");
+        if (!ordId) continue;
+        if (authUser.isAdmin) {
+          itemsToSync.push(raw);
+        } else {
+          const dbOrd = await loadOrderRecord(ordId);
+          if (dbOrd && String(dbOrd.userId || dbOrd.user_id || "") === authUser.uid) {
+            itemsToSync.push(dbOrd);
+          }
+        }
       }
 
       if (itemsToSync.length === 0) {
@@ -4080,7 +4625,7 @@ export default async function handler(req: any, res: any) {
 
     // 18.2 Admin / Server Order Refund: /api/orders/refund
     if (pathname === "/api/orders/refund") {
-      if (!isReqAdmin()) {
+      if (!(await isAuthorizedAdmin())) {
         return res.status(403).json({ success: false, error: "Admin authorization required." });
       }
       const { orderId, status: targetStatus, remains } = body || {};
@@ -4097,8 +4642,11 @@ export default async function handler(req: any, res: any) {
       });
     }
 
-    // 19. Delete Order: /api/orders/delete
+    // 19. Delete Order: /api/orders/delete (Admin Only)
     if (pathname === "/api/orders/delete") {
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
       const { orderId } = body || {};
       if (!orderId) return res.status(400).json({ success: false, error: "Missing orderId" });
       await deleteRestDoc("orders", orderId);
@@ -4107,7 +4655,7 @@ export default async function handler(req: any, res: any) {
 
     // 19.5 Admin Refill Center (Likes & Followers Only, Quota-Safe 24h Cooldown): /api/admin/refill-orders
     if (pathname === "/api/admin/refill-orders") {
-      if (!isReqAdmin()) {
+      if (!(await isAuthorizedAdmin())) {
         return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
       }
 
@@ -4455,7 +5003,7 @@ export default async function handler(req: any, res: any) {
 
     // 20. Admin Payment Intents: /api/admin/payment-intents
     if (pathname === "/api/admin/payment-intents") {
-      if (!isReqAdmin()) {
+      if (!(await isAuthorizedAdmin())) {
         return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
       }
       const list = await listRestDocs("payment_intents", 50);
@@ -4463,7 +5011,7 @@ export default async function handler(req: any, res: any) {
     }
 
     if (pathname === "/api/admin/payment-intents/approve") {
-      if (!isReqAdmin()) {
+      if (!(await isAuthorizedAdmin())) {
         return res.status(403).json({ success: false, error: "Access Denied: Only administrator (mtasvir375@gmail.com) can approve payment intents." });
       }
       const { intentId, orderRef, adminEmail } = body || {};
@@ -4476,57 +5024,66 @@ export default async function handler(req: any, res: any) {
       const creditAmt = Number(intent.amount || intent.baseAmount || 0);
       if (!userId || creditAmt <= 0) return res.status(400).json({ success: false, error: "Invalid intent details" });
 
-      const uDoc = await getTursoDoc("users", userId) || await getRestDoc("users", userId, true);
+      return await withUserWalletLock(String(userId), async () => {
+        const uDoc = await getTursoDoc("users", userId) || await getRestDoc("users", userId, true);
 
-      // Ironclad Atomic SQL Lock:
-      const atomicLock = await tryClaimPaymentInTurso(
-        [targetId, intent.orderRef, intent.utr],
-        { intentId: targetId, userId, amount: creditAmt, action: "admin-approve" }
-      );
+        const atomicLock = await tryClaimPaymentInTurso(
+          [targetId, intent.orderRef, intent.utr],
+          { intentId: targetId, userId, amount: creditAmt, action: "admin-approve" }
+        );
 
-      if (!atomicLock.claimed) {
-        return res.status(200).json({ success: true, message: "Intent already approved.", newBalance: Number(uDoc?.balance || 0) });
-      }
+        if (!atomicLock.claimed) {
+          return res.status(200).json({ success: true, message: "Intent already approved.", newBalance: Number(uDoc?.balance || 0) });
+        }
 
-      const curBal = Number(uDoc?.balance || 0);
-      const newBal = Number((curBal + creditAmt).toFixed(2));
-      const nowIso = new Date().toISOString();
-      const depId = `dep_intent_${intent.orderRef || targetId}_${Date.now()}`;
-      const depObj = {
-        id: depId,
-        userId,
-        userEmail: intent.userEmail || uDoc?.email || "",
-        amount: creditAmt,
-        utr: intent.utr || intent.orderRef || targetId,
-        orderRef: intent.orderRef || targetId,
-        status: "approved",
-        method: "Admin Intent Approval",
-        createdAt: nowIso
-      };
-
-      await setTursoDoc("users", userId, { ...(uDoc || {}), balance: newBal, updatedAt: nowIso });
-      await setRestDoc("users", userId, { ...(uDoc || {}), balance: newBal, updatedAt: nowIso }).catch(() => {});
-      await setTursoDoc("payment_intents", targetId, { ...(intent || {}), status: "completed", approvedBy: adminEmail || "admin", completedAt: Date.now() });
-      await setRestDoc("payment_intents", targetId, { ...(intent || {}), status: "completed", approvedBy: adminEmail || "admin", completedAt: Date.now() }).catch(() => {});
-      await setTursoDoc("deposits", depId, depObj).catch(() => {});
-      try {
+        const nowIso = new Date().toISOString();
         const client = getTursoClient();
+        const curBal = Number(uDoc?.balance || 0);
+        let newBal = Number((curBal + creditAmt).toFixed(2));
+        if (client) {
+          const upd = await client.execute({
+            sql: `UPDATE smm_users SET balance = ROUND(COALESCE(balance, 0) + ?, 2), updated_at = ? WHERE id = ?;`,
+            args: [creditAmt, nowIso, userId]
+          }).catch(() => null);
+          if (upd && upd.rowsAffected > 0) {
+            const r = await client.execute({ sql: `SELECT balance FROM smm_users WHERE id = ? LIMIT 1;`, args: [userId] }).catch(() => null);
+            if (r?.rows?.[0]?.balance !== undefined) newBal = Number(r.rows[0].balance);
+          }
+        }
+        const depId = `dep_intent_${intent.orderRef || targetId}_${Date.now()}`;
+        const depObj = {
+          id: depId,
+          userId,
+          userEmail: intent.userEmail || uDoc?.email || "",
+          amount: creditAmt,
+          utr: intent.utr || intent.orderRef || targetId,
+          orderRef: intent.orderRef || targetId,
+          status: "approved",
+          method: "Admin Intent Approval",
+          createdAt: nowIso
+        };
+
+        await setTursoDoc("users", userId, { ...(uDoc || {}), balance: newBal, updatedAt: nowIso });
+        await setRestDoc("users", userId, { ...(uDoc || {}), balance: newBal, updatedAt: nowIso }).catch(() => {});
+        await setTursoDoc("payment_intents", targetId, { ...(intent || {}), status: "completed", approvedBy: adminEmail || "admin", completedAt: Date.now() });
+        await setRestDoc("payment_intents", targetId, { ...(intent || {}), status: "completed", approvedBy: adminEmail || "admin", completedAt: Date.now() }).catch(() => {});
+        await setTursoDoc("deposits", depId, depObj).catch(() => {});
         if (client) {
           await client.execute({
             sql: `INSERT INTO smm_deposits (id, user_id, amount, status, transaction_id, data, created_at) VALUES (?, ?, ?, 'approved', ?, ?, CURRENT_TIMESTAMP);`,
             args: [depId, userId, creditAmt, String(depObj.utr), JSON.stringify(depObj)]
           }).catch(() => {});
         }
-      } catch (e) {}
-      await creditReferralCommissionInTurso(userId, creditAmt, String(intent.utr || intent.orderRef || depId));
-      memAdminDepositsCache = null;
+        await creditReferralCommissionInTurso(userId, creditAmt, String(intent.utr || intent.orderRef || depId));
+        memAdminDepositsCache = null;
 
-      return res.status(200).json({ success: true, message: `Approved intent and credited ₹${creditAmt}`, newBalance: newBal });
+        return res.status(200).json({ success: true, message: `Approved intent and credited ₹${creditAmt}`, newBalance: newBal });
+      });
     }
 
     // 21. Admin All Users: /api/admin/all-users, /api/admin/users
     if (pathname === "/api/admin/all-users" || pathname === "/api/admin/users") {
-      if (!isReqAdmin()) {
+      if (!(await isAuthorizedAdmin())) {
         return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
       }
       const nowUsers = Date.now();
@@ -4596,7 +5153,7 @@ export default async function handler(req: any, res: any) {
             userEmail: kInfo.email,
             displayName: kInfo.name || kInfo.email.split("@")[0],
             role: kInfo.email === "mtasvir375@gmail.com" ? "admin" : "user",
-            balance: kInfo.email === "mtasvir375@gmail.com" ? 1000 : 0
+            balance: 0
           });
         }
       }
@@ -4606,9 +5163,17 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ success: true, users: usersList });
     }
 
-    // 16. Referral & Withdrawal Routes
+    // 16. Referral & Withdrawal Routes (Authenticated Owner/Admin)
     if (pathname === "/api/referral/register" && req.method === "POST") {
-      const { userId, referrerId } = body || {};
+      const authUser = await getAuthUser();
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
+      }
+      const { userId: reqUid, referrerId } = body || {};
+      if (!authUser.isAdmin && reqUid && String(reqUid).trim() !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Access Denied." });
+      }
+      const userId = authUser.isAdmin && reqUid ? String(reqUid).trim() : authUser.uid;
       if (!userId || !referrerId || userId === referrerId) {
         return res.status(400).json({ success: false, error: "Invalid referral parameters" });
       }
@@ -4646,31 +5211,66 @@ export default async function handler(req: any, res: any) {
     }
 
     if (pathname === "/api/referral/transfer" && req.method === "POST") {
-      const { userId } = body || {};
-      if (!userId) return res.status(400).json({ success: false, error: "Missing userId" });
-      const uDoc = await getTursoDoc("users", userId) || await getRestDoc("users", userId, true);
-      if (!uDoc) return res.status(404).json({ success: false, error: "User not found" });
-      const refBal = Number(uDoc.referralBalance || 0);
-      if (refBal <= 0) {
-        return res.status(400).json({ success: false, error: "No referral balance available to transfer" });
+      const authUser = await getAuthUser();
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
       }
-      const newBal = Number((Number(uDoc.balance ?? uDoc.walletBalance ?? 0) + refBal).toFixed(2));
-      const updatedUser = {
-        ...uDoc,
-        id: userId,
-        uid: userId,
-        balance: newBal,
-        referralBalance: 0,
-        updatedAt: new Date().toISOString()
-      };
-      await setTursoDoc("users", userId, updatedUser);
-      await setRestDoc("users", userId, updatedUser).catch(() => {});
-      memAllUsersCache = null;
-      return res.status(200).json({ success: true, balance: newBal, referralBalance: 0, transferredAmount: refBal });
+      const { userId: reqUid } = body || {};
+      if (!authUser.isAdmin && reqUid && String(reqUid).trim() !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Access Denied." });
+      }
+      const userId = authUser.isAdmin && reqUid ? String(reqUid).trim() : authUser.uid;
+      return await withUserWalletLock(userId, async () => {
+        const uDoc = await getTursoDoc("users", userId) || await getRestDoc("users", userId, true);
+        if (!uDoc) return res.status(404).json({ success: false, error: "User not found" });
+        const refBal = Number(uDoc.referralBalance || 0);
+        if (refBal <= 0) {
+          return res.status(400).json({ success: false, error: "No referral balance available to transfer" });
+        }
+        const nowIso = new Date().toISOString();
+        let newBal = Number((Number(uDoc.balance ?? uDoc.walletBalance ?? 0) + refBal).toFixed(2));
+        const client = getTursoClient();
+        if (client) {
+          const upd = await client.execute({
+            sql: `UPDATE smm_users SET balance = ROUND(COALESCE(balance, 0) + ?, 2), updated_at = ? WHERE id = ?;`,
+            args: [refBal, nowIso, userId]
+          }).catch(() => null);
+          if (upd && upd.rowsAffected > 0) {
+            const r = await client.execute({ sql: `SELECT balance FROM smm_users WHERE id = ? LIMIT 1;`, args: [userId] }).catch(() => null);
+            if (r?.rows?.[0]?.balance !== undefined) newBal = Number(r.rows[0].balance);
+          }
+        }
+        const updatedUser = {
+          ...uDoc,
+          id: userId,
+          uid: userId,
+          balance: newBal,
+          referralBalance: 0,
+          updatedAt: nowIso
+        };
+        await setTursoDoc("users", userId, updatedUser);
+        await setRestDoc("users", userId, updatedUser).catch(() => {});
+        if (client) {
+          await client.execute({
+            sql: `UPDATE smm_users SET data = ?, updated_at = ? WHERE id = ?;`,
+            args: [JSON.stringify(updatedUser), nowIso, userId]
+          }).catch(() => {});
+        }
+        memAllUsersCache = null;
+        return res.status(200).json({ success: true, balance: newBal, referralBalance: 0, transferredAmount: refBal });
+      });
     }
 
     if (pathname === "/api/referral/withdraw" && req.method === "POST") {
-      const { userId, userEmail, amount, upiTarget } = body || {};
+      const authUser = await getAuthUser();
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
+      }
+      const { userId: reqUid, amount, upiTarget } = body || {};
+      if (!authUser.isAdmin && reqUid && String(reqUid).trim() !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Access Denied." });
+      }
+      const userId = authUser.isAdmin && reqUid ? String(reqUid).trim() : authUser.uid;
       const amt = Number(amount || 0);
       const cleanUpi = String(upiTarget || "").trim();
       if (!userId || isNaN(amt) || amt <= 0) {
@@ -4679,51 +5279,61 @@ export default async function handler(req: any, res: any) {
       if (cleanUpi.length < 3) {
         return res.status(400).json({ success: false, error: "Please enter a valid UPI ID or Phone Number." });
       }
-      const uDoc = await getTursoDoc("users", userId) || await getRestDoc("users", userId, true);
-      if (!uDoc) return res.status(404).json({ success: false, error: "User not found" });
-      let minWithdrawal = 50;
-      try {
-        const sData = await getTursoDoc("settings", "payment") || await getRestDoc("settings", "payment", true) || {};
-        if (sData.referralMinWithdrawal !== undefined && !isNaN(Number(sData.referralMinWithdrawal))) {
-          minWithdrawal = Math.max(0, Number(sData.referralMinWithdrawal));
+      return await withUserWalletLock(userId, async () => {
+        const uDoc = await getTursoDoc("users", userId) || await getRestDoc("users", userId, true);
+        if (!uDoc) return res.status(404).json({ success: false, error: "User not found" });
+        let minWithdrawal = 50;
+        try {
+          const sData = await getTursoDoc("settings", "payment") || await getRestDoc("settings", "payment", true) || {};
+          if (sData.referralMinWithdrawal !== undefined && !isNaN(Number(sData.referralMinWithdrawal))) {
+            minWithdrawal = Math.max(0, Number(sData.referralMinWithdrawal));
+          }
+        } catch (e) {}
+        if (minWithdrawal > 0 && amt < minWithdrawal) {
+          return res.status(400).json({ success: false, error: `Minimum UPI withdrawal limit is ₹${minWithdrawal}.` });
         }
-      } catch (e) {}
-      if (minWithdrawal > 0 && amt < minWithdrawal) {
-        return res.status(400).json({ success: false, error: `Minimum UPI withdrawal limit is ₹${minWithdrawal}.` });
-      }
-      const refBal = Number(uDoc.referralBalance || 0);
-      if (amt > refBal) {
-        return res.status(400).json({ success: false, error: "Withdrawal amount cannot exceed available referral balance." });
-      }
-      const newRefBal = Number((refBal - amt).toFixed(2));
-      const updatedUser = {
-        ...uDoc,
-        id: userId,
-        uid: userId,
-        referralBalance: newRefBal,
-        updatedAt: new Date().toISOString()
-      };
-      await setTursoDoc("users", userId, updatedUser);
-      await setRestDoc("users", userId, updatedUser).catch(() => {});
+        const refBal = Number(uDoc.referralBalance || 0);
+        if (amt > refBal) {
+          return res.status(400).json({ success: false, error: "Withdrawal amount cannot exceed available referral balance." });
+        }
+        const newRefBal = Number((refBal - amt).toFixed(2));
+        const updatedUser = {
+          ...uDoc,
+          id: userId,
+          uid: userId,
+          referralBalance: newRefBal,
+          updatedAt: new Date().toISOString()
+        };
+        await setTursoDoc("users", userId, updatedUser);
+        await setRestDoc("users", userId, updatedUser).catch(() => {});
 
-      const wdId = `wd_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-      const wdData = {
-        id: wdId,
-        userId,
-        userEmail: userEmail || uDoc.email || "",
-        amount: amt,
-        upiTarget: cleanUpi,
-        status: "pending",
-        createdAt: new Date().toISOString()
-      };
-      await setTursoDoc("withdrawals", wdId, wdData);
-      await setRestDoc("withdrawals", wdId, wdData).catch(() => {});
-      memAllUsersCache = null;
-      return res.status(200).json({ success: true, withdrawal: wdData, referralBalance: newRefBal });
+        const wdId = `wd_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+        const wdData = {
+          id: wdId,
+          userId,
+          userEmail: authUser.email || uDoc.email || "",
+          amount: amt,
+          upiTarget: cleanUpi,
+          status: "pending",
+          createdAt: new Date().toISOString()
+        };
+        await setTursoDoc("withdrawals", wdId, wdData);
+        await setRestDoc("withdrawals", wdId, wdData).catch(() => {});
+        memAllUsersCache = null;
+        return res.status(200).json({ success: true, withdrawal: wdData, referralBalance: newRefBal });
+      });
     }
 
     if (pathname === "/api/referral/withdrawals") {
-      const targetUserId = String(queryObj?.userId || req.query?.userId || body?.userId || "").trim();
+      const authUser = await getAuthUser();
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
+      }
+      const reqTargetUserId = String(queryObj?.userId || req.query?.userId || body?.userId || "").trim();
+      if (!authUser.isAdmin && reqTargetUserId && reqTargetUserId !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Access Denied." });
+      }
+      const targetUserId = authUser.isAdmin && reqTargetUserId ? reqTargetUserId : authUser.uid;
       if (!targetUserId) return res.status(400).json({ success: false, error: "Missing userId" });
 
       // Idempotent catch-up sync: ensure any approved deposit made by a referred user after signup has its commission credited
@@ -4807,7 +5417,7 @@ export default async function handler(req: any, res: any) {
     }
 
     if (pathname === "/api/admin/withdrawals") {
-      if (!isReqAdmin()) {
+      if (!(await isAuthorizedAdmin())) {
         return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
       }
       let allWds = await listTursoDocs("withdrawals", 200);
@@ -4824,7 +5434,7 @@ export default async function handler(req: any, res: any) {
     }
 
     if (pathname === "/api/admin/process-withdrawal" && req.method === "POST") {
-      if (!isReqAdmin()) {
+      if (!(await isAuthorizedAdmin())) {
         return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
       }
       const { withdrawalId, action, adminEmail } = body || {};
@@ -4855,33 +5465,38 @@ export default async function handler(req: any, res: any) {
       await setRestDoc("withdrawals", withdrawalId, updatedWd).catch(() => {});
 
       if (action === "rejected" && wd.userId && Number(wd.amount || 0) > 0) {
-        const uDoc = await getTursoDoc("users", wd.userId) || await getRestDoc("users", wd.userId, true);
-        if (uDoc) {
-          const refundedRefBal = Number((Number(uDoc.referralBalance || 0) + Number(wd.amount)).toFixed(2));
-          const updatedUser = {
-            ...uDoc,
-            id: wd.userId,
-            uid: wd.userId,
-            referralBalance: refundedRefBal,
-            updatedAt: new Date().toISOString()
-          };
-          await setTursoDoc("users", wd.userId, updatedUser).catch(() => {});
-          await setRestDoc("users", wd.userId, updatedUser).catch(() => {});
-        }
+        await withUserWalletLock(String(wd.userId), async () => {
+          const uDoc = await getTursoDoc("users", wd.userId) || await getRestDoc("users", wd.userId, true);
+          if (uDoc) {
+            const refundedRefBal = Number((Number(uDoc.referralBalance || 0) + Number(wd.amount)).toFixed(2));
+            const updatedUser = {
+              ...uDoc,
+              id: wd.userId,
+              uid: wd.userId,
+              referralBalance: refundedRefBal,
+              updatedAt: new Date().toISOString()
+            };
+            await setTursoDoc("users", wd.userId, updatedUser).catch(() => {});
+            await setRestDoc("users", wd.userId, updatedUser).catch(() => {});
+          }
+        });
       }
       memAllUsersCache = null;
       return res.status(200).json({ success: true, withdrawal: updatedWd });
     }
 
-    // 17. User Initialization & Welcome Bonus Route: /api/auth/init-user
+    // 17. User Initialization & Welcome Bonus Route: /api/auth/init-user (Authenticated & Locked)
     if (pathname === "/api/auth/init-user" && req.method === "POST") {
-      const { uid, email, displayName, photoURL, referredBy, seoSource } = body || {};
-      const cleanUid = String(uid || "").trim();
-      const cleanEmail = String(email || "").trim().toLowerCase();
-      if (!cleanUid) {
-        return res.status(400).json({ success: false, error: "Missing uid" });
+      const authUser = await getAuthUser();
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
       }
-      const isAdminUser = cleanEmail === "mtasvir375@gmail.com";
+      const { displayName, photoURL, referredBy, seoSource } = body || {};
+      const cleanUid = authUser.uid;
+      const cleanEmail = authUser.email || "";
+      const isAdminUser = authUser.isAdmin === true;
+
+      return await withUserWalletLock(cleanUid, async () => {
 
       let welcomeBonus = 1;
       try {
@@ -5046,11 +5661,12 @@ export default async function handler(req: any, res: any) {
         bonusJustCredited,
         welcomeBonusAmount: welcomeBonus
       });
+      });
     }
 
     // 18. Admin SEO Signups Attribution Report (On-demand only, max 50 rows)
     if (pathname === "/api/admin/seo-signups" && req.method === "GET") {
-      if (!isReqAdmin()) {
+      if (!(await isAuthorizedAdmin())) {
         return res.status(403).json({ success: false, error: "Access Denied" });
       }
       const client = getTursoClient();

@@ -1,16 +1,82 @@
 import axios from "axios";
 import { createClient } from "@libsql/client/web";
-
-const TURSO_URL = process.env.TURSO_DATABASE_URL || process.env.TURSO_URL || "libsql://pyare-smm-panel-pyaresmmpanel.aws-ap-south-1.turso.io";
-const TURSO_TOKEN = process.env.TURSO_AUTH_TOKEN || process.env.TURSO_TOKEN || "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3OTEwNjQ0NzgsImlkIjoiMDFhMTAzYzEtNzYwMS03NDk5LTljYWMtYzdkMDExOWU5M2ZkIiwia2lkIjoiYVFCV3BPanpQSVA2czQzcGlrZ29pbkJtVlNodDZOTmh0YndUejBpaDRGOCIsInJpZCI6IjM0MTg2ZDIxLTgwYTUtNDU1YS1hOWQ3LWJhNGQzZTJlNTIzYSJ9.MXelOKfVsMZZoYfKiflhegiqqXQD5-0HN_faUU4z7WtQdjiQQTWXpU-i8jF1DiQrRpFUUV5wol-7dikl8pW5Dw";
+import crypto from "crypto";
+import fs from "fs";
+import path from "path";
 
 const FIREBASE_PROJECT_ID = "gen-lang-client-0629912823";
 const FIREBASE_DATABASE_ID = "ai-studio-f36429fa-50a3-4e58-b960-86b1e1d0141c";
-const FIREBASE_API_KEY = process.env.VITE_FIREBASE_API_KEY || "AIzaSyBW_IUbuocn83oBCfQfbZsGbswo-OcgxRY";
+
+function readLocalFirebaseApiKey(): string {
+  const envKey = String(process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY || "").trim();
+  if (envKey) return envKey;
+  try {
+    const p = path.join(process.cwd(), "firebase-applet-config.json");
+    if (fs.existsSync(p)) {
+      const parsed = JSON.parse(fs.readFileSync(p, "utf-8"));
+      return String(parsed?.apiKey || "").trim();
+    }
+  } catch {}
+  return "";
+}
+
+function readTursoCreds(): { url: string; authToken: string } {
+  let url = String(process.env.TURSO_DATABASE_URL || process.env.TURSO_URL || "").trim();
+  let authToken = String(process.env.TURSO_AUTH_TOKEN || process.env.TURSO_TOKEN || "").trim();
+  if (!url || !authToken) {
+    try {
+      const cfgPath = path.join(process.cwd(), "data", "turso_config.json");
+      if (fs.existsSync(cfgPath)) {
+        const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8"));
+        if (!url && parsed?.url) url = String(parsed.url).trim();
+        if (!authToken && parsed?.authToken) authToken = String(parsed.authToken).trim();
+      }
+    } catch {}
+  }
+  return { url, authToken };
+}
+
+const FIREBASE_API_KEY = readLocalFirebaseApiKey();
+
+function safeTimingEqual(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  try {
+    const ba = Buffer.from(a);
+    const bb = Buffer.from(b);
+    return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
+  } catch {
+    return false;
+  }
+}
+
+async function verifyAdminBearer(authHeader: string): Promise<boolean> {
+  const fbKey = FIREBASE_API_KEY || readLocalFirebaseApiKey();
+  if (!authHeader || !authHeader.startsWith("Bearer ") || !fbKey) return false;
+  const idToken = authHeader.slice(7).trim();
+  if (!idToken || idToken.length < 50) return false;
+  try {
+    const resp = await axios.post(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${fbKey}`,
+      { idToken },
+      { timeout: 5000 }
+    );
+    const u = resp.data?.users?.[0];
+    return !!(
+      u &&
+      u.disabled !== true &&
+      u.emailVerified === true &&
+      String(u.email || "").trim().toLowerCase() === "mtasvir375@gmail.com"
+    );
+  } catch {
+    return false;
+  }
+}
 
 function getTurso() {
   try {
-    return createClient({ url: TURSO_URL, authToken: TURSO_TOKEN });
+    const { url, authToken } = readTursoCreds();
+    if (!url || !authToken) return null;
+    return createClient({ url, authToken });
   } catch (e) {
     return null;
   }
@@ -206,6 +272,48 @@ export default async function handler(req: any, res: any) {
     }
     body = body || {};
 
+    const client = getTurso();
+    // Fail-closed authentication: require valid SMS webhook secret or verified Admin
+    let expectedWebhookSecret = String(process.env.SMS_WEBHOOK_SECRET || "").trim();
+    if (!expectedWebhookSecret && client) {
+      try {
+        const sRes = await client.execute({ sql: `SELECT value FROM smm_settings WHERE key = 'payment' LIMIT 1;` }).catch(() => null);
+        if (sRes?.rows?.length && typeof sRes.rows[0].value === "string") {
+          const parsed = JSON.parse(sRes.rows[0].value);
+          expectedWebhookSecret = String(parsed?.smsForwarderSecret || "").trim();
+        }
+      } catch {}
+    }
+    if (!expectedWebhookSecret) {
+      const fsSet = await getRestDoc("settings", "payment").catch(() => null);
+      expectedWebhookSecret = String(fsSet?.smsForwarderSecret || "").trim();
+    }
+
+    const authHeader = String(req.headers["authorization"] || "").trim();
+    const bearerSecret = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+    const providedSecret = String(
+      req.headers["x-sms-secret"] ||
+      req.headers["x-secret-key"] ||
+      req.headers["x-webhook-secret"] ||
+      req.headers["x-admin-secret"] ||
+      (typeof body === "object" ? (body.secret || body.secretKey || body.key || body.token) : "") ||
+      req.query?.secret ||
+      req.query?.secretKey ||
+      req.query?.key ||
+      bearerSecret ||
+      ""
+    ).trim();
+
+    const expectedAdminSecret = String(process.env.ADMIN_API_SECRET || "").trim();
+    const secretAuthorized =
+      (expectedWebhookSecret && safeTimingEqual(providedSecret, expectedWebhookSecret)) ||
+      (expectedAdminSecret && safeTimingEqual(providedSecret, expectedAdminSecret));
+    const adminTokenAuthorized = !secretAuthorized ? await verifyAdminBearer(authHeader) : false;
+
+    if (!secretAuthorized && !adminTokenAuthorized) {
+      return res.status(401).json({ success: false, error: "Unauthorized: Invalid or missing SMS forwarder secret." });
+    }
+
     let rawText = "";
     if (typeof body === "string") {
       rawText = body;
@@ -263,17 +371,17 @@ export default async function handler(req: any, res: any) {
       status: "available"
     };
 
-    const client = getTurso();
-    if (client) {
+    const clientForDb = client;
+    if (clientForDb) {
       const dataStr = JSON.stringify(alertRecord);
-      await client.execute({
+      await clientForDb.execute({
         sql: `INSERT INTO smm_documents (collection, id, data, updated_at)
               VALUES ('bank_alerts', ?, ?, ?)
               ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at;`,
         args: [cleanUtr, dataStr, nowIso]
       }).catch(() => {});
 
-      await client.execute({
+      await clientForDb.execute({
         sql: `INSERT INTO smm_documents (collection, id, data, updated_at)
               VALUES ('sms_forwarder_pool', ?, ?, ?)
               ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at;`,
@@ -287,23 +395,29 @@ export default async function handler(req: any, res: any) {
     ]);
 
     // Check matching intent and auto credit user
-    if (client) {
+    if (clientForDb) {
       try {
-        const intentRes = await client.execute({
+        const intentRes = await clientForDb.execute({
           sql: `SELECT id, data FROM smm_documents WHERE collection = 'payment_intents' ORDER BY updated_at DESC LIMIT 100;`
         });
         for (const row of intentRes.rows) {
           let iData: any = {};
           try { iData = typeof row.data === "string" ? JSON.parse(row.data) : row.data; } catch (e) {}
           if (iData && iData.status === "pending" && iData.userId) {
-            const isMatch = iData.orderRef === cleanUtr || iData.intentId === cleanUtr || (Math.abs(Number(iData.amount || 0) - amount) <= 0.05 && (nowMs - (iData.createdAt || 0) < 3600000));
+            const expectedAmt = Number(iData.amount || 0);
+            const hasAmountCoverage = expectedAmt > 0 && amount + 1 >= expectedAmt;
+            const isRefMatch =
+              iData.orderRef === cleanUtr ||
+              iData.intentId === cleanUtr ||
+              (iData.orderRef && rawText.includes(String(iData.orderRef)));
+            const isMatch = isRefMatch && hasAmountCoverage;
             if (isMatch) {
               const uId = String(iData.userId);
               // Atomic claim lock in Turso to prevent double crediting
               let claimBlocked = false;
               const lockKeys = Array.from(new Set([cleanUtr, iData.orderRef, iData.intentId].filter(Boolean).map(String)));
               for (const lk of lockKeys) {
-                const cRes = await client.execute({
+                const cRes = await clientForDb.execute({
                   sql: `INSERT INTO smm_documents (collection, id, data, updated_at) VALUES ('claimed_payments', ?, ?, ?) ON CONFLICT(collection, id) DO NOTHING;`,
                   args: [lk, JSON.stringify({ orderRef: iData.orderRef || cleanUtr, utr: cleanUtr, userId: uId, amount, credited: true, claimedAt: nowIso }), nowIso]
                 }).catch(() => null);

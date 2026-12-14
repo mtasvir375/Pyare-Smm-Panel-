@@ -378,7 +378,10 @@ export const getCachedProviders = async (forceRefresh = false) => {
           } catch(e) {}
           return cachedProviders;
         }
-      } catch (apiErr) {
+      } catch (apiErr: any) {
+        if (apiErr?.response?.status === 401 || apiErr?.response?.status === 403) {
+          return localBackup.length > 0 ? localBackup : [];
+        }
         console.warn("[CACHE] Failed to load providers from /api/providers:", apiErr);
       }
 
@@ -402,18 +405,8 @@ export const getCachedProviders = async (forceRefresh = false) => {
         cachedProviders = localBackup;
         return cachedProviders;
       }
-      
-      // ULTIMATE SAFETY NET: Default rescue providers so list is never blank
-      const defaultRescueProviders = [
-        {
-          id: "z9lfdj7ByNCeGNO6WbGZ",
-          name: "Smm bin ♥️",
-          apiKey: "f55bb2dfdc035f9c3c9e737bb72922a51d64309f",
-          apiUrl: "https://www.smmbin.com/api/v2"
-        }
-      ];
 
-      return cachedProviders || defaultRescueProviders;
+      return cachedProviders || [];
     } finally {
       pendingProvidersPromise = null;
     }

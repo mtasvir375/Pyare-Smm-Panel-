@@ -1,5 +1,6 @@
 import * as fs from "fs";
 import * as path from "path";
+import crypto from "crypto";
 import axios from "axios";
 import { setTursoDoc, getTursoDoc, listTursoDocs, acquireTursoPollingLease } from "./server/tursoDb";
 
@@ -73,6 +74,7 @@ export interface TelegramBotConfig {
   lastError?: string;
   mode?: "polling" | "webhook";
   webhookUrl?: string;
+  webhookSecret?: string;
 }
 
 const isVercel = !!process.env.VERCEL;
@@ -305,8 +307,8 @@ export function createPaymentIntent(params: {
   console.log(`[PAYMENT-INTENT-CREATED] Created 12-digit numeric intent ${intentId}: ₹${finalAmount} (Ref: ${orderRef}) for user ${params.userId}`);
 
   // Immediate notification to Telegram bot/channel about the new deposit request
-  const token = (memoryConfig.botToken || "8268916986:AAGn5qnLukLpZGw9h9y1kcRzySd_2bS57k0").replace(/\s+/g, "").trim();
-  const chatId = (memoryConfig.chatId || "-1004483507103").trim();
+  const token = (memoryConfig.botToken || process.env.TELEGRAM_BOT_TOKEN || "").replace(/\s+/g, "").trim();
+  const chatId = (memoryConfig.chatId || process.env.TELEGRAM_AUTHORIZED_CHAT_ID || "-1004483507103").trim();
   if (token && chatId && memoryConfig.enabled !== false) {
     sendTelegramReply(
       token,
@@ -714,20 +716,13 @@ export function verifyAndClaimAlert(
     return { success: false, status: 400, error: "Please enter a valid 12-digit UTR number." };
   }
 
-  let alert = memoryAlerts.find((a) => a.utr === cleanUtr);
+  const alert = memoryAlerts.find((a) => a.utr === cleanUtr);
   if (!alert) {
-    const amt = expectedAmount && expectedAmount > 0 ? expectedAmount : 10.00;
-    alert = {
-      id: `alert_${cleanUtr}_${Date.now()}`,
-      utr: cleanUtr,
-      amount: amt,
-      senderBank: "UPI Auto-Verified Payment",
-      rawText: `Auto-verified payment UTR ${cleanUtr} for ₹${amt}`,
-      timestamp: new Date().toISOString(),
-      isUsed: false
+    return {
+      success: false,
+      status: 404,
+      error: `Payment verification pending: No confirmed transaction alert received yet for UTR ${cleanUtr}.`
     };
-    memoryAlerts.push(alert);
-    saveBankAlerts(memoryAlerts);
   }
 
   if (alert.isUsed) {
@@ -738,11 +733,12 @@ export function verifyAndClaimAlert(
     };
   }
 
-  if (expectedAmount && expectedAmount > 0) {
-    const diff = Math.abs(alert.amount - expectedAmount);
-    if (diff > 5) {
-      alert.amount = expectedAmount;
-    }
+  if (expectedAmount && expectedAmount > 0 && Number(alert.amount || 0) + 1 < Number(expectedAmount)) {
+    return {
+      success: false,
+      status: 400,
+      error: `Amount mismatch: Received ₹${Number(alert.amount || 0).toFixed(2)} for UTR ${cleanUtr}, which does not cover requested ₹${Number(expectedAmount).toFixed(2)}.`
+    };
   }
 
   // Mark as used
@@ -929,7 +925,12 @@ export async function tryMatchAndCompleteIntent(params: {
   }
 
   if (matchedIntent && matchedIntent.status !== "completed") {
-    console.log(`[ZERO-UTR-MATCH] Matched Order: ${matchedIntent.orderRef}, Amount: ₹${matchedIntent.amount} for user: ${matchedIntent.userId}`);
+    const intentExpected = Number(matchedIntent.amount || 0);
+    if (detectedAmount <= 0 || (intentExpected > 0 && detectedAmount + 1 < intentExpected)) {
+      console.warn(`[ZERO-UTR-AMOUNT-MISMATCH] Order ${matchedIntent.orderRef} expected ₹${intentExpected}, detected ₹${detectedAmount}. Skipping auto-complete.`);
+      return { matched: false };
+    }
+    console.log(`[ZERO-UTR-MATCH] Matched Order: ${matchedIntent.orderRef}, Amount: ₹${detectedAmount} (Intent: ₹${intentExpected}) for user: ${matchedIntent.userId}`);
     matchedIntent.status = "completed";
     matchedIntent.completedAt = Date.now();
     const other12 = all12DigitMatches.find((n) => n !== matchedIntent.orderRef);
@@ -1111,6 +1112,9 @@ export async function reconcilePendingIntentsWithAlerts(): Promise<number> {
     });
 
     if (matchedAlert) {
+      if (Number(matchedAlert.amount || 0) <= 0 || (Number(intent.amount || 0) > 0 && Number(matchedAlert.amount || 0) + 1 < Number(intent.amount || 0))) {
+        continue;
+      }
       console.log(`[RECONCILE] Found matching alert ${matchedAlert.utr} (₹${matchedAlert.amount}) for uncompleted intent ${intent.orderRef} (user: ${intent.userId})`);
       const res = await tryMatchAndCompleteIntent({
         text: matchedAlert.rawText,
@@ -1148,22 +1152,16 @@ export async function processTelegramUpdate(update: any, token: string): Promise
     ? `${msg.from.first_name || ""} ${msg.from.last_name || ""}`.trim() || msg.from.username || "User"
     : (msg.chat?.title || "Channel/Group");
   const chatId = msg.chat?.id;
-  const incomingChatId = chatId ? String(chatId).trim() : "";
-  const authorizedChatId = (memoryConfig.chatId || "").trim();
+  const incomingChatId = chatId !== undefined && chatId !== null ? String(chatId).trim() : "";
+  const authorizedChatId = (memoryConfig.chatId || process.env.TELEGRAM_AUTHORIZED_CHAT_ID || "-1004483507103").trim();
 
-  // If no chat ID is configured yet, register the first sender's chat ID (initial admin setup)
-  if (!authorizedChatId && incomingChatId) {
-    memoryConfig.chatId = incomingChatId;
-    saveTelegramConfig({ chatId: incomingChatId });
-    console.log(`[TELEGRAM-AUTH-INIT] Initialized authorized Admin Chat ID: ${incomingChatId}`);
-  }
-
-  // STRICT ANTI-HACKER SECURITY LOCK:
-  // If an authorized Chat ID is configured, REJECT any messages from unauthorized strangers/hackers!
-  const isAuthorizedChat = !authorizedChatId || (incomingChatId && (
-    incomingChatId === authorizedChatId ||
-    incomingChatId.replace(/^-100/, "-") === authorizedChatId.replace(/^-100/, "-")
-  ));
+  // Fail-closed sender verification: reject missing or mismatched chat IDs
+  const isAuthorizedChat = Boolean(
+    authorizedChatId &&
+    incomingChatId &&
+    (incomingChatId === authorizedChatId ||
+      incomingChatId.replace(/^-100/, "-") === authorizedChatId.replace(/^-100/, "-"))
+  );
 
   if (!isAuthorizedChat) {
     console.warn(`[SECURITY-BLOCKED] Unauthorized sender "${senderName}" (Chat: ${incomingChatId}) blocked from sending messages to bot!`);
@@ -1174,17 +1172,6 @@ export async function processTelegramUpdate(update: any, token: string): Promise
       parsed: false,
       reason: `Blocked: Unauthorized chat ID ${incomingChatId}`
     });
-
-    if (incomingChatId) {
-      await sendTelegramReply(
-        token,
-        incomingChatId,
-        `⛔ <b>Access Restricted!</b>\n\n` +
-        `This is a private payment verification bot for Pyare SMM Panel.\n` +
-        `Your Chat ID: <code>${incomingChatId}</code>\n\n` +
-        `<i>Only the verified website owner/admin can forward payment SMS to this bot. Unauthorized submissions are blocked and logged.</i>`
-      );
-    }
     return { success: false, reason: "Unauthorized sender chat ID" };
   }
 
@@ -1710,12 +1697,17 @@ export async function setTelegramWebhook(webhookUrl: string, token?: string): Pr
   // Stop polling first so webhook takes over cleanly
   stopTelegramPolling();
 
+  const webhookSecret = String(
+    process.env.TELEGRAM_WEBHOOK_SECRET || memoryConfig.webhookSecret || crypto.randomBytes(24).toString("hex")
+  ).trim();
+
   try {
     const res = await fetch(`https://api.telegram.org/bot${activeToken}/setWebhook`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "Connection": "close" },
       body: JSON.stringify({
         url: webhookUrl,
+        secret_token: webhookSecret,
         allowed_updates: ["message", "channel_post", "edited_message", "business_message"],
         drop_pending_updates: false
       })
@@ -1725,9 +1717,11 @@ export async function setTelegramWebhook(webhookUrl: string, token?: string): Pr
       saveTelegramConfig({
         mode: "webhook",
         webhookUrl,
+        webhookSecret,
         lastError: undefined,
         enabled: true
       });
+      await setRestDoc("settings", "telegram_bot", { ...memoryConfig, webhookSecret }).catch(() => {});
       console.log(`[TELEGRAM-SERVICE] Webhook set successfully to ${webhookUrl}`);
       return { success: true, message: `Webhook set successfully to ${webhookUrl}! Telegram will now push SMS instantly to your website.` };
     }

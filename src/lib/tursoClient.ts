@@ -42,13 +42,8 @@ export async function clientTursoSetDoc(collection: string, id: string, data: an
     return false;
   }
   try {
-    const res = await axios.post(formatApiUrl('/api/db/set'), { collection, id, data }, { 
-      headers: {
-        'x-admin-email': 'mtasvir375@gmail.com',
-        'x-user-email': 'mtasvir375@gmail.com',
-        'x-admin-secret': 'smm_master_admin_mtasvir_secret_2026'
-      },
-      timeout: 8000 
+    const res = await axios.post(formatApiUrl('/api/db/set'), { collection, id, data }, {
+      timeout: 8000
     });
     return !!res.data?.success;
   } catch (err: any) {
@@ -63,13 +58,8 @@ export async function clientTursoUpdateDoc(collection: string, id: string, data:
     return false;
   }
   try {
-    const res = await axios.post(formatApiUrl('/api/db/update'), { collection, id, data }, { 
-      headers: {
-        'x-admin-email': 'mtasvir375@gmail.com',
-        'x-user-email': 'mtasvir375@gmail.com',
-        'x-admin-secret': 'smm_master_admin_mtasvir_secret_2026'
-      },
-      timeout: 8000 
+    const res = await axios.post(formatApiUrl('/api/db/update'), { collection, id, data }, {
+      timeout: 8000
     });
     return !!res.data?.success;
   } catch (err: any) {

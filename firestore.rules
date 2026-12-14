@@ -1,75 +1,89 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
+    // Default deny catch-all safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-@.]+$');
+    }
+
     function isSignedIn() {
-      return request.auth != null;
+      return request.auth != null && request.auth.token.email_verified == true;
     }
-    
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-    
+
     function isAdmin() {
-      return isSignedIn() && request.auth.token.email.lower() == 'mtasvir375@gmail.com';
+      return isSignedIn()
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() == 'mtasvir375@gmail.com';
     }
 
-    // User profiles: strictly locked! No normal user can ever update their balance or role!
+    // User profiles: owner can read own doc; all creation & financial updates go through verified server APIs
     match /users/{userId} {
-      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
-      allow create: if isSignedIn() && request.auth.uid == userId 
-        && (!('role' in request.resource.data) || request.resource.data.role == 'student' || isAdmin())
-        && (!('balance' in request.resource.data) || request.resource.data.balance == 0 || request.resource.data.balance == 0.0 || isAdmin());
-      allow update: if isAdmin();
-      allow delete: if isAdmin();
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
-    // Orders: users can only read their own and create pending orders
+    // Orders: owner can read own orders; creation and status updates strictly server-side or admin
     match /orders/{orderId} {
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if isAdmin();
+      allow get: if isValidId(orderId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isAdmin();
     }
 
-    // Deposits: users can only submit pending deposit requests. Only admin can approve or modify.
+    // Deposits: owner can read own deposits; creation and approval strictly server-side or admin
     match /deposits/{depositId} {
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid 
-        && request.resource.data.status == 'pending';
-      allow update, delete: if isAdmin();
+      allow get: if isValidId(depositId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isAdmin();
     }
 
-    // Courses (Services): public read, admin-only write
+    // Transactions: owner read, server/admin write
+    match /transactions/{txnId} {
+      allow get: if isValidId(txnId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Payment Intents: owner read, server/admin write
+    match /payment_intents/{intentId} {
+      allow get: if isValidId(intentId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Withdrawals: owner read, server/admin write
+    match /withdrawals/{withdrawalId} {
+      allow get: if isValidId(withdrawalId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Courses (Services catalog): public read, admin-only write
     match /courses/{courseId} {
-      allow read: if true;
-      allow write: if isAdmin();
+      allow get: if isValidId(courseId);
+      allow list: if true;
+      allow create, update, delete: if isAdmin();
     }
 
-    // Providers: strict admin-only
+    // Stats: public read, admin-only write
+    match /stats/{statId} {
+      allow get: if isValidId(statId);
+      allow list: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Sensitive admin/server-only collections (never publicly readable via Firestore REST/SDK)
+    match /settings/{settingId} {
+      allow read, write: if isAdmin();
+    }
     match /providers/{providerId} {
       allow read, write: if isAdmin();
     }
-
-    // Settings: public read for payment QR, admin-only write
-    match /settings/{settingId} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-
-    // Transactions: owner read, admin write
-    match /transactions/{txnId} {
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow write: if isAdmin();
-    }
-
-    // Payment Intents: owner read/create, admin-only update
-    match /payment_intents/{intentId} {
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if isAdmin();
-    }
-
-    // Bank Alerts & SMS Forwarder: strict admin-only
     match /bank_alerts/{alertId} {
       allow read, write: if isAdmin();
     }
@@ -85,17 +99,17 @@ service cloud.firestore {
     match /api_keys/{apiKey} {
       allow read, write: if isAdmin();
     }
-    match /stats/{statId} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
     match /logs/{logId} {
       allow read, write: if isAdmin();
     }
-
-    // Default deny all other paths
-    match /{document=**} {
-      allow read, write: if false;
+    match /gateway_orders/{orderId} {
+      allow read, write: if isAdmin();
+    }
+    match /claimed_payments/{claimId} {
+      allow read, write: if isAdmin();
+    }
+    match /used_utrs/{utr} {
+      allow read, write: if isAdmin();
     }
   }
 }

@@ -200,12 +200,13 @@ export default function Profile() {
 
   useEffect(() => {
     if (user) {
-      dbClient.getDocs("api_keys").then(docs => {
-        const myKey = docs.find((d: any) => d.userId === user.uid);
-        if (myKey) {
-          setApiKey(myKey.id);
-        }
-      }).catch(console.warn);
+      axios.get(formatApiUrl("/api/user/api-key"))
+        .then(res => {
+          if (res.data?.success && res.data.apiKey) {
+            setApiKey(res.data.apiKey);
+          }
+        })
+        .catch(() => {});
     }
   }, [user]);
 
@@ -213,15 +214,15 @@ export default function Profile() {
     if (!user) return;
     setGeneratingApiKey(true);
     try {
-      if (apiKey) {
-        await dbClient.deleteDoc("api_keys", apiKey).catch(() => {});
+      const res = await axios.post(formatApiUrl("/api/user/api-key"), {});
+      if (res.data?.success && res.data.apiKey) {
+        setApiKey(res.data.apiKey);
+        toast.success("New API Key generated successfully!");
+      } else {
+        toast.error(res.data?.error || "Failed to generate API Key");
       }
-      const newKey = "ak_" + Math.random().toString(36).substring(2) + Date.now().toString(36);
-      await dbClient.saveDoc("api_keys", newKey, { userId: user.uid, createdAt: new Date().toISOString() });
-      setApiKey(newKey);
-      toast.success("New API Key generated successfully!");
     } catch (e: any) {
-      toast.error(e.message || "Failed to generate API Key");
+      toast.error(e.response?.data?.error || e.message || "Failed to generate API Key");
     } finally {
       setGeneratingApiKey(false);
     }

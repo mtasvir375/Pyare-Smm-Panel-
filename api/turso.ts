@@ -1,18 +1,38 @@
 import { createClient, Client } from "@libsql/client/web";
+import fs from "fs";
+import path from "path";
 
-export const DEFAULT_TURSO_URL = "libsql://pyare-smm-panel-pyaresmmpanel.aws-ap-south-1.turso.io";
-export const DEFAULT_TURSO_TOKEN = "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3OTEwNjQ0NzgsImlkIjoiMDFhMTAzYzEtNzYwMS03NDk5LTljYWMtYzdkMDExOWU5M2ZkIiwia2lkIjoiYVFCV3BPanpQSVA2czQzcGlrZ29pbkJtVlNodDZOTmh0YndUejBpaDRGOCIsInJpZCI6IjM0MTg2ZDIxLTgwYTUtNDU1YS1hOWQ3LWJhNGQzZTJlNTIzYSJ9.MXelOKfVsMZZoYfKiflhegiqqXQD5-0HN_faUU4z7WtQdjiQQTWXpU-i8jF1DiQrRpFUUV5wol-7dikl8pW5Dw";
+export const DEFAULT_TURSO_URL = "";
+export const DEFAULT_TURSO_TOKEN = "";
+
+function readTursoCreds(): { url: string; authToken: string } {
+  let url = String(process.env.TURSO_DATABASE_URL || process.env.TURSO_URL || "").trim();
+  let authToken = String(process.env.TURSO_AUTH_TOKEN || process.env.TURSO_TOKEN || "").trim();
+  if (!url || !authToken) {
+    try {
+      const cfgPath = path.join(process.cwd(), "data", "turso_config.json");
+      if (fs.existsSync(cfgPath)) {
+        const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8"));
+        if (!url && parsed?.url) url = String(parsed.url).trim();
+        if (!authToken && parsed?.authToken) authToken = String(parsed.authToken).trim();
+      }
+    } catch {}
+  }
+  return { url, authToken };
+}
 
 let tursoClient: Client | null = null;
+const initialCreds = readTursoCreds();
 let currentConfig = {
-  url: process.env.TURSO_DATABASE_URL || process.env.TURSO_URL || DEFAULT_TURSO_URL,
-  authToken: process.env.TURSO_AUTH_TOKEN || process.env.TURSO_TOKEN || DEFAULT_TURSO_TOKEN,
+  url: initialCreds.url,
+  authToken: initialCreds.authToken,
   autoSync: true
 };
 
 export function initTursoClient(url?: string, authToken?: string): Client | null {
-  const cleanUrl = (url || currentConfig.url || DEFAULT_TURSO_URL).trim();
-  const cleanToken = (authToken || currentConfig.authToken || DEFAULT_TURSO_TOKEN).trim();
+  const fallback = readTursoCreds();
+  const cleanUrl = (url || currentConfig.url || fallback.url).trim();
+  const cleanToken = (authToken || currentConfig.authToken || fallback.authToken).trim();
 
   if (!cleanUrl || !cleanToken) {
     tursoClient = null;
@@ -316,19 +336,6 @@ export async function setTursoDoc(collection: string, id: string, data: any): Pr
           data.createdAt || now
         ]
       });
-
-      if ((data.status === "approved" || data.status === "completed") && (data.userId || data.user_id)) {
-        const uId = data.userId || data.user_id;
-        const depAmt = Number(data.amount || 0);
-        if (depAmt > 0) {
-          try {
-            await client.execute({
-              sql: `UPDATE smm_users SET balance = balance + ?, updated_at = ? WHERE id = ?;`,
-              args: [depAmt, now, uId]
-            });
-          } catch (e) {}
-        }
-      }
     } else if (collection === "users") {
       let userBalance = data.balance !== undefined ? Number(data.balance) : (data.walletBalance !== undefined ? Number(data.walletBalance) : null);
       let userRole = data.role || null;

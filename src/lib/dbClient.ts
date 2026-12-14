@@ -211,7 +211,6 @@ export const dbClient = {
     if (existing) {
       return;
     }
-    const isAdminEmail = profileData.email?.toLowerCase() === 'mtasvir375@gmail.com';
     const data = {
       ...profileData,
       uid,
@@ -219,8 +218,8 @@ export const dbClient = {
       displayName: profileData.displayName || '',
       photoURL: profileData.photoURL || '',
       createdAt: new Date().toISOString(),
-      role: isAdminEmail ? 'admin' : 'student',
-      balance: isAdminEmail ? Number(profileData.balance || 0) : 1.0
+      role: 'student',
+      balance: 0
     };
     await this.setDoc('users', uid, data);
   },
@@ -289,19 +288,12 @@ export const dbClient = {
     return [];
   },
 
-  async processDepositAction(depositId: string, action: 'approved' | 'cancelled', deposit?: any, adminEmail?: string): Promise<any> {
+  async processDepositAction(depositId: string, action: 'approved' | 'cancelled', deposit?: any, _adminEmail?: string): Promise<any> {
     try {
       const res = await axios.post(formatApiUrl('/api/admin/process-deposit'), {
         depositId,
         action,
-        adminEmail: adminEmail || 'mtasvir375@gmail.com',
-        adminSecret: 'smm_master_admin_mtasvir_secret_2026',
         deposit
-      }, {
-        headers: {
-          'x-admin-email': 'mtasvir375@gmail.com',
-          'x-admin-secret': 'smm_master_admin_mtasvir_secret_2026'
-        }
       });
       if (res.data && res.data.success) {
         return res.data;

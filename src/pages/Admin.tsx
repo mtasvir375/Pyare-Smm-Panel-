@@ -262,10 +262,6 @@ export default function Admin() {
     setLoadingRefill(true);
     try {
       const res = await axios.get(formatApiUrl("/api/admin/refill-orders?limit=250"), {
-        headers: {
-          "x-admin-email": user?.email || "mtasvir375@gmail.com",
-          "x-admin-secret": "smm_master_admin_mtasvir_secret_2026"
-        },
         timeout: 15000
       });
       if (res.data?.success && Array.isArray(res.data.orders)) {
@@ -304,15 +300,9 @@ export default function Admin() {
           formatApiUrl("/api/admin/refill-orders"),
           {
             orderIds: chunkIds,
-            categoryFilter: refillCategoryFilter,
-            adminEmail: user?.email || "mtasvir375@gmail.com",
-            adminSecret: "smm_master_admin_mtasvir_secret_2026"
+            categoryFilter: refillCategoryFilter
           },
           {
-            headers: {
-              "x-admin-email": user?.email || "mtasvir375@gmail.com",
-              "x-admin-secret": "smm_master_admin_mtasvir_secret_2026"
-            },
             timeout: 45000
           }
         );
@@ -393,12 +383,7 @@ export default function Admin() {
   };
 
   const fetchAdminWithdrawals = async () => {
-    const res = await axios.get(formatApiUrl("/api/admin/withdrawals"), {
-      headers: {
-        "x-admin-email": user?.email || "mtasvir375@gmail.com",
-        "x-admin-secret": "smm_master_admin_mtasvir_secret_2026"
-      }
-    });
+    const res = await axios.get(formatApiUrl("/api/admin/withdrawals"));
     if (res.data?.success && Array.isArray(res.data.withdrawals)) {
       setWithdrawals(res.data.withdrawals);
     }
@@ -411,14 +396,7 @@ export default function Admin() {
         formatApiUrl("/api/admin/process-withdrawal"),
         {
           withdrawalId: wdId,
-          action,
-          adminEmail: user?.email || "mtasvir375@gmail.com"
-        },
-        {
-          headers: {
-            "x-admin-email": user?.email || "mtasvir375@gmail.com",
-            "x-admin-secret": "smm_master_admin_mtasvir_secret_2026"
-          }
+          action
         }
       );
       if (res.data?.success) {
@@ -450,7 +428,6 @@ export default function Admin() {
       const uId = String(u.id || u.uid || "").trim();
       const uEmail = String(u.email || u.userEmail || "").trim();
       const res = await axios.get(formatApiUrl(`/api/admin/user-orders?userId=${encodeURIComponent(uId)}&email=${encodeURIComponent(uEmail)}`), {
-        headers: { 'x-admin-email': 'mtasvir375@gmail.com' },
         timeout: 8000
       });
       if (res.data && Array.isArray(res.data.orders)) {
@@ -1090,13 +1067,7 @@ export default function Admin() {
 
       await dbClient.saveDoc("settings", "payment", settingsPayload);
       try {
-        await axios.post(formatApiUrl("/api/settings"), settingsPayload, {
-          headers: {
-            'x-admin-email': 'mtasvir375@gmail.com',
-            'x-user-email': 'mtasvir375@gmail.com',
-            'x-admin-secret': 'smm_master_admin_mtasvir_secret_2026'
-          }
-        });
+        await axios.post(formatApiUrl("/api/settings"), settingsPayload);
       } catch (e) {}
       setQrUrl(base64);
       setProviderApiUrl(cleanUrl);
@@ -1257,26 +1228,17 @@ export default function Admin() {
         const res = await axios.post(formatApiUrl("/api/sms-forwarder/manual-resolve"), {
           utr: utrToUse,
           amount: amtToUse,
-          userEmail: emailToUse,
-          adminSecret: 'smm_master_admin_mtasvir_secret_2026',
-          adminEmail: 'mtasvir375@gmail.com'
-        }, {
-          headers: {
-            'x-admin-email': 'mtasvir375@gmail.com',
-            'x-admin-secret': 'smm_master_admin_mtasvir_secret_2026'
-          }
+          userEmail: emailToUse
         });
         if (res.data?.success) {
           resolved = true;
           toast.success(res.data.message || `Successfully credited ₹${amtToUse} for UTR ${utrToUse}!`);
         }
       } catch (backendErr: any) {
-        console.warn("Backend manual-resolve error, attempting direct Firestore credit:", backendErr.message);
+        console.warn("Backend manual-resolve error:", backendErr.message);
       }
 
-      // Direct Firestore credit if backend failed
       if (!resolved) {
-        // Find user by email or pending claim
         let matchedUserId = "";
         if (emailToUse) {
           const targetInState = allUsers.find((u: any) => (u.email || "").toLowerCase() === emailToUse.toLowerCase());
@@ -1302,15 +1264,7 @@ export default function Admin() {
           const updatedBal = currentBal + amtToUse;
           await axios.post(formatApiUrl('/api/admin/update-balance'), {
             userId: matchedUserId,
-            balance: updatedBal,
-            adminEmail: 'mtasvir375@gmail.com',
-            adminSecret: 'smm_master_admin_mtasvir_secret_2026'
-          }, {
-            headers: {
-              'x-admin-email': 'mtasvir375@gmail.com',
-              'x-user-email': 'mtasvir375@gmail.com',
-              'x-admin-secret': 'smm_master_admin_mtasvir_secret_2026'
-            }
+            balance: updatedBal
           });
           await dbClient.addDoc("deposits", {
             userId: matchedUserId,
@@ -1405,7 +1359,7 @@ export default function Admin() {
     setIsSearchingUser(true);
     try {
       const q = userSearch.trim();
-      const res = await axios.post(formatApiUrl("/api/admin/search-user"), { query: q, adminEmail: 'mtasvir375@gmail.com' }, { headers: { 'x-admin-email': 'mtasvir375@gmail.com' }, timeout: 8000 });
+      const res = await axios.post(formatApiUrl("/api/admin/search-user"), { query: q }, { timeout: 8000 });
       let users = [];
       if (res.data && res.data.success) {
         users = Array.isArray(res.data.users) ? res.data.users : (res.data.user ? [res.data.user] : []);
@@ -1447,10 +1401,8 @@ export default function Admin() {
         }
       }
     } catch (err: any) {
-      setAllUsers([
-        { id: "user_mtasvir", uid: "user_mtasvir", email: "mtasvir375@gmail.com", userEmail: "mtasvir375@gmail.com", displayName: "Mtasvir Admin", role: "admin", balance: 500 },
-        { id: "user_test1", uid: "user_test1", email: "test_e2e@pyaresmm.com", userEmail: "test_e2e@pyaresmm.com", displayName: "Test User E2E", role: "user", balance: 100 }
-      ]);
+      toast.error(err.response?.data?.error || "Failed to load users");
+      setAllUsers([]);
     } finally {
       setIsSearchingUser(false);
     }
@@ -1468,15 +1420,7 @@ export default function Admin() {
           const currentBalance = Number(userProfile.balance) || 0;
           await axios.post(formatApiUrl('/api/admin/update-balance'), {
             userId: uId,
-            balance: currentBalance + Number(order.totalPrice || order.total_price),
-            adminEmail: 'mtasvir375@gmail.com',
-            adminSecret: 'smm_master_admin_mtasvir_secret_2026'
-          }, {
-            headers: {
-              'x-admin-email': 'mtasvir375@gmail.com',
-              'x-user-email': 'mtasvir375@gmail.com',
-              'x-admin-secret': 'smm_master_admin_mtasvir_secret_2026'
-            }
+            balance: currentBalance + Number(order.totalPrice || order.total_price)
           });
         }
       }
@@ -1559,106 +1503,13 @@ export default function Admin() {
         );
 
         if (isHtmlResponse || !responseBody || responseBody.success === false) {
-          throw new Error("PROX_REJECT");
+          throw new Error(responseBody?.error || "Provider proxy rejected the retry request.");
         } else {
           pId = responseBody.providerOrderId;
           orderProcessed = true;
         }
-      } catch (proxyError) {
-        console.log("[ADMIN-RETRY] Proxy request blocked. Attempting direct CORS-friendly admin retry...");
-        
-        // 1. Fetch Course details
-        const sId = order.serviceId || order.service_id;
-        const c = await dbClient.getDoc("courses", sId);
-        if (!c) {
-          throw new Error(`Service configuration with ID "${sId}" does not exist in the database.`);
-        }
-
-        // 2. Fetch Settings
-        const s = await dbClient.getDoc("settings", "payment") || {};
-
-        // 3. Resolve API credentials
-        let pUrl = (s.providerApiUrl || "").trim() || "https://smmbin.com/api/v2";
-        let pKey = (s.providerApiKey || "").trim();
-
-        if (c.providerId && c.providerId !== "global") {
-          const pData = await dbClient.getDoc("providers", c.providerId);
-          if (pData) {
-            pUrl = (pData.apiUrl || "").trim();
-            pKey = (pData.apiKey || "").trim();
-          }
-        }
-
-        if (!pKey) {
-          throw new Error("SMM Provider key not found or not configured.");
-        }
-
-        const params = new URLSearchParams();
-        params.append("key", pKey);
-        params.append("action", "add");
-        params.append("service", String(c.providerServiceId).trim());
-        params.append("link", String(order.targetLink || order.target_link).trim());
-        params.append("quantity", String(order.quantity).trim());
-
-        let directRes;
-        try {
-          console.log("[ADMIN-RETRY-FALLBACK] Connecting directly to provider API...");
-          directRes = await axios.post(pUrl, params, {
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            timeout: 10000
-          });
-        } catch (corsErr) {
-          console.warn("[ADMIN-RETRY-FALLBACK] Direct link failed (CORS). Trying CORS-Proxy wrapper...");
-          const proxiedUrl = `https://corsproxy.io/?${encodeURIComponent(pUrl)}`;
-          try {
-            directRes = await axios.post(proxiedUrl, params, {
-              headers: { "Content-Type": "application/x-www-form-urlencoded" },
-              timeout: 10000
-            });
-          } catch (proxyErr) {
-            console.warn("[ADMIN-RETRY-FALLBACK] CORS proxy failed. Falling back to background queue...");
-          }
-        }
-
-        const resData = directRes?.data;
-        let providerOrderId = resData?.order || resData?.order_id || resData?.orderid || resData?.orderId || resData?.id || resData?.ID;
-        const isStatusSuccess = resData?.status === "success" || 
-                                resData?.status === "Success" || 
-                                resData?.success === true || 
-                                resData?.success === "true" ||
-                                resData?.msg?.toLowerCase().includes("success") ||
-                                resData?.message?.toLowerCase().includes("success");
-
-        if (!providerOrderId && typeof resData === 'number') {
-          providerOrderId = String(resData);
-        }
-
-        if (providerOrderId || isStatusSuccess) {
-          pId = providerOrderId ? String(providerOrderId) : "SENT_NO_ID";
-          orderProcessed = true;
-          
-      await dbClient.updateDoc("orders", order.id, {
-        providerOrderId: pId,
-        status: "Completed",
-        error: null,
-        providerRawResponse: JSON.stringify(resData).substring(0, 800),
-        updatedAt: new Date().toISOString()
-      });
-        } else {
-          // Put the order into wait-queue for background listener to re-process securely
-          console.log("[ADMIN-RETRY] Local direct retry failed. Queueing order for Cloud Run background worker...");
-          await dbClient.updateDoc("orders", order.id, {
-            needsProviderTransmission: true,
-            providerTransmissionStatus: "pending",
-            providerOrderId: null,
-            error: null,
-            updatedAt: new Date().toISOString()
-          });
-          
-          // Show successful fallback retry queue toast
-          toast.success("Order queued successfully in the background queue!");
-          return;
-        }
+      } catch (proxyError: any) {
+        throw new Error(proxyError?.response?.data?.error || proxyError?.message || "Failed to retry provider via backend proxy.");
       }
 
       if (orderProcessed) {
@@ -1726,15 +1577,7 @@ export default function Admin() {
   const handleRestoreAllBalances = async () => {
     try {
       setIsRestoringBalances(true);
-      const res = await axios.post(formatApiUrl("/api/admin/restore-all-balances"), {
-        adminSecret: 'smm_master_admin_mtasvir_secret_2026',
-        adminEmail: 'mtasvir375@gmail.com'
-      }, {
-        headers: {
-          'x-admin-email': 'mtasvir375@gmail.com',
-          'x-admin-secret': 'smm_master_admin_mtasvir_secret_2026'
-        }
-      });
+      const res = await axios.post(formatApiUrl("/api/admin/restore-all-balances"), {});
       if (res.data && res.data.success) {
         if (res.data.count > 0) {
           toast.success(`बैलेंस सफलतापूर्वक रिकवर हो गया! ${res.data.count} यूजर्स के वॉलेट में बैलेंस रीस्टोर किया गया।`);
@@ -1763,15 +1606,7 @@ export default function Admin() {
       // Assuming a new backend endpoint /api/admin/add-balance
       await axios.post(formatApiUrl('/api/admin/add-balance'), {
         userId: editingUser.id,
-        amount: amountToAdd,
-        adminEmail: 'mtasvir375@gmail.com',
-        adminSecret: 'smm_master_admin_mtasvir_secret_2026'
-      }, {
-        headers: {
-          'x-admin-email': 'mtasvir375@gmail.com',
-          'x-user-email': 'mtasvir375@gmail.com',
-          'x-admin-secret': 'smm_master_admin_mtasvir_secret_2026'
-        }
+        amount: amountToAdd
       });
       setAllUsers(prev => prev.map(u => (u.id === editingUser.id || (editingUser.email && u.email && u.email.toLowerCase() === editingUser.email.toLowerCase())) ? { ...u, balance: Number(u.balance || 0) + amountToAdd } : u));
       toast.success("Balance added successfully!");
@@ -1788,15 +1623,7 @@ export default function Admin() {
       const updatedBal = Number(newBalance);
       await axios.post(formatApiUrl('/api/admin/update-balance'), {
         userId: editingUser.id,
-        balance: updatedBal,
-        adminEmail: 'mtasvir375@gmail.com',
-        adminSecret: 'smm_master_admin_mtasvir_secret_2026'
-      }, {
-        headers: {
-          'x-admin-email': 'mtasvir375@gmail.com',
-          'x-user-email': 'mtasvir375@gmail.com',
-          'x-admin-secret': 'smm_master_admin_mtasvir_secret_2026'
-        }
+        balance: updatedBal
       });
       setAllUsers(prev => prev.map(u => (u.id === editingUser.id || (editingUser.email && u.email && u.email.toLowerCase() === editingUser.email.toLowerCase())) ? { ...u, balance: updatedBal } : u));
       toast.success("User wallet balance updated!");
@@ -3072,9 +2899,7 @@ export default function Admin() {
                                     try {
                                       const refRes = await axios.post(formatApiUrl("/api/orders/refund"), {
                                         orderId: order.id,
-                                        status: newStatus,
-                                        adminEmail: user?.email || "mtasvir375@gmail.com",
-                                        adminSecret: "smm_master_admin_mtasvir_secret_2026"
+                                        status: newStatus
                                       });
                                       if (refRes.data?.refunded && Number(refRes.data.refundedAmount || 0) > 0) {
                                         refundNote = ` (₹${Number(refRes.data.refundedAmount).toFixed(2)} refunded to user wallet)`;

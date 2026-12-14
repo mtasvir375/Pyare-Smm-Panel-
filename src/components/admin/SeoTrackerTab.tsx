@@ -63,9 +63,6 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
     setLoadingSignups(true);
     try {
       const res = await axios.get(formatApiUrl("/api/admin/seo-signups"), {
-        headers: {
-          "x-admin-email": adminEmail || "mtasvir375@gmail.com"
-        },
         timeout: 10000
       });
       if (res.data?.success) {

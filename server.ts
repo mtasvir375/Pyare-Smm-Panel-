@@ -95,7 +95,7 @@ try {
   console.warn("[FIREBASE] Could not read firebase-applet-config.json from cwd, using defaults");
 }
 const configProjectId = firebaseConfig.projectId || "gen-lang-client-0629912823";
-const apiKey = firebaseConfig.apiKey || "AIzaSyBW_IUbuocn83oBCfQfbZsGbswo-OcgxRY";
+const apiKey = firebaseConfig.apiKey || String(process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY || "").trim();
 const databaseId = firebaseConfig.firestoreDatabaseId || "ai-studio-f36429fa-50a3-4e58-b960-86b1e1d0141c";
 const dbId = databaseId; 
 const projectId = configProjectId; 
@@ -311,100 +311,8 @@ export async function startServer() {
 
   const cacheFilePath = path.join(process.cwd(), "persistent_cache.json");
 
-  // Default SMM Providers and Settings to seed if cache file or DB is fresh
-  const DEFAULT_PROVIDERS_SEED: [string, any][] = [
-    [
-      "talVdnSEg8QGpNVpaUTi",
-      {
-        data: {
-          id: "talVdnSEg8QGpNVpaUTi",
-          name: "Wholesale Smm Store",
-          apiKey: "e88f2599c82bf15a44b759e61f63673ceae954b8",
-          apiUrl: "https://wholesalesmmstore.com/api/v2",
-          createdAt: "2026-09-05T23:14:00.000Z"
-        },
-        time: Date.now()
-      }
-    ],
-    [
-      "BjKqhBjQkzJ6y1GIYf5R",
-      {
-        data: {
-          id: "BjKqhBjQkzJ6y1GIYf5R",
-          name: "Wholesale Smm Store",
-          apiKey: "e88f2599c82bf15a44b759e61f63673ceae954b8",
-          apiUrl: "https://wholesalesmmstore.com/api/v2",
-          createdAt: "2026-09-05T23:14:00.000Z"
-        },
-        time: Date.now()
-      }
-    ],
-    [
-      "z4luhVVgYKgHULKPXj8j",
-      {
-        data: {
-          id: "z4luhVVgYKgHULKPXj8j",
-          name: "The main smm provider",
-          apiKey: "e104906e7686a6177f614c7ddbe0a240124a1795",
-          apiUrl: "https://themainsmmprovider.com/api/v2",
-          createdAt: "2026-09-05T23:14:00.000Z"
-        },
-        time: Date.now()
-      }
-    ],
-    [
-      "k7IIPgA8QcpGmZGul3Pw",
-      {
-        data: {
-          id: "k7IIPgA8QcpGmZGul3Pw",
-          name: "The main smm",
-          apiKey: "e104906e7686a6177f614c7ddbe0a240124a1795",
-          apiUrl: "https://themainsmmprovider.com/api/v2",
-          createdAt: "2026-09-05T23:14:00.000Z"
-        },
-        time: Date.now()
-      }
-    ],
-    [
-      "z9lfdj7ByNCeGNO6WbGZ",
-      {
-        data: {
-          id: "z9lfdj7ByNCeGNO6WbGZ",
-          name: "Smm bin",
-          apiKey: "f55bb2dfdc035f9c3c9e737bb72922a51d64309f",
-          apiUrl: "https://smmbin.com/api/v2",
-          createdAt: "2026-09-05T23:14:00.000Z"
-        },
-        time: Date.now()
-      }
-    ],
-    [
-      "GbtZDOMSvSrBPgeRy6aU",
-      {
-        data: {
-          id: "GbtZDOMSvSrBPgeRy6aU",
-          name: "Smm bin",
-          apiKey: "f55bb2dfdc035f9c3c9e737bb72922a51d64309f",
-          apiUrl: "https://smmbin.com/api/v2",
-          createdAt: "2026-07-13T01:42:06.734Z"
-        },
-        time: Date.now()
-      }
-    ],
-    [
-      "1RmzJhc5ZeyOCU23uZMy",
-      {
-        data: {
-          id: "1RmzJhc5ZeyOCU23uZMy",
-          name: "MainSMMpanel ♥️",
-          apiKey: "5a2749e1fdafdf50cd81f2137f9b5806",
-          apiUrl: "https://mainsmmpanel.in/api/v2",
-          createdAt: "2026-09-05T23:14:00.000Z"
-        },
-        time: Date.now()
-      }
-    ]
-  ];
+  // Default SMM Providers must be configured via database/Admin (never hardcoded)
+  const DEFAULT_PROVIDERS_SEED: [string, any][] = [];
 
 
 
@@ -1476,23 +1384,19 @@ export async function startServer() {
       }
     }
 
-    // Bypassing Firestore read completely for SMM providers, Global settings, and services if called internally (no token) and already cached
     if (!token && !forceFresh) {
       if (collect === "settings" && id === "payment" && serverCache.settings && (now - (serverCache.settings.time || 0) < CACHE_TTL)) {
-        if (serverCache.settings.data?.providerApiKey !== "f55bb2dfdc035f9c3c9e737bb72922a51d64309f") {
-          console.log(`[GET-SAFE-INTERNAL] Serving settings/payment from persistent cache (no token).`);
+        if (serverCache.settings.data) {
           return { exists: true, data: () => serverCache.settings.data };
         }
       }
       if (collect === "providers" && id && serverCache.providers.has(id)) {
         if (!serverCache.providers.has("z9lfdj7ByNCeGNO6WbGZ") || serverCache.providers.size > 10) {
-          console.log(`[GET-SAFE-INTERNAL] Serving providers/${id} from persistent cache (no token).`);
           return { exists: true, data: () => serverCache.providers.get(id).data };
         }
       }
       if (collect === "courses" && id && serverCache.courses.has(id)) {
         if (!serverCache.courses.has("srv_ig_followers_nondrop") || serverCache.courses.size > 20) {
-          console.log(`[GET-SAFE-INTERNAL] Serving courses/${id} from persistent cache (no token).`);
           return { exists: true, data: () => serverCache.courses.get(id).data };
         }
       }
@@ -1501,7 +1405,7 @@ export async function startServer() {
     // Cache lookup for common static/global configurations (always safe to cache regardless of user auth tokens)
     if (!forceFresh) {
       if (collect === "settings" && id === "payment" && serverCache.settings && now - serverCache.settings.time < CACHE_TTL) {
-        if (serverCache.settings.data?.providerApiKey !== "f55bb2dfdc035f9c3c9e737bb72922a51d64309f") {
+        if (serverCache.settings.data) {
           return { exists: true, data: () => serverCache.settings.data };
         }
       }
@@ -2088,16 +1992,96 @@ export async function startServer() {
     return true;
   };
 
-  // Health check
-  app.get("/api/health", (req, res) => res.json({ status: "ok" }));
-  app.get("/api/admin/transmission-logs", (req, res) => res.json([]));
+  const safeTimingEqual = (a: string, b: string): boolean => {
+    const ba = Buffer.from(String(a || ""), "utf-8");
+    const bb = Buffer.from(String(b || ""), "utf-8");
+    if (ba.length === 0 || ba.length !== bb.length) return false;
+    return crypto.timingSafeEqual(ba, bb);
+  };
+
+  const normalizeChatId = (val: any): string => String(val || "").trim().replace(/^-100/, "-");
+
+  const sanitizePublicSettings = (raw: any) => {
+    if (!raw || typeof raw !== "object") return raw || {};
+    const clone: any = { ...raw };
+    for (const k of [
+      "razorpayKeySecret", "phonepeSaltKey", "paytmMerchantKey",
+      "providerApiKey", "apiKey", "telegramBotToken", "botToken",
+      "smsForwarderSecret", "qrAutoApiKey", "qrAutoToken",
+      "customGateway1Key", "customGateway1Secret", "providers",
+      "webhookSecret", "adminSecret"
+    ]) {
+      delete clone[k];
+    }
+    return clone;
+  };
+
+  const getAuthUser = async (req: any): Promise<{ uid: string; email: string; emailVerified: boolean; isAdmin: boolean } | null> => {
+    if (req.__verifiedAuthUser !== undefined) {
+      return req.__verifiedAuthUser;
+    }
+    const adminSecretHdr = String(req.headers?.["x-admin-secret"] || "").trim();
+    const expectedAdminSecret = String(process.env.ADMIN_API_SECRET || "").trim();
+    if (expectedAdminSecret && adminSecretHdr && safeTimingEqual(adminSecretHdr, expectedAdminSecret)) {
+      const u = { uid: "admin_secret", email: "mtasvir375@gmail.com", emailVerified: true, isAdmin: true };
+      req.__verifiedAuthUser = u;
+      return u;
+    }
+
+    const authHeader = String(req.headers?.authorization || "").trim();
+    const fbKey = apiKey || String(process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY || "").trim();
+    if (!authHeader.startsWith("Bearer ") || !fbKey) {
+      req.__verifiedAuthUser = null;
+      return null;
+    }
+    const idToken = authHeader.slice(7).trim();
+    if (!idToken || idToken.length < 50) {
+      req.__verifiedAuthUser = null;
+      return null;
+    }
+    try {
+      const resp = await axios.post(
+        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${fbKey}`,
+        { idToken },
+        { timeout: 6000 }
+      );
+      const u = resp.data?.users?.[0];
+      if (!u || !u.localId || u.disabled === true) {
+        req.__verifiedAuthUser = null;
+        return null;
+      }
+      const email = String(u.email || "").trim().toLowerCase();
+      const emailVerified = u.emailVerified === true;
+      const verified = {
+        uid: String(u.localId),
+        email,
+        emailVerified,
+        isAdmin: emailVerified && email === "mtasvir375@gmail.com"
+      };
+      req.__verifiedAuthUser = verified;
+      return verified;
+    } catch {
+      req.__verifiedAuthUser = null;
+      return null;
+    }
+  };
+
+  const isAuthorizedAdmin = async (req: any): Promise<boolean> => {
+    const u = await getAuthUser(req);
+    return !!(u && u.isAdmin);
+  };
+
+  // Health check & Admin logs
+  app.get("/api/health", (req, res) => res.json({ status: "ok", databaseId }));
 
   app.get("/api/admin/transmission-logs", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const logPath = path.join(process.cwd(), "backend_debug.log");
       if (!fs.existsSync(logPath)) return res.json({ logs: "No logs found yet." });
       const content = fs.readFileSync(logPath, "utf-8");
-      // Basic security check could be added here if needed
       return res.json({ logs: content });
     } catch (e: any) {
       return res.status(500).json({ error: e.message });
@@ -2110,22 +2094,17 @@ export async function startServer() {
       { headers: { "Metadata-Flavor": "Google" }, timeout: 2000 }
     ).then(r => {
       if (r.data) {
-        console.log(`[FIREBASE] Detected real project ID from metadata: ${r.data}`);
         realProjectId = String(r.data).trim();
       }
     }).catch(() => {});
 
-    app.get("/api/health", (req, res) => res.json({ 
-      status: "ok", 
-      firebaseProject: realProjectId,
-      databaseId: databaseId,
-      useRestFallback
-    }));
-
   const BACKEND_CACHE_DURATION = 120 * 60 * 1000; // 2 hours in-memory cache TTL for maximal Firestore read savings
 
   // API endpoint to programmatically clear backend cache when an admin updates courses/settings
-  app.post("/api/clear-cache", (req, res) => {
+  app.post("/api/clear-cache", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     serverCachedCourses = null;
     serverCachedCoursesTime = 0;
     serverCachedSettings = null;
@@ -2147,9 +2126,12 @@ export async function startServer() {
     res.json({ success: true, message: "Server-side cache refreshed successfully" });
   });
 
-  // Express API for Providers list with server-side in-memory caching
+  // Express API for Providers list (Admin Only - contains upstream API keys)
   app.get("/api/providers", async (req, res) => {
     try {
+      if (!(await isAuthorizedAdmin(req))) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
       const forceFresh = req.query.force === "true";
       if (!forceFresh && serverCache.providers.size > 0) {
         const providersList = Array.from(serverCache.providers.entries()).map(([id, p]) => ({ id, ...(p?.data ? p.data : p) }));
@@ -2288,9 +2270,10 @@ export async function startServer() {
   // Express API for Settings with server-side in-memory and Turso persistence
   app.get("/api/settings", async (req, res) => {
     try {
+      const adminViewer = await isAuthorizedAdmin(req);
       const forceFresh = req.query.fresh === "1" || req.query.fresh === "true";
       if (!forceFresh && serverCache.settings?.data && Object.keys(serverCache.settings.data).length > 0) {
-        return res.json(serverCache.settings.data);
+        return res.json(adminViewer ? serverCache.settings.data : sanitizePublicSettings(serverCache.settings.data));
       }
 
       // Try reading directly from Turso Cloud Database
@@ -2299,14 +2282,15 @@ export async function startServer() {
         if (tursoDoc && Object.keys(tursoDoc).length > 0) {
           serverCache.settings = { data: tursoDoc, time: Date.now() };
           serverCachedSettings = tursoDoc;
-          return res.json(tursoDoc);
+          return res.json(adminViewer ? tursoDoc : sanitizePublicSettings(tursoDoc));
         }
       } catch (e) {}
 
       // Fallback to local / Firestore
       const snap = await getDocSafe("settings", "payment", undefined, forceFresh);
       if (snap.exists) {
-        return res.json(snap.data());
+        const raw = snap.data();
+        return res.json(adminViewer ? raw : sanitizePublicSettings(raw));
       }
       return res.json({});
     } catch (err: any) {
@@ -2317,7 +2301,11 @@ export async function startServer() {
 
   app.post("/api/settings", async (req, res) => {
     try {
-      const data = req.body || {};
+      if (!(await isAuthorizedAdmin(req))) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
+      const data = { ...(req.body || {}) };
+      delete data.adminSecret;
       const now = Date.now();
       const existing = (serverCache.settings?.data) || {};
       const mobileOnlyVal = data.mobileOnlyMode !== undefined 
@@ -2345,7 +2333,6 @@ export async function startServer() {
       serverCache.settings = { data: updated, time: now };
       savePersistentCache();
 
-      console.log(`[SETTINGS-SAVED] mobileOnlyMode is now: ${mobileOnlyVal}`);
       return res.json({ success: true, message: "Settings saved", settings: updated });
     } catch (err: any) {
       console.error("[SETTINGS-SAVE-ERR]", err.message);
@@ -2353,8 +2340,11 @@ export async function startServer() {
     }
   });
 
-  // Turso Database Management Routes
+  // Turso Database Management Routes (Admin Only)
   app.get("/api/turso/status", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const status = await getTursoStatus();
       res.json(status);
@@ -2364,6 +2354,9 @@ export async function startServer() {
   });
 
   app.post("/api/turso/test", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const { url, authToken } = req.body || {};
       const result = await testTursoConnection(url, authToken);
@@ -2374,6 +2367,9 @@ export async function startServer() {
   });
 
   app.post("/api/turso/config", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const { url, authToken, autoSync } = req.body || {};
       const result = await saveTursoConfig(url, authToken, autoSync !== false);
@@ -2391,6 +2387,9 @@ export async function startServer() {
   });
 
   app.post("/api/turso/sync", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const allData = getAllLocalCollections();
       const result = await syncAllLocalDataToTurso(allData);
@@ -2400,45 +2399,37 @@ export async function startServer() {
     }
   });
 
-  const isAuthorizedAdmin = (req: any) => {
-    const email = String(req.headers['x-admin-email'] || req.headers['x-user-email'] || req.body?.adminEmail || "").trim().toLowerCase();
-    const adminSecret = req.headers['x-admin-secret'] || req.body?.adminSecret;
-    if (email === "mtasvir375@gmail.com") return true;
-    return adminSecret === "smm_master_admin_mtasvir_secret_2026";
-  };
-
   app.post("/api/admin/add-balance", async (req, res) => {
     try {
-      if (!isAuthorizedAdmin(req)) {
+      if (!(await isAuthorizedAdmin(req))) {
         console.warn(`[SECURITY] Blocked unauthorized add-balance attempt from IP: ${req.ip}`);
         return res.status(403).json({ success: false, error: "Access Denied." });
       }
       const { userId, amount, reason } = req.body || {};
-      if (!userId || !amount) return res.status(400).json({ success: false, error: "Missing userId or amount" });
+      const numAmount = Number(amount || 0);
+      if (!userId || !Number.isFinite(numAmount) || numAmount <= 0 || numAmount > 1000000) {
+        return res.status(400).json({ success: false, error: "Missing or invalid userId/amount" });
+      }
 
       const txId = `admin_add_${userId}_${Date.now()}`;
-      // 0. Turso SQL Permanent Atomic Lock:
       const atomicLock = await tryClaimPaymentInTurso(
         [txId],
-        { txId, userId, amount, reason, method: "admin-add-balance" }
+        { txId, userId, amount: numAmount, reason, method: "admin-add-balance" }
       );
 
       if (!atomicLock.claimed) return res.status(400).json({ success: false, error: "Transaction already processed" });
 
-      // Read current balance
       const userSnap = await getDocSafe("users", userId, req.headers.authorization as string, true);
       if (!userSnap.exists) return res.status(404).json({ success: false, error: "User not found" });
       
-      const currentBalance = Number(userSnap.data().balance || 0);
-      const newBalance = currentBalance + Number(amount);
+      const adjRes: any = await adjustUserBalanceSafe(userId, numAmount, req.headers.authorization as string);
+      const newBalance = adjRes?.newBalance !== undefined
+        ? Number(adjRes.newBalance)
+        : Number((Number(userSnap.data().balance || 0) + numAmount).toFixed(2));
 
-      // Update balance
-      await updateDocSafe("users", userId, { balance: newBalance, updatedAt: new Date().toISOString() });
-
-      // Record History (Deposit by admin)
       await addDocSafe("deposits", {
         userId,
-        amount: Number(amount),
+        amount: numAmount,
         status: "approved",
         createdAt: new Date().toISOString(),
         verifiedAt: new Date().toISOString(),
@@ -2447,7 +2438,7 @@ export async function startServer() {
         reason: reason || "Manual correction"
       }, req.headers.authorization as string);
 
-      await creditReferralCommissionInTurso(userId, Number(amount), txId);
+      await creditReferralCommissionInTurso(userId, numAmount, txId);
 
       return res.json({ success: true, balance: newBalance });
     } catch (err: any) {
@@ -2457,31 +2448,54 @@ export async function startServer() {
 
   app.post("/api/admin/update-balance", async (req, res) => {
     try {
-      if (!isAuthorizedAdmin(req)) {
+      if (!(await isAuthorizedAdmin(req))) {
         console.warn(`[SECURITY] Blocked unauthorized balance update attempt from IP: ${req.ip}`);
         return res.status(403).json({ success: false, error: "Access Denied: Authenticated administrator access required." });
       }
       const { userId, id, balance } = req.body || {};
-      const targetId = userId || id;
+      const targetId = String(userId || id || "").trim();
       if (!targetId) return res.status(400).json({ success: false, error: "Missing userId" });
-      const numBal = Number(balance || 0);
-      await updateDocSafe("users", targetId, { balance: numBal, updatedAt: new Date().toISOString() });
-      if (serverCache.users.has(targetId)) {
-        const u = serverCache.users.get(targetId);
-        if (u) {
-          u.data = { ...(u.data || {}), balance: numBal };
-          u.time = Date.now();
-        }
+      const numBal = Number(balance);
+      if (!Number.isFinite(numBal) || numBal < 0 || numBal > 10000000) {
+        return res.status(400).json({ success: false, error: "Invalid balance value" });
       }
-      return res.json({ success: true, balance: numBal });
+      const fixedBal = Number(numBal.toFixed(2));
+      return await withUserWalletLockServer(targetId, async () => {
+        const nowIso = new Date().toISOString();
+        const tursoClient = getTursoClient();
+        if (tursoClient) {
+          await tursoClient.execute({
+            sql: `UPDATE smm_users SET balance = ?, updated_at = ? WHERE id = ?;`,
+            args: [fixedBal, nowIso, targetId]
+          }).catch(() => {});
+        }
+        await updateDocSafe("users", targetId, { balance: fixedBal, updatedAt: nowIso });
+        if (serverCache.users.has(targetId)) {
+          const u = serverCache.users.get(targetId);
+          if (u) {
+            u.data = { ...(u.data || {}), balance: fixedBal };
+            u.time = Date.now();
+          }
+        }
+        return res.json({ success: true, balance: fixedBal });
+      });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err.message });
     }
   });
 
   app.get("/api/user-orders/:userId", async (req, res) => {
-    const { userId } = req.params;
-    const qEmail = String(req.query.email || req.query.userEmail || "").trim().toLowerCase();
+    const authUser = await getAuthUser(req);
+    if (!authUser) {
+      return res.status(401).json({ success: false, error: "Authentication required." });
+    }
+    const reqUserId = String(req.params.userId || "").trim();
+    if (!authUser.isAdmin && reqUserId && reqUserId !== "undefined" && reqUserId !== "null" && reqUserId !== "placeholder" && reqUserId !== authUser.uid) {
+      return res.status(403).json({ success: false, error: "Forbidden: Cannot view another user's orders." });
+    }
+    const userId = authUser.isAdmin ? reqUserId : authUser.uid;
+    const rawQEmail = String(req.query.email || req.query.userEmail || "").trim().toLowerCase();
+    const qEmail = authUser.isAdmin ? rawQEmail : authUser.email;
     const limitCount = Math.min(Math.max(parseInt(req.query.limit as string) || 25, 1), 100);
     const offsetCount = Math.max(parseInt(req.query.offset as string) || 0, 0);
     
@@ -2669,8 +2683,17 @@ export async function startServer() {
   });
 
   app.get("/api/user-deposits/:userId", async (req, res) => {
-    const { userId } = req.params;
-    const qEmail = String(req.query.email || req.query.userEmail || "").trim().toLowerCase();
+    const authUser = await getAuthUser(req);
+    if (!authUser) {
+      return res.status(401).json({ success: false, error: "Authentication required." });
+    }
+    const reqUserId = String(req.params.userId || "").trim();
+    if (!authUser.isAdmin && reqUserId && reqUserId !== "undefined" && reqUserId !== "null" && reqUserId !== authUser.uid) {
+      return res.status(403).json({ success: false, error: "Forbidden: Cannot view another user's deposits." });
+    }
+    const userId = authUser.isAdmin ? reqUserId : authUser.uid;
+    const rawQEmail = String(req.query.email || req.query.userEmail || "").trim().toLowerCase();
+    const qEmail = authUser.isAdmin ? rawQEmail : authUser.email;
     const limitCount = Math.min(parseInt(req.query.limit as string) || 100, 200);
 
     if ((!userId || userId === "undefined" || userId === "null" || userId.trim() === "") && !qEmail) {
@@ -2806,91 +2829,167 @@ export async function startServer() {
   // Securely place a new order on custom domain server
   app.post("/api/orders", async (req, res) => {
     try {
-      const { userId, serviceId, quantity, ...extra } = req.body || {};
-      if (!userId || !serviceId || !quantity) {
-        return res.status(400).json({ error: "Missing required fields (userId, serviceId, quantity)" });
+      const authUser = await getAuthUser(req);
+      if (!authUser) {
+        return res.status(401).json({ error: "Authentication required to place orders." });
+      }
+      const { userId: reqUserId, serviceId, quantity, targetLink, link, notes, comments } = req.body || {};
+      const reqUid = String(reqUserId || authUser.uid).trim();
+      if (!authUser.isAdmin && reqUid !== authUser.uid) {
+        return res.status(403).json({ error: "Forbidden: Cannot place order for another user." });
+      }
+      const userId = authUser.isAdmin ? reqUid : authUser.uid;
+      const cleanQty = Math.floor(Number(quantity));
+      if (!userId || !serviceId || !Number.isFinite(cleanQty) || cleanQty <= 0 || cleanQty > 10000000) {
+        return res.status(400).json({ error: "Missing or invalid required fields (serviceId, quantity)" });
       }
 
-      // 1. Get Service Details
-      const serviceSnap = await getDocSafe("courses", serviceId, req.headers.authorization as string, true);
+      // 1. Get Service Details from authoritative DB
+      let serviceSnap = await getDocSafe("courses", String(serviceId), undefined, true);
+      if (!serviceSnap.exists) {
+        serviceSnap = await getDocSafe("services", String(serviceId), undefined, true);
+      }
       if (!serviceSnap.exists) {
         return res.status(404).json({ error: "Service not found: " + serviceId });
       }
-      const service = serviceSnap.data();
-
-      // 2. Calculate Charge
-      const pricePerThousand = Number(service.pricePerThousand || service.price || 0);
-      const charge = Number(((pricePerThousand / 1000) * quantity).toFixed(4));
-
-      // 3. Get User Balance
-      const userSnap = await getDocSafe("users", userId, req.headers.authorization as string, true);
-      if (!userSnap.exists) {
-        return res.status(404).json({ error: "User not found" });
-      }
-      const user = userSnap.data();
-
-      const balance = Number(user.balance || 0);
-      if (balance + 0.0001 < charge) {
-        return res.status(400).json({ error: "Insufficient balance. Please add funds." });
+      const service = serviceSnap.data() || {};
+      if (service.isActive === false) {
+        return res.status(400).json({ error: "Service is currently inactive." });
       }
 
-      // 4. Create Order
-      const orderId = "ord_" + Date.now();
-      const now = new Date().toISOString();
-      const newOrder = {
-        id: orderId,
-        userId,
-        userEmail: user.email || user.userEmail || "",
-        serviceId,
-        serviceName: service.name || service.title || "N/A",
-        quantity,
-        charge,
-        status: "Pending",
-        createdAt: now,
-        updatedAt: now,
-        ...extra
-      };
+      const isCombo = Boolean(service.isCombo) || (Array.isArray(service.comboItems) && service.comboItems.length > 0);
+      const isFixedPackage = Boolean(service.isFixedPackage);
+      const minQty = Math.max(1, Number(service.minQuantity ?? service.min ?? 1));
+      const maxQty = Math.max(minQty, Number(service.maxQuantity ?? service.max ?? 10000000));
+      if (!isCombo && !isFixedPackage && (cleanQty < minQty || cleanQty > maxQty)) {
+        return res.status(400).json({ error: `Quantity must be between ${minQty} and ${maxQty}.` });
+      }
 
-      // 5. Update Balance and Save Order
-      const newBalance = Number((balance - charge).toFixed(2));
-      
-      await Promise.all([
-        setDocSafe("orders", orderId, newOrder, req.headers.authorization as string),
-        setDocSafe("users", userId, { ...user, balance: newBalance, updatedAt: now }, req.headers.authorization as string)
-      ]);
+      // 2. Compute authoritative charge strictly from database pricing
+      let charge = 0;
+      if (isCombo || isFixedPackage) {
+        charge = Number(service.price ?? service.totalPrice ?? service.rate ?? 0);
+      } else {
+        const ratePerThousand = Number(service.pricePerThousand ?? service.rate ?? service.price ?? 0);
+        charge = Number(((ratePerThousand / 1000) * cleanQty).toFixed(4));
+      }
+      if (!Number.isFinite(charge) || charge <= 0) {
+        return res.status(400).json({ error: "Invalid server-side pricing configuration for service." });
+      }
 
-      // 6. Update Memory Cache
-      addOrderToMemory(orderId, newOrder);
+      return await withUserOrderLock(userId, async () => {
+        return await withUserWalletLockServer(userId, async () => {
+          const tursoClient = getTursoClient();
+          let user = (await getTursoDoc("users", userId)) || (await getDocSafe("users", userId, undefined, true)).data();
+          if (!user) {
+            return res.status(404).json({ error: "User not found" });
+          }
+          if (user.isBlocked === true || user.blocked === true) {
+            return res.status(403).json({ error: "Your account is suspended." });
+          }
 
-      res.status(200).json({ success: true, orderId, charge, newBalance });
+          const now = new Date().toISOString();
+          let newBalance = 0;
+          let deductedInSql = false;
+
+          if (tursoClient) {
+            const upd = await tursoClient.execute({
+              sql: `UPDATE smm_users SET balance = ROUND(balance - ?, 2), updated_at = ? WHERE id = ? AND COALESCE(balance, 0) + 0.0001 >= ?;`,
+              args: [charge, now, userId, charge]
+            }).catch(() => null);
+            if (upd && upd.rowsAffected > 0) {
+              deductedInSql = true;
+              const sel = await tursoClient.execute({ sql: `SELECT balance FROM smm_users WHERE id = ? LIMIT 1;`, args: [userId] });
+              newBalance = Number(sel.rows[0]?.balance ?? 0);
+            } else {
+              const curRow = await tursoClient.execute({ sql: `SELECT balance FROM smm_users WHERE id = ? LIMIT 1;`, args: [userId] }).catch(() => null);
+              if (curRow && curRow.rows.length > 0) {
+                return res.status(400).json({ error: "Insufficient balance. Please add funds." });
+              }
+            }
+          }
+
+          if (!deductedInSql) {
+            const balance = Number(user.balance ?? user.walletBalance ?? 0);
+            if (balance + 0.0001 < charge) {
+              return res.status(400).json({ error: "Insufficient balance. Please add funds." });
+            }
+            newBalance = Math.max(0, Number((balance - charge).toFixed(2)));
+          }
+
+          const orderId = "ord_" + Date.now() + "_" + Math.random().toString(36).substring(2, 6);
+          const cleanLink = String(targetLink || link || "").trim().slice(0, 1000);
+          const newOrder = {
+            id: orderId,
+            userId,
+            userEmail: authUser.email || user.email || user.userEmail || "",
+            serviceId: String(serviceId),
+            courseId: String(serviceId),
+            serviceName: service.name || service.title || "N/A",
+            title: service.title || service.name || "N/A",
+            quantity: cleanQty,
+            targetLink: cleanLink,
+            notes: notes ? String(notes).slice(0, 500) : undefined,
+            comments: comments ? String(comments).slice(0, 2000) : undefined,
+            charge,
+            totalPrice: charge,
+            status: "Pending",
+            balanceAlreadyDeducted: true,
+            newBalance,
+            createdAt: now,
+            updatedAt: now
+          };
+
+          const updatedUser = { ...user, id: userId, uid: userId, balance: newBalance, updatedAt: now };
+          if (tursoClient) {
+            await tursoClient.execute({
+              sql: `UPDATE smm_users SET data = ?, updated_at = ? WHERE id = ?;`,
+              args: [JSON.stringify(updatedUser), now, userId]
+            }).catch(() => {});
+          }
+          await Promise.all([
+            setDocSafe("orders", orderId, newOrder),
+            setTursoDoc("users", userId, updatedUser).catch(() => {}),
+            setDocSafe("users", userId, { ...updatedUser })
+          ]);
+          addOrderToMemory(orderId, newOrder);
+
+          return res.status(200).json({ success: true, orderId, charge, newBalance });
+        });
+      });
     } catch (err: any) {
       console.error("[API-ORDER] Failed to place order:", err.message);
-      res.status(500).json({ error: "Server error occurred while placing order: " + err.message });
+      return res.status(500).json({ error: "Server error occurred while placing order." });
     }
   });
 
   // Securely delete an order belonging to the requesting user to clear fake/failed orders from their dashboard
   app.post("/api/orders/delete", async (req, res) => {
-    const { orderId, userId } = req.body;
-    if (!orderId || !userId) {
-      return res.status(400).json({ error: "Missing orderId or userId" });
+    const authUser = await getAuthUser(req);
+    if (!authUser) {
+      return res.status(401).json({ error: "Authentication required." });
+    }
+    const { orderId, userId: reqUid } = req.body || {};
+    if (!orderId) {
+      return res.status(400).json({ error: "Missing orderId" });
+    }
+    const callerUid = String(reqUid || authUser.uid).trim();
+    if (!authUser.isAdmin && callerUid !== authUser.uid) {
+      return res.status(403).json({ error: "Unauthorized user mismatch" });
     }
     
     try {
-      console.log(`[API-DELETE-ORDER] Request to delete order: ${orderId} by user: ${userId}`);
-      
       // 1. Fetch order to verify ownership
-      const orderSnap = await getDocSafe("orders", orderId);
+      const orderSnap = await getDocSafe("orders", String(orderId));
       if (!orderSnap.exists) {
         return res.status(404).json({ error: "Order not found" });
       }
       
       const orderData = orderSnap.data();
-      const orderUserId = orderData?.userId || orderData?.user_id;
+      const orderUserId = String(orderData?.userId || orderData?.user_id || "").trim();
       
-      // Verify that this order belongs to the requesting user to prevent unauthorized deletions
-      if (orderUserId !== userId) {
-        console.warn(`[API-DELETE-ORDER] Unauthorized delete attempt for order ${orderId} by user ${userId} (actual owner is ${orderUserId})`);
+      // Verify that this order belongs to the verified requesting user or admin
+      if (!authUser.isAdmin && orderUserId !== authUser.uid) {
         return res.status(403).json({ error: "Unauthorized to delete this order" });
       }
       
@@ -2913,6 +3012,9 @@ export async function startServer() {
   });
 
   app.get("/api/admin/all-orders", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const limitNum = Math.min(parseInt(String(req.query.limit || "50"), 10) || 50, 200);
       const isForce = req.query.force === "true";
@@ -3003,6 +3105,9 @@ export async function startServer() {
   });
 
   app.all("/api/admin/user-orders", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     const targetUid = String(req.query?.userId || req.body?.userId || "").trim();
     const targetEmail = String(req.query?.email || req.body?.email || "").trim().toLowerCase();
 
@@ -3164,6 +3269,9 @@ export async function startServer() {
   });
 
   app.post("/api/admin/search-user", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     const query = String(req.body.query || req.body.email || "").trim();
     
     try {
@@ -3426,6 +3534,9 @@ export async function startServer() {
   });
 
   app.post("/api/admin/block-user", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const { userId, isBlocked } = req.body || {};
       if (!userId) return res.status(400).json({ success: false, error: "Missing userId" });
@@ -3456,7 +3567,7 @@ export async function startServer() {
 
   app.get("/api/admin/seo-signups", async (req, res) => {
     try {
-      if (!isAuthorizedAdmin(req)) {
+      if (!(await isAuthorizedAdmin(req))) {
         return res.status(403).json({ success: false, error: "Access Denied" });
       }
       const client = getTursoClient();
@@ -3494,6 +3605,9 @@ export async function startServer() {
   });
 
   app.get("/api/admin/all-deposits", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const limitCount = Math.min(Number(req.query.limit) || 100, 100);
       const forceRefresh = req.query.force === "true";
@@ -3582,8 +3696,18 @@ export async function startServer() {
   // User Deposit History Endpoint
   app.get("/api/user/deposits", async (req, res) => {
     try {
-      const targetUid = String(req.query.userId || (req as any).user?.uid || "").trim();
-      const targetEmail = String(req.query.email || (req as any).user?.email || "").trim().toLowerCase();
+      const authUser = await getAuthUser(req);
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
+      }
+      const reqUid = String(req.query.userId || "").trim();
+      if (!authUser.isAdmin && reqUid && reqUid !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Forbidden: Cannot view another user's deposits." });
+      }
+      const targetUid = authUser.isAdmin ? (reqUid || authUser.uid) : authUser.uid;
+      const targetEmail = authUser.isAdmin
+        ? String(req.query.email || authUser.email || "").trim().toLowerCase()
+        : authUser.email;
 
       if (!targetUid && !targetEmail) {
         return res.status(400).json({ success: false, error: "User ID or email is required" });
@@ -3676,7 +3800,10 @@ export async function startServer() {
   // ==========================================
 
   // 1. Get Telegram Bot Config & Status
-  app.get(["/api/admin/telegram-config", "/api/telegram-config"], (req, res) => {
+  app.get(["/api/admin/telegram-config", "/api/telegram-config"], async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const status = getTelegramStatus();
       return res.json({ success: true, ...status });
@@ -3688,6 +3815,9 @@ export async function startServer() {
 
   // 2. Save Telegram Bot Config & Start/Stop Polling
   app.post(["/api/admin/telegram-config", "/api/telegram-config"], async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const { botToken, chatId, upiId, payeeName, action } = req.body || {};
 
@@ -3776,11 +3906,13 @@ export async function startServer() {
 
   // 2b. Explicit Clear Webhook Endpoint (Fixes 409 Conflict)
   app.post(["/api/admin/clear-webhook", "/api/telegram-clear-webhook"], async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const { token } = req.body || {};
       const clearRes = await clearTelegramWebhook(token);
       if (clearRes.success) {
-        // Also restart polling if it was supposed to be running
         const startRes = await startTelegramPolling();
         return res.json({
           success: true,
@@ -3798,7 +3930,19 @@ export async function startServer() {
   // 2c. Telegram Webhook Receiver (Push updates straight to database)
   app.post(["/api/telegram-webhook", "/api/admin/telegram-webhook"], async (req, res) => {
     try {
-      const token = getTelegramConfig().botToken;
+      const cfg = getTelegramConfig();
+      const expectedWebhookSecret = String(process.env.TELEGRAM_WEBHOOK_SECRET || cfg.webhookSecret || "").trim();
+      const gotWebhookSecret = String(req.headers["x-telegram-bot-api-secret-token"] || "").trim();
+      if (!expectedWebhookSecret || !safeTimingEqual(gotWebhookSecret, expectedWebhookSecret)) {
+        return res.status(403).json({ ok: false, error: "Forbidden: Invalid webhook secret token" });
+      }
+      const msgObj = req.body?.message || req.body?.channel_post || req.body?.edited_message || req.body?.business_message;
+      const incomingChatId = normalizeChatId(msgObj?.chat?.id);
+      const allowedChatId = normalizeChatId(process.env.TELEGRAM_AUTHORIZED_CHAT_ID || cfg.chatId || "");
+      if (allowedChatId && incomingChatId && incomingChatId !== allowedChatId) {
+        return res.json({ ok: true, ignored: "unauthorized_chat" });
+      }
+      const token = cfg.botToken;
       const result = await processTelegramUpdate(req.body, token);
 
       // If an alert was captured, check if any user was waiting in pending_user_utrs
@@ -3843,11 +3987,31 @@ export async function startServer() {
   });
 
   // 2b. Direct Android SMS Forwarder Webhook (Automated Phone-to-Website Ingest)
-  // Supports all major Android SMS Forwarder apps (Lanrens, feliphegomez, MacroDroid, Tasker, etc.)
   app.all(["/api/sms-forwarder", "/api/sms-webhook", "/api/forwarder"], async (req, res) => {
     try {
       const b = req.body || {};
       const q = req.query || {};
+
+      // Fail-closed secret or admin authentication check
+      const settingsSnap = await getDocSafe("settings", "payment");
+      const paymentSettings = settingsSnap?.exists ? (settingsSnap.data() || {}) : (serverCache.settings?.data || {});
+      const expectedSmsSecret = String(process.env.SMS_WEBHOOK_SECRET || paymentSettings.smsForwarderSecret || "").trim();
+      const expectedAdminSecret = String(process.env.ADMIN_API_SECRET || "").trim();
+      const suppliedSecret = String(
+        req.headers["x-sms-secret"] ||
+        req.headers["x-webhook-secret"] ||
+        req.headers["x-secret-key"] ||
+        b?.secret ||
+        q?.secret ||
+        ""
+      ).trim();
+      const isSecretValid =
+        (expectedSmsSecret && safeTimingEqual(suppliedSecret, expectedSmsSecret)) ||
+        (expectedAdminSecret && safeTimingEqual(suppliedSecret, expectedAdminSecret));
+      const isAdminCaller = await isAuthorizedAdmin(req);
+      if (!isSecretValid && !isAdminCaller) {
+        return res.status(401).json({ success: false, error: "Unauthorized: Invalid or missing SMS webhook secret" });
+      }
 
       // Flexible extraction across various SMS Forwarder app schemas
       let rawText = "";
@@ -3995,7 +4159,10 @@ export async function startServer() {
   });
 
   // Get raw SMS Forwarder logs for Admin
-  app.get(["/api/admin/sms-forwarder-logs", "/api/sms-forwarder-logs"], (req, res) => {
+  app.get(["/api/admin/sms-forwarder-logs", "/api/sms-forwarder-logs"], async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       return res.json({
         success: true,
@@ -4007,11 +4174,21 @@ export async function startServer() {
   });
 
   // 2c. Telegram sendMessage Interceptor Proxy
-  // Allows SMS Forwarder apps to keep using Telegram format while our website captures the SMS and passes it to Telegram!
   app.post(["/bot:token/sendMessage", "/api/bot:token/sendMessage"], async (req, res) => {
     try {
-      const token = req.params.token;
+      const token = String(req.params.token || "").trim();
+      const cfg = getTelegramConfig();
+      const configuredToken = String(cfg.botToken || "").trim();
+      const tokenMatches = configuredToken && safeTimingEqual(token, configuredToken);
+      const isAdminCaller = await isAuthorizedAdmin(req);
+      if (!tokenMatches && !isAdminCaller) {
+        return res.status(403).json({ ok: false, error: "Forbidden: Invalid bot token" });
+      }
       const { text, chat_id } = req.body || {};
+      const allowedChat = normalizeChatId(process.env.TELEGRAM_AUTHORIZED_CHAT_ID || cfg.chatId || "");
+      if (allowedChat && chat_id !== undefined && normalizeChatId(chat_id) !== allowedChat) {
+        return res.status(403).json({ ok: false, error: "Forbidden: Unauthorized chat_id" });
+      }
 
       console.log(`[TELEGRAM-PROXY-SENDMESSAGE] Intercepted sendMessage for chat ${chat_id}: ${String(text || "").slice(0, 80)}...`);
 
@@ -4019,7 +4196,7 @@ export async function startServer() {
         const parsed = parseBankSmsFromService(text);
         if (parsed.isValid && parsed.utr && parsed.amount > 0) {
           console.log(`[TELEGRAM-PROXY-CAPTURE] Detected UTR ${parsed.utr}, Amount ₹${parsed.amount}`);
-          const addRes = addBankAlert({
+          await addBankAlert({
             utr: parsed.utr,
             amount: parsed.amount,
             senderBank: parsed.bank,
@@ -4071,17 +4248,28 @@ export async function startServer() {
   // 1. Create Dynamic Payment Intent (Zero-Collision Amount & Unique Order Ref)
   app.post("/api/payments/create-intent", async (req, res) => {
     try {
-      const { amount, userId, userEmail } = req.body || {};
+      const authUser = await getAuthUser(req);
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
+      }
+      const { amount, userId: reqUserId, userEmail } = req.body || {};
       const numAmount = Number(amount);
-      if (!numAmount || isNaN(numAmount) || numAmount < 1) {
+      if (!Number.isFinite(numAmount) || numAmount < 1 || numAmount > 1000000) {
         return res.status(400).json({ success: false, error: "Minimum deposit amount is ₹1." });
       }
-      if (!userId) {
-        return res.status(400).json({ success: false, error: "User ID is required." });
+      const requestedUid = String(reqUserId || authUser.uid).trim();
+      if (!authUser.isAdmin && requestedUid !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Forbidden: Cannot create payment intent for another user." });
+      }
+      const userId = authUser.isAdmin ? requestedUid : authUser.uid;
+      const safeEmail = authUser.isAdmin ? String(userEmail || authUser.email || "") : authUser.email;
+
+      const uDoc = (await getTursoDoc("users", userId)) || (await getDocSafe("users", userId).catch(() => null))?.data();
+      if (uDoc?.isBlocked === true || uDoc?.blocked === true) {
+        return res.status(403).json({ success: false, error: "Account is suspended." });
       }
 
       const cfg = getTelegramConfig();
-      // Read active UPI ID: prioritize admin's saved UPI ID
       const upiId = (
         (cfg.upiId && cfg.upiId !== "paytmqr281005050101111956557626@paytm" ? cfg.upiId : "") ||
         (serverCache.settings?.data?.upiId && serverCache.settings.data.upiId !== "paytmqr281005050101111956557626@paytm" ? serverCache.settings.data.upiId : "") ||
@@ -4093,8 +4281,8 @@ export async function startServer() {
 
       const result = createPaymentIntent({
         baseAmount: numAmount,
-        userId: String(userId),
-        userEmail: userEmail ? String(userEmail) : "",
+        userId,
+        userEmail: safeEmail,
         upiId,
         payeeName
       });
@@ -4123,10 +4311,13 @@ export async function startServer() {
   // 2. Check Intent Status (Polled by Frontend)
   app.get("/api/payments/check-intent/:intentId", async (req, res) => {
     try {
+      const authUser = await getAuthUser(req);
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
+      }
       const { intentId } = req.params;
       let intent = getPaymentIntent(intentId);
       if (!intent) {
-        // Fallback: try single doc read in case server restarted
         try {
           const doc = await getDocSafe("payment_intents", intentId);
           if (doc && (typeof (doc as any).exists === "function" ? (doc as any).exists() : Boolean((doc as any).exists))) {
@@ -4137,8 +4328,10 @@ export async function startServer() {
       if (!intent) {
         return res.status(404).json({ success: false, error: "Payment intent not found or expired." });
       }
+      if (!authUser.isAdmin && String(intent.userId || "").trim() !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Forbidden: Cannot inspect another user's payment intent." });
+      }
 
-      // Proactively reconcile in-memory alerts if not yet completed (0 Firestore reads)
       if (intent.status !== "completed") {
         await reconcilePendingIntentsWithAlerts();
         intent = getPaymentIntent(intentId) || intent;
@@ -4175,7 +4368,10 @@ export async function startServer() {
   });
 
   // 2b. Admin Payment Intents Dashboard (List all 12-digit QR requests - 0 Firestore reads)
-  app.get("/api/admin/payment-intents", (req, res) => {
+  app.get("/api/admin/payment-intents", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const allIntents = getAllPaymentIntents();
       const now = Date.now();
@@ -4206,9 +4402,9 @@ export async function startServer() {
   // 2c. Admin Manual 1-Click Approve Intent
   app.post("/api/admin/payment-intents/approve", async (req, res) => {
     try {
-      if (!isAuthorizedAdmin(req)) {
+      if (!(await isAuthorizedAdmin(req))) {
         console.warn(`[SECURITY] Blocked unauthorized payment intent approval from IP: ${req.ip}`);
-        return res.status(403).json({ success: false, error: "Access Denied: Administrator secret and email required." });
+        return res.status(403).json({ success: false, error: "Access Denied: Administrator authentication required." });
       }
       const { intentId, customUtr } = req.body || {};
       if (!intentId) {
@@ -4293,7 +4489,10 @@ export async function startServer() {
   });
 
   // 3. Admin UPI Gateway Configuration (Get Config)
-  app.get("/api/admin/upi-gateway-config", (req, res) => {
+  app.get("/api/admin/upi-gateway-config", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const cfg = getTelegramConfig();
       const status = getTelegramStatus();
@@ -4329,6 +4528,9 @@ export async function startServer() {
 
   // 4. Admin UPI Gateway Configuration (Save / Update / Start / Stop / Test Ping)
   app.post("/api/admin/upi-gateway-config", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const { upiId, payeeName, botToken, chatId, instantQrEnabled, manualQrEnabled, action } = req.body || {};
       const updates: any = {};
@@ -4419,7 +4621,10 @@ export async function startServer() {
   });
 
   // 3. Get Received Bank Alerts (Filterable & Searchable)
-  app.get(["/api/admin/bank-alerts", "/api/bank-alerts"], (req, res) => {
+  app.get(["/api/admin/bank-alerts", "/api/bank-alerts"], async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const alerts = getBankAlerts();
       const filter = String(req.query.filter || "all"); // all, unused, used
@@ -4456,6 +4661,9 @@ export async function startServer() {
 
   // 4. Simulate Test Bank SMS (For instant zero-cost testing)
   app.post(["/api/admin/simulate-sms", "/api/simulate-sms"], async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const { amount, utr, bank, text } = req.body || {};
       const sim = await simulateBankSms({
@@ -4477,6 +4685,9 @@ export async function startServer() {
 
   // 4b. Parse & Ingest Real Bank SMS directly (Live Test & Ingest)
   app.post(["/api/admin/parse-and-add-sms", "/api/parse-and-add-sms"], async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const { text, sender } = req.body || {};
       if (!text || typeof text !== "string") {
@@ -4553,19 +4764,33 @@ export async function startServer() {
 
   // 5. User-Facing UTR Verification & Instant Add Funds
   app.post(["/api/wallet/verify-utr", "/api/verify-utr"], async (req, res) => {
-    const { userId, utr, amount, userEmail } = req.body || {};
+    const authUser = await getAuthUser(req);
+    if (!authUser) {
+      return res.status(401).json({ success: false, error: "Authentication required." });
+    }
+    const { userId: reqUserId, utr, amount, userEmail: reqEmail } = req.body || {};
+    const requestedUid = String(reqUserId || authUser.uid).trim();
+    if (!authUser.isAdmin && requestedUid !== authUser.uid) {
+      return res.status(403).json({ success: false, error: "Forbidden: Cannot verify deposit for another user." });
+    }
+    const userId = authUser.isAdmin ? requestedUid : authUser.uid;
+    const userEmail = authUser.isAdmin ? String(reqEmail || authUser.email || "") : authUser.email;
     const cleanUtr = String(utr || "").replace(/\D/g, "").trim();
     const numAmount = Number(amount || 0);
 
-    if (!userId) {
-      return res.status(400).json({ success: false, error: "User ID is required." });
+    const uDocCheck = (await getTursoDoc("users", userId)) || (await getDocSafe("users", userId).catch(() => null))?.data();
+    if (uDocCheck?.isBlocked === true || uDocCheck?.blocked === true) {
+      return res.status(403).json({ success: false, error: "Account is suspended." });
     }
     if (cleanUtr.length !== 12) {
       return res.status(400).json({ success: false, error: "Please enter a valid 12-digit UTR / UPI reference number." });
     }
+    if (amount !== undefined && (!Number.isFinite(numAmount) || numAmount < 0 || numAmount > 1000000)) {
+      return res.status(400).json({ success: false, error: "Invalid deposit amount." });
+    }
 
     // 0. Strict Anti-Duplicate Check
-    if (isUtrAlreadyClaimed(cleanUtr)) {
+    if (isUtrAlreadyClaimed(cleanUtr) || (await isPaymentClaimedInTurso(cleanUtr))) {
       return res.status(400).json({ 
         success: false, 
         error: "This UTR number has already been verified and credited to balance. Duplicate submissions are not allowed." 
@@ -4588,7 +4813,6 @@ export async function startServer() {
       } catch (fErr) {}
     }
 
-    // Check concurrency lock: Is this exact UTR being verified right this millisecond?
     if (globalUtrLocks.has(cleanUtr)) {
       return res.status(429).json({
         success: false,
@@ -4596,27 +4820,30 @@ export async function startServer() {
       });
     }
 
-    // Acquire lock
     globalUtrLocks.add(cleanUtr);
 
     try {
-      // 0. Turso SQL Permanent Atomic Lock:
-      const atomicClaim = await tryClaimPaymentInTurso(
-        [cleanUtr],
-        { utr: cleanUtr, userId, amount: numAmount, method: "verify-utr" }
-      );
-
-      if (!atomicClaim.claimed) {
-        console.log(`[VERIFY-UTR-BLOCKED] UTR ${cleanUtr} was already claimed/processed.`);
-        return res.status(400).json({ success: false, error: "This transaction has already been verified and credited." });
-      }
-      // 1. Check local disk bank_alerts.json FIRST (0 Firestore Reads!)
+      // 1. Check local disk bank_alerts.json FIRST BEFORE locking Turso permanently
       const claimRes = verifyAndClaimAlert(cleanUtr, numAmount > 0 ? numAmount : undefined, userId, userEmail);
       if (claimRes.success && claimRes.alert) {
-        const creditedAmount = claimRes.alert.amount;
+        const creditedAmount = Number(claimRes.alert.amount || 0);
+        if (!Number.isFinite(creditedAmount) || creditedAmount <= 0) {
+          return res.status(400).json({ success: false, error: "Invalid verified alert amount." });
+        }
+        if (numAmount > 0 && creditedAmount + 1 < numAmount) {
+          return res.status(400).json({ success: false, error: `Amount mismatch: Received ₹${creditedAmount}, requested ₹${numAmount}.` });
+        }
 
-        // Credit wallet in memory & disk cache, perform 1 single write to user doc
-        const adjusted = await adjustUserBalanceSafe(userId, creditedAmount, req.headers.authorization as string);
+        // Atomic Turso lock ONLY after alert confirms match
+        const atomicClaim = await tryClaimPaymentInTurso(
+          [cleanUtr],
+          { utr: cleanUtr, userId, amount: creditedAmount, method: "verify-utr" }
+        );
+        if (!atomicClaim.claimed) {
+          return res.status(400).json({ success: false, error: "This transaction has already been verified and credited." });
+        }
+
+        const adjusted = await adjustUserBalanceSafe(userId, creditedAmount);
         if (!adjusted) {
           return res.status(500).json({ success: false, error: "Payment verified, but failed to credit wallet balance. Please contact admin." });
         }
@@ -4715,29 +4942,29 @@ export async function startServer() {
   });
 
   app.post("/api/admin/process-deposit", async (req, res) => {
-    const { depositId, action, adminEmail, deposit: clientDeposit } = req.body;
-    if (!isAuthorizedAdmin(req)) {
+    const { depositId, action, adminEmail } = req.body || {};
+    if (!(await isAuthorizedAdmin(req))) {
       console.warn(`[SECURITY] Blocked unauthorized deposit process attempt from IP: ${req.ip}`);
-      return res.status(403).json({ success: false, error: "Access Denied: Administrator secret and email required." });
+      return res.status(403).json({ success: false, error: "Access Denied: Administrator authentication required." });
     }
-    if (!depositId || !action) {
-      return res.status(400).json({ error: "Missing depositId or action" });
+    if (!depositId || !["approved", "cancelled"].includes(action)) {
+      return res.status(400).json({ error: "Missing or invalid depositId or action" });
     }
 
     try {
       console.log(`[DEPOSIT-ACTION] Processing deposit ${depositId} with action ${action} by ${adminEmail}`);
       
-      let depData = clientDeposit;
-      if (!depData || !depData.userId || !depData.amount) {
-        // Fallback: 1 single read if client didn't supply deposit details
-        const depSnap = await getDocSafe("deposits", depositId, req.headers.authorization as string, true);
-        if (!depSnap.exists) {
-          return res.status(404).json({ error: "Deposit not found" });
-        }
-        depData = depSnap.data();
+      // Always fetch authoritative deposit record from database (never trust client-supplied deposit object)
+      let depData = await getTursoDoc("deposits", String(depositId));
+      if (!depData) {
+        const depSnap = await getDocSafe("deposits", String(depositId), undefined, true);
+        if (depSnap.exists) depData = depSnap.data();
+      }
+      if (!depData) {
+        return res.status(404).json({ error: "Deposit not found" });
       }
 
-      const currentStatus = (depData.status || "").toLowerCase();
+      const currentStatus = String(depData.status || "").toLowerCase();
       if (currentStatus === "approved" && action === "approved") {
         return res.json({ success: true, message: "Deposit is already approved", deposit: depData });
       }
@@ -4752,12 +4979,23 @@ export async function startServer() {
         if (!userId) {
           return res.status(400).json({ error: "Deposit is missing userId" });
         }
-        if (isNaN(amount) || amount <= 0) {
+        if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) {
           return res.status(400).json({ error: "Invalid deposit amount" });
         }
 
-        // Adjust user balance safely (0 reads, 1 write)
-        const balanceAdjusted = await adjustUserBalanceSafe(userId, amount, req.headers.authorization as string);
+        const claimKeys = [String(depositId), ...(depData.utr ? [String(depData.utr).replace(/\D/g, "").trim()] : [])].filter(Boolean);
+        const atomicClaim = await tryClaimPaymentInTurso(claimKeys, {
+          depositId,
+          utr: depData.utr || depositId,
+          userId,
+          amount,
+          method: "admin-process-deposit"
+        });
+        if (!atomicClaim.claimed) {
+          return res.status(400).json({ error: "Deposit has already been processed/credited." });
+        }
+
+        const balanceAdjusted = await adjustUserBalanceSafe(userId, amount);
         if (!balanceAdjusted) {
           return res.status(500).json({ error: "Failed to update user wallet balance" });
         }
@@ -4817,9 +5055,22 @@ export async function startServer() {
   // Referral & Withdrawal Endpoints
   app.post("/api/referral/register", async (req, res) => {
     try {
-      const { userId, referrerId } = req.body || {};
+      const authUser = await getAuthUser(req);
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
+      }
+      const { userId: reqUserId, referrerId } = req.body || {};
+      const requestedUid = String(reqUserId || authUser.uid).trim();
+      if (!authUser.isAdmin && requestedUid !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Forbidden: Cannot register referral for another user." });
+      }
+      const userId = authUser.isAdmin ? requestedUid : authUser.uid;
       if (!userId || !referrerId || userId === referrerId) {
         return res.status(400).json({ success: false, error: "Invalid referral parameters" });
+      }
+      const refExists = await getTursoDoc("users", String(referrerId)) || (await getDocSafe("users", String(referrerId)).catch(() => null))?.data();
+      if (!refExists) {
+        return res.status(404).json({ success: false, error: "Referrer not found" });
       }
       const tursoClient = getTursoClient();
       if (tursoClient) {
@@ -4840,7 +5091,7 @@ export async function startServer() {
       await setDocSafe("users", userId, updatedUser).catch(() => {});
       serverCache.users.set(userId, { data: updatedUser, time: Date.now() });
 
-      const refDoc = await getTursoDoc("users", referrerId) || serverCache.users.get(referrerId)?.data || (await getDocSafe("users", referrerId).catch(() => null))?.data();
+      const refDoc = refExists;
       if (refDoc) {
         const updatedRef = {
           ...refDoc,
@@ -4869,36 +5120,59 @@ export async function startServer() {
 
   app.post("/api/referral/transfer", async (req, res) => {
     try {
-      const { userId } = req.body || {};
+      const authUser = await getAuthUser(req);
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
+      }
+      const { userId: reqUserId } = req.body || {};
+      const requestedUid = String(reqUserId || authUser.uid).trim();
+      if (!authUser.isAdmin && requestedUid !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Forbidden: Cannot transfer another user's referral balance." });
+      }
+      const userId = authUser.isAdmin ? requestedUid : authUser.uid;
       if (!userId) return res.status(400).json({ success: false, error: "Missing userId" });
-      const uDoc = await getTursoDoc("users", userId) || serverCache.users.get(userId)?.data || (await getDocSafe("users", userId).catch(() => null))?.data();
-      if (!uDoc) return res.status(404).json({ success: false, error: "User not found" });
-      const refBal = Number(uDoc.referralBalance || 0);
-      if (refBal <= 0) {
-        return res.status(400).json({ success: false, error: "No referral balance available to transfer" });
-      }
-      const newBal = Number((Number(uDoc.balance ?? uDoc.walletBalance ?? 0) + refBal).toFixed(2));
-      const updatedUser = {
-        ...uDoc,
-        id: userId,
-        uid: userId,
-        balance: newBal,
-        referralBalance: 0,
-        updatedAt: new Date().toISOString()
-      };
-      const tursoClient = getTursoClient();
-      if (tursoClient) {
-        await tursoClient.execute({
-          sql: `INSERT INTO smm_users (id, email, role, balance, data, updated_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                ON CONFLICT(id) DO UPDATE SET balance = excluded.balance, data = excluded.data, updated_at = CURRENT_TIMESTAMP;`,
-          args: [userId, updatedUser.email || "", updatedUser.role || "student", newBal, JSON.stringify(updatedUser)]
-        }).catch(() => {});
-      }
-      await setTursoDoc("users", userId, updatedUser).catch(() => {});
-      await setDocSafe("users", userId, updatedUser).catch(() => {});
-      serverCache.users.set(userId, { data: updatedUser, time: Date.now() });
-      savePersistentCache();
-      return res.json({ success: true, balance: newBal, referralBalance: 0, transferredAmount: refBal });
+
+      return await withUserWalletLockServer(userId, async () => {
+        const uDoc = await getTursoDoc("users", userId) || serverCache.users.get(userId)?.data || (await getDocSafe("users", userId).catch(() => null))?.data();
+        if (!uDoc) return res.status(404).json({ success: false, error: "User not found" });
+        const refBal = Number(uDoc.referralBalance || 0);
+        if (!Number.isFinite(refBal) || refBal <= 0) {
+          return res.status(400).json({ success: false, error: "No referral balance available to transfer" });
+        }
+        const nowIso = new Date().toISOString();
+        const tursoClient = getTursoClient();
+        let newBal = Number((Number(uDoc.balance ?? uDoc.walletBalance ?? 0) + refBal).toFixed(2));
+        if (tursoClient) {
+          const sqlRes = await tursoClient.execute({
+            sql: `UPDATE smm_users SET balance = ROUND(COALESCE(balance, 0) + ?, 2), updated_at = ? WHERE id = ?;`,
+            args: [refBal, nowIso, userId]
+          }).catch(() => null);
+          if (sqlRes && sqlRes.rowsAffected > 0) {
+            const sel = await tursoClient.execute({ sql: `SELECT balance FROM smm_users WHERE id = ? LIMIT 1;`, args: [userId] });
+            if (sel.rows.length > 0) newBal = Number(sel.rows[0].balance ?? newBal);
+          }
+        }
+        const updatedUser = {
+          ...uDoc,
+          id: userId,
+          uid: userId,
+          balance: newBal,
+          referralBalance: 0,
+          updatedAt: nowIso
+        };
+        if (tursoClient) {
+          await tursoClient.execute({
+            sql: `INSERT INTO smm_users (id, email, role, balance, data, updated_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                  ON CONFLICT(id) DO UPDATE SET balance = excluded.balance, data = excluded.data, updated_at = CURRENT_TIMESTAMP;`,
+            args: [userId, updatedUser.email || "", updatedUser.role || "student", newBal, JSON.stringify(updatedUser)]
+          }).catch(() => {});
+        }
+        await setTursoDoc("users", userId, updatedUser).catch(() => {});
+        await setDocSafe("users", userId, updatedUser).catch(() => {});
+        serverCache.users.set(userId, { data: updatedUser, time: Date.now() });
+        savePersistentCache();
+        return res.json({ success: true, balance: newBal, referralBalance: 0, transferredAmount: refBal });
+      });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err.message });
     }
@@ -4906,65 +5180,79 @@ export async function startServer() {
 
   app.post("/api/referral/withdraw", async (req, res) => {
     try {
-      const { userId, userEmail, amount, upiTarget } = req.body || {};
+      const authUser = await getAuthUser(req);
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
+      }
+      const { userId: reqUserId, userEmail: reqEmail, amount, upiTarget } = req.body || {};
+      const requestedUid = String(reqUserId || authUser.uid).trim();
+      if (!authUser.isAdmin && requestedUid !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Forbidden: Cannot withdraw from another user's balance." });
+      }
+      const userId = authUser.isAdmin ? requestedUid : authUser.uid;
+      const userEmail = authUser.isAdmin ? String(reqEmail || authUser.email || "") : authUser.email;
       const amt = Number(amount || 0);
-      const cleanUpi = String(upiTarget || "").trim();
-      if (!userId || isNaN(amt) || amt <= 0) {
+      const cleanUpi = String(upiTarget || "").trim().slice(0, 120);
+      if (!userId || !Number.isFinite(amt) || amt <= 0 || amt > 1000000) {
         return res.status(400).json({ success: false, error: "Please enter a valid withdrawal amount." });
       }
       if (cleanUpi.length < 3) {
         return res.status(400).json({ success: false, error: "Please enter a valid UPI ID or Phone Number." });
       }
-      const uDoc = await getTursoDoc("users", userId) || serverCache.users.get(userId)?.data || (await getDocSafe("users", userId).catch(() => null))?.data();
-      if (!uDoc) return res.status(404).json({ success: false, error: "User not found" });
-      let minWithdrawal = 50;
-      try {
-        const sData = await getTursoDoc("settings", "payment") || serverCache.settings?.data || (await getDocSafe("settings", "payment").catch(() => null))?.data() || {};
-        if (sData.referralMinWithdrawal !== undefined && !isNaN(Number(sData.referralMinWithdrawal))) {
-          minWithdrawal = Math.max(0, Number(sData.referralMinWithdrawal));
-        }
-      } catch (e) {}
-      if (minWithdrawal > 0 && amt < minWithdrawal) {
-        return res.status(400).json({ success: false, error: `Minimum UPI withdrawal limit is ₹${minWithdrawal}.` });
-      }
-      const refBal = Number(uDoc.referralBalance || 0);
-      if (amt > refBal) {
-        return res.status(400).json({ success: false, error: "Withdrawal amount cannot exceed available referral balance." });
-      }
-      const newRefBal = Number((refBal - amt).toFixed(2));
-      const updatedUser = {
-        ...uDoc,
-        id: userId,
-        uid: userId,
-        referralBalance: newRefBal,
-        updatedAt: new Date().toISOString()
-      };
-      const tursoClient = getTursoClient();
-      if (tursoClient) {
-        await tursoClient.execute({
-          sql: `INSERT INTO smm_users (id, email, role, balance, data, updated_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = CURRENT_TIMESTAMP;`,
-          args: [userId, updatedUser.email || "", updatedUser.role || "student", Number(updatedUser.balance || 0), JSON.stringify(updatedUser)]
-        }).catch(() => {});
-      }
-      await setTursoDoc("users", userId, updatedUser).catch(() => {});
-      await setDocSafe("users", userId, updatedUser).catch(() => {});
-      serverCache.users.set(userId, { data: updatedUser, time: Date.now() });
 
-      const wdId = `wd_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-      const wdData = {
-        id: wdId,
-        userId,
-        userEmail: userEmail || uDoc.email || "",
-        amount: amt,
-        upiTarget: cleanUpi,
-        status: "pending",
-        createdAt: new Date().toISOString()
-      };
-      await setTursoDoc("withdrawals", wdId, wdData);
-      await setDocSafe("withdrawals", wdId, wdData).catch(() => {});
-      savePersistentCache();
-      return res.json({ success: true, withdrawal: wdData, referralBalance: newRefBal });
+      return await withUserWalletLockServer(userId, async () => {
+        const uDoc = await getTursoDoc("users", userId) || serverCache.users.get(userId)?.data || (await getDocSafe("users", userId).catch(() => null))?.data();
+        if (!uDoc) return res.status(404).json({ success: false, error: "User not found" });
+        let minWithdrawal = 50;
+        try {
+          const sData = await getTursoDoc("settings", "payment") || serverCache.settings?.data || (await getDocSafe("settings", "payment").catch(() => null))?.data() || {};
+          if (sData.referralMinWithdrawal !== undefined && !isNaN(Number(sData.referralMinWithdrawal))) {
+            minWithdrawal = Math.max(0, Number(sData.referralMinWithdrawal));
+          }
+        } catch (e) {}
+        if (minWithdrawal > 0 && amt < minWithdrawal) {
+          return res.status(400).json({ success: false, error: `Minimum UPI withdrawal limit is ₹${minWithdrawal}.` });
+        }
+        const refBal = Number(uDoc.referralBalance || 0);
+        if (amt > refBal) {
+          return res.status(400).json({ success: false, error: "Withdrawal amount cannot exceed available referral balance." });
+        }
+        const newRefBal = Number((refBal - amt).toFixed(2));
+        const nowIso = new Date().toISOString();
+        const updatedUser = {
+          ...uDoc,
+          id: userId,
+          uid: userId,
+          referralBalance: newRefBal,
+          updatedAt: nowIso
+        };
+        const tursoClient = getTursoClient();
+        if (tursoClient) {
+          await tursoClient.execute({
+            sql: `INSERT INTO smm_users (id, email, role, balance, data, updated_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                  ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = CURRENT_TIMESTAMP;`,
+            args: [userId, updatedUser.email || "", updatedUser.role || "student", Number(updatedUser.balance || 0), JSON.stringify(updatedUser)]
+          }).catch(() => {});
+        }
+        await setTursoDoc("users", userId, updatedUser).catch(() => {});
+        await setDocSafe("users", userId, updatedUser).catch(() => {});
+        serverCache.users.set(userId, { data: updatedUser, time: Date.now() });
+
+        const wdId = `wd_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+        const wdData = {
+          id: wdId,
+          userId,
+          userEmail: userEmail || uDoc.email || "",
+          amount: amt,
+          upiTarget: cleanUpi,
+          status: "pending",
+          createdAt: nowIso
+        };
+        await setTursoDoc("withdrawals", wdId, wdData);
+        await setDocSafe("withdrawals", wdId, wdData).catch(() => {});
+        savePersistentCache();
+        return res.json({ success: true, withdrawal: wdData, referralBalance: newRefBal });
+      });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err.message });
     }
@@ -4972,7 +5260,15 @@ export async function startServer() {
 
   app.get("/api/referral/withdrawals", async (req, res) => {
     try {
-      const targetUserId = String(req.query.userId || "").trim();
+      const authUser = await getAuthUser(req);
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
+      }
+      const reqUid = String(req.query.userId || "").trim();
+      if (!authUser.isAdmin && reqUid && reqUid !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Forbidden: Cannot view another user's withdrawals." });
+      }
+      const targetUserId = authUser.isAdmin ? (reqUid || authUser.uid) : authUser.uid;
       if (!targetUserId) return res.status(400).json({ success: false, error: "Missing userId" });
 
       // Idempotent catch-up sync: ensure any approved deposit made by a referred user after signup has its commission credited
@@ -5060,7 +5356,7 @@ export async function startServer() {
 
   app.get("/api/admin/withdrawals", async (req, res) => {
     try {
-      if (!isAuthorizedAdmin(req)) {
+      if (!(await isAuthorizedAdmin(req))) {
         return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
       }
       let allWds = await listTursoDocs("withdrawals", 200);
@@ -5082,7 +5378,7 @@ export async function startServer() {
 
   app.post("/api/admin/process-withdrawal", async (req, res) => {
     try {
-      if (!isAuthorizedAdmin(req)) {
+      if (!(await isAuthorizedAdmin(req))) {
         return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
       }
       const { withdrawalId, action, adminEmail } = req.body || {};
@@ -5113,28 +5409,30 @@ export async function startServer() {
       await setDocSafe("withdrawals", withdrawalId, updatedWd).catch(() => {});
 
       if (action === "rejected" && wd.userId && Number(wd.amount || 0) > 0) {
-        const uDoc = await getTursoDoc("users", wd.userId) || serverCache.users.get(wd.userId)?.data || (await getDocSafe("users", wd.userId).catch(() => null))?.data();
-        if (uDoc) {
-          const refundedRefBal = Number((Number(uDoc.referralBalance || 0) + Number(wd.amount)).toFixed(2));
-          const updatedUser = {
-            ...uDoc,
-            id: wd.userId,
-            uid: wd.userId,
-            referralBalance: refundedRefBal,
-            updatedAt: new Date().toISOString()
-          };
-          const tursoClient = getTursoClient();
-          if (tursoClient) {
-            await tursoClient.execute({
-              sql: `INSERT INTO smm_users (id, email, role, balance, data, updated_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                    ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = CURRENT_TIMESTAMP;`,
-              args: [wd.userId, updatedUser.email || "", updatedUser.role || "student", Number(updatedUser.balance || 0), JSON.stringify(updatedUser)]
-            }).catch(() => {});
+        await withUserWalletLockServer(String(wd.userId), async () => {
+          const uDoc = await getTursoDoc("users", wd.userId) || serverCache.users.get(wd.userId)?.data || (await getDocSafe("users", wd.userId).catch(() => null))?.data();
+          if (uDoc) {
+            const refundedRefBal = Number((Number(uDoc.referralBalance || 0) + Number(wd.amount)).toFixed(2));
+            const updatedUser = {
+              ...uDoc,
+              id: wd.userId,
+              uid: wd.userId,
+              referralBalance: refundedRefBal,
+              updatedAt: new Date().toISOString()
+            };
+            const tursoClient = getTursoClient();
+            if (tursoClient) {
+              await tursoClient.execute({
+                sql: `INSERT INTO smm_users (id, email, role, balance, data, updated_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                      ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = CURRENT_TIMESTAMP;`,
+                args: [wd.userId, updatedUser.email || "", updatedUser.role || "student", Number(updatedUser.balance || 0), JSON.stringify(updatedUser)]
+              }).catch(() => {});
+            }
+            await setTursoDoc("users", wd.userId, updatedUser).catch(() => {});
+            await setDocSafe("users", wd.userId, updatedUser).catch(() => {});
+            serverCache.users.set(wd.userId, { data: updatedUser, time: Date.now() });
           }
-          await setTursoDoc("users", wd.userId, updatedUser).catch(() => {});
-          await setDocSafe("users", wd.userId, updatedUser).catch(() => {});
-          serverCache.users.set(wd.userId, { data: updatedUser, time: Date.now() });
-        }
+        });
       }
       savePersistentCache();
       return res.json({ success: true, withdrawal: updatedWd });
@@ -5146,13 +5444,18 @@ export async function startServer() {
   // User Initialization & Server-Authoritative Welcome Bonus
   app.post("/api/auth/init-user", async (req, res) => {
     try {
-      const { uid, email, displayName, photoURL, referredBy, seoSource } = req.body || {};
-      const cleanUid = String(uid || "").trim();
-      const cleanEmail = String(email || "").trim().toLowerCase();
-      if (!cleanUid) {
-        return res.status(400).json({ success: false, error: "Missing uid" });
+      const authUser = await getAuthUser(req);
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required." });
       }
-      const isAdminUser = cleanEmail === "mtasvir375@gmail.com";
+      const { uid: reqUid, displayName, photoURL, referredBy, seoSource } = req.body || {};
+      const requestedUid = String(reqUid || authUser.uid).trim();
+      if (!authUser.isAdmin && requestedUid !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Forbidden: Cannot initialize another user." });
+      }
+      const cleanUid = authUser.uid;
+      const cleanEmail = authUser.email;
+      const isAdminUser = authUser.isAdmin === true;
 
       let welcomeBonus = 1;
       try {
@@ -5161,6 +5464,8 @@ export async function startServer() {
           welcomeBonus = Math.max(0, Number(sData.welcomeBonusAmount));
         }
       } catch (e) {}
+
+      return await withUserWalletLockServer(cleanUid, async () => {
 
       let existing = await getTursoDoc("users", cleanUid) || serverCache.users.get(cleanUid)?.data || (await getDocSafe("users", cleanUid).catch(() => null))?.data();
       if (!existing && cleanEmail) {
@@ -5318,6 +5623,49 @@ export async function startServer() {
         bonusJustCredited,
         welcomeBonusAmount: welcomeBonus
       });
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.get("/api/user/api-key", async (req, res) => {
+    const authUser = await getAuthUser(req);
+    if (!authUser) {
+      return res.status(401).json({ success: false, error: "Authentication required." });
+    }
+    try {
+      const uDoc = await getTursoDoc("users", authUser.uid) || (await getDocSafe("users", authUser.uid).catch(() => null))?.data() || {};
+      return res.json({ success: true, apiKey: String(uDoc.apiKey || "") });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  app.post("/api/user/api-key", async (req, res) => {
+    const authUser = await getAuthUser(req);
+    if (!authUser) {
+      return res.status(401).json({ success: false, error: "Authentication required." });
+    }
+    try {
+      return await withUserWalletLockServer(authUser.uid, async () => {
+        const uDoc = await getTursoDoc("users", authUser.uid) || (await getDocSafe("users", authUser.uid).catch(() => null))?.data() || {};
+        const newKey = "smm_" + crypto.randomBytes(24).toString("hex");
+        const nowIso = new Date().toISOString();
+        const updatedUser = { ...uDoc, id: authUser.uid, uid: authUser.uid, apiKey: newKey, updatedAt: nowIso };
+        const tursoClient = getTursoClient();
+        if (tursoClient) {
+          await tursoClient.execute({
+            sql: `UPDATE smm_users SET data = ?, updated_at = ? WHERE id = ?;`,
+            args: [JSON.stringify(updatedUser), nowIso, authUser.uid]
+          }).catch(() => {});
+        }
+        await setTursoDoc("users", authUser.uid, updatedUser).catch(() => {});
+        await setDocSafe("users", authUser.uid, updatedUser).catch(() => {});
+        serverCache.users.set(authUser.uid, { data: updatedUser, time: Date.now() });
+        savePersistentCache();
+        return res.json({ success: true, apiKey: newKey });
+      });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err.message });
     }
@@ -5325,9 +5673,9 @@ export async function startServer() {
 
   app.post("/api/admin/restore-all-balances", async (req, res) => {
     try {
-      if (!isAuthorizedAdmin(req)) {
+      if (!(await isAuthorizedAdmin(req))) {
         console.warn(`[SECURITY] Blocked unauthorized restore balances attempt from IP: ${req.ip}`);
-        return res.status(403).json({ success: false, error: "Access Denied: Administrator secret and email required." });
+        return res.status(403).json({ success: false, error: "Access Denied: Administrator authentication required." });
       }
       console.log(`[RESTORE-BALANCES] Starting balance reconciliation...`);
       const userApprovedMap = new Map<string, number>();
@@ -5404,45 +5752,96 @@ export async function startServer() {
     }
   });
 
+  const ALLOWED_DB_COLLECTIONS = new Set([
+    "courses", "services", "settings", "providers", "users", "orders",
+    "deposits", "transactions", "withdrawals", "payment_intents",
+    "bank_alerts", "api_keys", "sms_forwarder_logs", "sms_forwarder_pool",
+    "pending_user_utrs", "referral_regs", "referral_claims",
+    "welcome_bonus_claims", "gateway_orders", "claimed_payments"
+  ]);
+  const ADMIN_ONLY_DB_COLLECTIONS = new Set([
+    "providers", "bank_alerts", "api_keys", "sms_forwarder_logs",
+    "sms_forwarder_pool", "pending_user_utrs", "payment_intents",
+    "withdrawals", "referral_regs", "referral_claims",
+    "welcome_bonus_claims", "gateway_orders", "claimed_payments"
+  ]);
+
   app.post("/api/db/get", async (req, res) => {
-    const { collection, id } = req.body;
-    if (!collection || !id) return res.status(400).json({ error: "Missing collection or id" });
-    // Use server cache by default to protect Firestore read quota unless explicit fresh request is sent
+    const { collection, id } = req.body || {};
+    if (!collection || !id || !ALLOWED_DB_COLLECTIONS.has(String(collection))) {
+      return res.status(400).json({ error: "Invalid or unsupported collection" });
+    }
+    const authUser = await getAuthUser(req);
+    const isAdmin = !!(authUser && authUser.isAdmin);
+    if (ADMIN_ONLY_DB_COLLECTIONS.has(collection) && !isAdmin) {
+      return res.status(403).json({ error: "Access Denied: Admin authorization required." });
+    }
+    if (collection === "settings" && id !== "payment" && !isAdmin) {
+      return res.status(403).json({ error: "Access Denied: Admin authorization required." });
+    }
+    if (collection === "users" && !isAdmin) {
+      if (!authUser || String(id) !== authUser.uid) {
+        return res.status(403).json({ error: "Access Denied: Cannot read another user profile." });
+      }
+    }
     const forceFresh = req.body.fresh === true;
     const snap = await getDocSafe(collection, id, req.headers.authorization as string, forceFresh);
-    if (snap.exists) {
-      res.json({ success: true, data: snap.data() });
-    } else {
-      res.json({ success: false, error: "Document not found" });
+    if (!snap.exists) {
+      return res.json({ success: false, error: "Document not found" });
     }
+    let data = snap.data();
+    if (["orders", "deposits", "transactions"].includes(collection) && !isAdmin) {
+      const ownerId = String(data?.userId || data?.user_id || "").trim();
+      if (!authUser || ownerId !== authUser.uid) {
+        return res.status(403).json({ error: "Access Denied: Document belongs to another user." });
+      }
+    }
+    if (collection === "settings" && !isAdmin) {
+      data = sanitizePublicSettings(data);
+    }
+    return res.json({ success: true, data });
   });
 
   app.post("/api/db/list", async (req, res) => {
-    const { collection: collect, limit: pageSize = 100, fresh = false } = req.body;
-    if (!collect) return res.status(400).json({ error: "Missing collection" });
-    
-    // 1. Check serverCache first (0 Reads) - Most efficient for repeated calls
+    const { collection: collect, limit: pageSize = 100, fresh = false } = req.body || {};
+    if (!collect || !ALLOWED_DB_COLLECTIONS.has(String(collect))) {
+      return res.status(400).json({ error: "Invalid or unsupported collection" });
+    }
+    const authUser = await getAuthUser(req);
+    const isAdmin = !!(authUser && authUser.isAdmin);
+    if (ADMIN_ONLY_DB_COLLECTIONS.has(collect) && !isAdmin) {
+      return res.status(403).json({ error: "Access Denied: Admin authorization required." });
+    }
+    if (["users", "deposits", "orders", "transactions"].includes(collect) && !isAdmin) {
+      if (!authUser) {
+        return res.status(401).json({ error: "Authentication required." });
+      }
+      return res.status(403).json({ error: "Access Denied: Use your account history endpoints." });
+    }
+    const safeLimit = Math.min(Math.max(Number(pageSize) || 100, 1), 200);
+    const sanitizeDocsIfPublic = (items: any[]) =>
+      collect === "settings" && !isAdmin ? items.map((item) => sanitizePublicSettings(item)) : items;
+
     if (!fresh) {
       if (collect === "courses" && serverCache.courses.size > 0) {
         const list = Array.from(serverCache.courses.values()).map((c: any) => c.data || c);
-        return res.json({ success: true, data: list.slice(0, pageSize) });
+        return res.json({ success: true, data: list.slice(0, safeLimit) });
       }
       if (collect === "providers" && serverCache.providers.size > 0) {
         const list = Array.from(serverCache.providers.values()).map((p: any) => p.data || p);
-        return res.json({ success: true, data: list.slice(0, pageSize) });
+        return res.json({ success: true, data: list.slice(0, safeLimit) });
       }
       if (collect === "deposits" && serverCache.deposits.size > 0) {
         const list = Array.from(serverCache.deposits.values())
           .map((d: any) => d.data || d)
           .sort((a: any, b: any) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-        return res.json({ success: true, data: list.slice(0, pageSize) });
+        return res.json({ success: true, data: list.slice(0, safeLimit) });
       }
       if (collect === "orders" && serverCache.latestOrders.length > 0) {
-        return res.json({ success: true, data: serverCache.latestOrders.slice(0, pageSize) });
+        return res.json({ success: true, data: serverCache.latestOrders.slice(0, safeLimit) });
       }
     }
 
-    // 2. Prioritize Firestore & Merge for courses and providers
     if (collect === "courses" || collect === "providers") {
       const combinedMap = new Map<string, any>();
       const localDocs = listLocalDocs(collect, 500);
@@ -5473,7 +5872,7 @@ export async function startServer() {
       savePersistentCache();
 
       const mergedList = Array.from(combinedMap.values());
-      return res.json({ success: true, data: mergedList.slice(0, pageSize) });
+      return res.json({ success: true, data: mergedList.slice(0, safeLimit) });
     }
 
     if (collect === "settings" || collect === "users" || fresh) {
@@ -5484,24 +5883,44 @@ export async function startServer() {
             const d = typeof doc.data === "function" ? doc.data() : doc.data;
             return { id: doc.id, ...d };
           });
-          return res.json({ success: true, data: docs.slice(0, pageSize) });
+          return res.json({ success: true, data: sanitizeDocsIfPublic(docs.slice(0, safeLimit)) });
         }
       } catch (e) {}
     }
 
-
-    // 3. Fallback to local DB
-    const localList = listLocalDocs(collect, pageSize);
+    const localList = listLocalDocs(collect, safeLimit);
     if (localList.length > 0) {
-      return res.json({ success: true, data: localList });
+      return res.json({ success: true, data: sanitizeDocsIfPublic(localList) });
     }
     
     return res.json({ success: true, data: [] });
   });
 
   app.post("/api/db/add", async (req, res) => {
-    const { collection, data } = req.body;
-    if (!collection) return res.status(400).json({ error: "Missing collection" });
+    const { collection, data } = req.body || {};
+    if (!collection || !ALLOWED_DB_COLLECTIONS.has(String(collection))) {
+      return res.status(400).json({ error: "Invalid or unsupported collection" });
+    }
+    const authUser = await getAuthUser(req);
+    if (!authUser) {
+      return res.status(401).json({ error: "Authentication required." });
+    }
+    if (!authUser.isAdmin) {
+      if (["courses", "services", "settings", "users", ...ADMIN_ONLY_DB_COLLECTIONS].includes(collection)) {
+        return res.status(403).json({ error: "Access Denied: Admin authorization required." });
+      }
+      if (collection === "deposits") {
+        return res.status(403).json({ error: "Use the deposit verification endpoint." });
+      }
+      if (collection === "orders") {
+        return res.status(403).json({ error: "Use the order placement endpoint." });
+      }
+      if (!data || typeof data !== "object") {
+        return res.status(400).json({ error: "Invalid document payload." });
+      }
+      data.userId = authUser.uid;
+      data.userEmail = authUser.email;
+    }
     
     try {
       const result = await addDocSafe(collection, data, req.headers.authorization as string);
@@ -5513,26 +5932,36 @@ export async function startServer() {
   });
 
   app.post("/api/db/set", async (req, res) => {
-    const { collection, id, data } = req.body;
-    if (!collection || !id) return res.status(400).json({ error: "Missing collection or id" });
-    
-    // CRITICAL SECURITY HARDENING:
-    if (collection === "users") {
-      if (data) {
-        delete data.balance;
-        delete data.walletBalance;
-        delete data.role;
-      }
+    const { collection, id, data } = req.body || {};
+    if (!collection || !id || !ALLOWED_DB_COLLECTIONS.has(String(collection))) {
+      return res.status(400).json({ error: "Missing or invalid collection or id" });
     }
-    if (collection === "deposits") {
-      if (data && data.status && data.status !== "pending") {
-        return res.status(403).json({ error: "Access Denied: Deposits can only be approved by admin." });
-      }
+    const authUser = await getAuthUser(req);
+    if (!authUser) {
+      return res.status(401).json({ error: "Authentication required." });
     }
-    if (["settings", "providers", "bank_alerts", "api_keys"].includes(collection)) {
-      const email = String(req.headers['x-admin-email'] || req.headers['x-user-email'] || req.body?.adminEmail || "").trim().toLowerCase();
-      if (email !== "mtasvir375@gmail.com") {
+    const isAdmin = authUser.isAdmin === true;
+
+    if (!isAdmin) {
+      if (["courses", "services", "settings", ...ADMIN_ONLY_DB_COLLECTIONS].includes(collection)) {
         return res.status(403).json({ error: "Access Denied: Admin authorization required." });
+      }
+      if (collection === "users") {
+        if (String(id) !== authUser.uid) {
+          return res.status(403).json({ error: "Access Denied: Cannot modify another user." });
+        }
+        if (data && typeof data === "object") {
+          for (const k of [
+            "balance", "walletBalance", "wallet_balance", "referralBalance",
+            "totalReferrals", "referralEarningsTotal", "role", "isAdmin",
+            "bonusCredited", "welcomeBonusCredited", "welcomeBonusAmount",
+            "referredBy", "referredByCounted", "isBlocked", "blocked"
+          ]) {
+            delete data[k];
+          }
+        }
+      } else if (collection === "deposits" || collection === "orders" || collection === "transactions") {
+        return res.status(403).json({ error: "Access Denied: Direct writes to financial collections are disabled." });
       }
     }
 
@@ -5549,26 +5978,36 @@ export async function startServer() {
   });
 
   app.post("/api/db/update", async (req, res) => {
-    const { collection, id, data } = req.body;
-    if (!collection || !id) return res.status(400).json({ error: "Missing collection or id" });
-    
-    // CRITICAL SECURITY HARDENING:
-    if (collection === "users") {
-      if (data) {
-        delete data.balance;
-        delete data.walletBalance;
-        delete data.role;
-      }
+    const { collection, id, data } = req.body || {};
+    if (!collection || !id || !ALLOWED_DB_COLLECTIONS.has(String(collection))) {
+      return res.status(400).json({ error: "Missing or invalid collection or id" });
     }
-    if (collection === "deposits") {
-      if (data && data.status && data.status !== "pending") {
-        return res.status(403).json({ error: "Access Denied: Deposits can only be approved by admin." });
-      }
+    const authUser = await getAuthUser(req);
+    if (!authUser) {
+      return res.status(401).json({ error: "Authentication required." });
     }
-    if (["settings", "providers", "bank_alerts", "api_keys"].includes(collection)) {
-      const email = String(req.headers['x-admin-email'] || req.headers['x-user-email'] || req.body?.adminEmail || "").trim().toLowerCase();
-      if (email !== "mtasvir375@gmail.com") {
+    const isAdmin = authUser.isAdmin === true;
+
+    if (!isAdmin) {
+      if (["courses", "services", "settings", ...ADMIN_ONLY_DB_COLLECTIONS].includes(collection)) {
         return res.status(403).json({ error: "Access Denied: Admin authorization required." });
+      }
+      if (collection === "users") {
+        if (String(id) !== authUser.uid) {
+          return res.status(403).json({ error: "Access Denied: Cannot modify another user." });
+        }
+        if (data && typeof data === "object") {
+          for (const k of [
+            "balance", "walletBalance", "wallet_balance", "referralBalance",
+            "totalReferrals", "referralEarningsTotal", "role", "isAdmin",
+            "bonusCredited", "welcomeBonusCredited", "welcomeBonusAmount",
+            "referredBy", "referredByCounted", "isBlocked", "blocked"
+          ]) {
+            delete data[k];
+          }
+        }
+      } else if (collection === "deposits" || collection === "orders" || collection === "transactions") {
+        return res.status(403).json({ error: "Access Denied: Direct updates to financial collections are disabled." });
       }
     }
 
@@ -5585,14 +6024,12 @@ export async function startServer() {
   });
 
   app.post("/api/db/delete", async (req, res) => {
-    const { collection, id } = req.body;
-    if (!collection || !id) return res.status(400).json({ error: "Missing collection or id" });
-
-    if (["users", "deposits", "settings", "providers", "bank_alerts", "api_keys"].includes(collection)) {
-      const email = String(req.headers['x-admin-email'] || req.headers['x-user-email'] || req.body?.adminEmail || "").trim().toLowerCase();
-      if (email !== "mtasvir375@gmail.com") {
-        return res.status(403).json({ error: "Access Denied: Admin authorization required." });
-      }
+    const { collection, id } = req.body || {};
+    if (!collection || !id || !ALLOWED_DB_COLLECTIONS.has(String(collection))) {
+      return res.status(400).json({ error: "Missing or invalid collection or id" });
+    }
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ error: "Access Denied: Admin authorization required." });
     }
     
     try {
@@ -5604,8 +6041,11 @@ export async function startServer() {
     }
   });
 
-  // Temporary developer debug endpoint to inspect orders
+  // Admin diagnostic endpoint to inspect recent orders
   app.get("/api/debug-orders", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       let ordersList: any[] = [];
       if (!useRestFallback) {
@@ -5645,40 +6085,119 @@ export async function startServer() {
   // Razorpay
   app.post("/api/razorpay/create-order", async (req, res) => {
     try {
+      const authUser = await getAuthUser(req);
+      if (!authUser) {
+        return res.status(401).json({ error: "Authentication required." });
+      }
+      const uDocCheck = (await getTursoDoc("users", authUser.uid)) || (await getDocSafe("users", authUser.uid).catch(() => null))?.data();
+      if (uDocCheck?.isBlocked === true || uDocCheck?.blocked === true) {
+        return res.status(403).json({ error: "Account is suspended." });
+      }
+      const amt = Number(req.body?.amount || 0);
+      if (!Number.isFinite(amt) || amt <= 0 || amt > 1000000) {
+        return res.status(400).json({ error: "Invalid deposit amount." });
+      }
       const sS = await getDocSafe("settings", "payment");
-      const s = sS.data();
+      const s = sS.data() || {};
+      if (!s.razorpayKeyId || !s.razorpayKeySecret) {
+        return res.status(400).json({ error: "Razorpay gateway is not configured." });
+      }
       const rzp = new Razorpay({ key_id: s.razorpayKeyId, key_secret: s.razorpayKeySecret });
-      const order = await rzp.orders.create({ amount: Math.round(req.body.amount * 100), currency: "INR", receipt: `r_${Date.now()}` });
+      const order = await rzp.orders.create({
+        amount: Math.round(amt * 100),
+        currency: "INR",
+        receipt: `r_${Date.now()}`,
+        notes: { userId: authUser.uid, userEmail: authUser.email || "" }
+      });
+      await setDocSafe("gateway_orders", String(order.id), {
+        id: String(order.id),
+        gateway: "razorpay",
+        userId: authUser.uid,
+        userEmail: authUser.email || "",
+        amount: amt,
+        currency: "INR",
+        status: "created",
+        createdAt: new Date().toISOString()
+      });
       res.json({ success: true, order });
     } catch (e: any) { res.status(500).json({ error: e.message }); }
   });
 
   app.post("/api/razorpay/verify", async (req, res) => {
     try {
+      const authUser = await getAuthUser(req);
+      if (!authUser) {
+        return res.status(401).json({ error: "Authentication required." });
+      }
+      const orderId = String(req.body?.razorpay_order_id || "").trim();
+      const paymentId = String(req.body?.razorpay_payment_id || "").trim();
+      const signature = String(req.body?.razorpay_signature || "").trim();
+      if (!orderId || !paymentId || !signature) {
+        return res.status(400).json({ error: "Missing Razorpay payment verification fields." });
+      }
       const sS = await getDocSafe("settings", "payment");
-      const secret = sS.data()?.razorpayKeySecret;
-      const hmac = crypto.createHmac("sha256", secret).update(req.body.razorpay_order_id + "|" + req.body.razorpay_payment_id).digest("hex");
-      if (hmac === req.body.razorpay_signature) {
-        const paymentId = req.body.razorpay_payment_id || req.body.id || `rzp_${Date.now()}`;
-        
-        // 0. Turso SQL Permanent Atomic Lock:
-        const atomicLock = await tryClaimPaymentInTurso(
-          [paymentId, req.body.razorpay_order_id],
-          { paymentId, orderId: req.body.razorpay_order_id, userId: req.body.user_id || req.body.userId, amount: Number(req.body.amount), method: "razorpay" }
-        );
+      const keyId = String(sS.data()?.razorpayKeyId || "").trim();
+      const secret = String(sS.data()?.razorpayKeySecret || "").trim();
+      if (!keyId || !secret) {
+        return res.status(400).json({ error: "Razorpay gateway is not configured." });
+      }
+      const hmac = crypto.createHmac("sha256", secret).update(orderId + "|" + paymentId).digest("hex");
+      if (!safeTimingEqual(hmac, signature)) {
+        return res.status(400).json({ error: "Invalid sig" });
+      }
 
-        if (!atomicLock.claimed) {
-          console.log(`[RAZORPAY-BLOCKED] Payment ${paymentId} already processed.`);
-          return res.json({ success: true, message: "Already processed" });
-        }
+      // Verify payment state & authoritative amount directly with Razorpay API
+      const rzp = new Razorpay({ key_id: keyId, key_secret: secret });
+      const [rzpPayment, rzpOrder] = await Promise.all([
+        rzp.payments.fetch(paymentId),
+        rzp.orders.fetch(orderId).catch(() => null)
+      ]);
+      if (!rzpPayment || rzpPayment.order_id !== orderId) {
+        return res.status(400).json({ error: "Payment order mismatch." });
+      }
+      if (!["captured", "authorized"].includes(String(rzpPayment.status || "").toLowerCase())) {
+        return res.status(400).json({ error: `Payment not completed (status: ${rzpPayment.status}).` });
+      }
 
-        const rzpUserId = req.body.user_id || req.body.userId;
-        const rzpAmt = Number(req.body.amount);
-        await adjustUserBalanceSafe(rzpUserId, rzpAmt, req.headers.authorization as string);
-        await addDocSafe("deposits", { ...req.body, status: "approved", createdAt: new Date() });
-        await creditReferralCommissionInTurso(rzpUserId, rzpAmt, paymentId);
-        res.json({ success: true });
-      } else res.status(400).json({ error: "Invalid sig" });
+      const gwOrder = (await getTursoDoc("gateway_orders", orderId)) || (await getDocSafe("gateway_orders", orderId).catch(() => null))?.data();
+      const ownerUid = String(gwOrder?.userId || rzpOrder?.notes?.userId || "").trim();
+      if (!ownerUid) {
+        return res.status(400).json({ error: "Order ownership record not found." });
+      }
+      if (!authUser.isAdmin && ownerUid !== authUser.uid) {
+        return res.status(403).json({ error: "Forbidden: Order belongs to another user." });
+      }
+
+      const rzpAmt = Number(Number(rzpPayment.amount || 0) / 100);
+      if (!Number.isFinite(rzpAmt) || rzpAmt <= 0) {
+        return res.status(400).json({ error: "Invalid verified Razorpay amount." });
+      }
+
+      // 0. Turso SQL Permanent Atomic Lock (only after cryptographic & server verification):
+      const atomicLock = await tryClaimPaymentInTurso(
+        [paymentId, orderId],
+        { paymentId, orderId, userId: ownerUid, amount: rzpAmt, method: "razorpay" }
+      );
+
+      if (!atomicLock.claimed) {
+        console.log(`[RAZORPAY-BLOCKED] Payment ${paymentId} already processed.`);
+        return res.json({ success: true, message: "Already processed" });
+      }
+
+      await adjustUserBalanceSafe(ownerUid, rzpAmt, req.headers.authorization as string);
+      await addDocSafe("deposits", {
+        userId: ownerUid,
+        userEmail: gwOrder?.userEmail || authUser.email || "",
+        amount: rzpAmt,
+        utr: paymentId,
+        orderId,
+        gateway: "Razorpay",
+        status: "approved",
+        createdAt: new Date().toISOString()
+      });
+      await setDocSafe("gateway_orders", orderId, { ...(gwOrder || {}), id: orderId, status: "paid", paymentId, paidAmount: rzpAmt, updatedAt: new Date().toISOString() }).catch(() => {});
+      await creditReferralCommissionInTurso(ownerUid, rzpAmt, paymentId);
+      res.json({ success: true, amount: rzpAmt });
     } catch (e: any) { res.status(500).json({ error: e.message }); }
   });
 
@@ -5701,9 +6220,19 @@ export async function startServer() {
   // PhonePe Create Order
   app.post("/api/phonepe/create-order", async (req, res) => {
     try {
-      const { amount, userId, userEmail } = req.body;
-      if (!amount || amount <= 0) {
+      const authUser = await getAuthUser(req);
+      if (!authUser) {
+        return res.status(401).json({ error: "Authentication required." });
+      }
+      const amt = Number(req.body?.amount || 0);
+      if (!Number.isFinite(amt) || amt <= 0 || amt > 1000000) {
         return res.status(400).json({ error: "Invalid amount" });
+      }
+      const userId = authUser.uid;
+      const userEmail = authUser.email || "";
+      const uDocCheck = (await getTursoDoc("users", userId)) || (await getDocSafe("users", userId).catch(() => null))?.data();
+      if (uDocCheck?.isBlocked === true || uDocCheck?.blocked === true) {
+        return res.status(403).json({ error: "Account is suspended." });
       }
 
       const sS = await getDocSafe("settings", "payment");
@@ -5717,20 +6246,28 @@ export async function startServer() {
       const saltIndex = s.phonepeSaltIndex || "1";
       const env = s.phonepeEnv || "sandbox";
 
-      const merchantTransactionId = "TXN_" + Date.now() + "_" + Math.floor(Math.random() * 1000000);
+      const merchantTransactionId = `TXN_${userId}_${Date.now()}_${crypto.randomInt(100000, 999999)}`;
       
-      const protocol = req.headers["x-forwarded-proto"] || "http";
-      const host = req.headers.host;
-      const domain = `${protocol}://${host}`;
+      const baseOrigin = String(process.env.APP_URL || "https://www.pyaresmmpanel.online").replace(/\/+$/, "");
+
+      await setDocSafe("gateway_orders", merchantTransactionId, {
+        id: merchantTransactionId,
+        gateway: "phonepe",
+        userId,
+        userEmail,
+        amount: amt,
+        status: "created",
+        createdAt: new Date().toISOString()
+      });
 
       const payload = {
         merchantId: merchantId,
         merchantTransactionId: merchantTransactionId,
-        merchantUserId: userId || "U_" + Date.now(),
-        amount: Math.round(Number(amount) * 100), // in paise
-        redirectUrl: `${domain}/api/phonepe/callback?userId=${userId}&amount=${amount}&userEmail=${encodeURIComponent(userEmail || "")}`,
+        merchantUserId: userId,
+        amount: Math.round(amt * 100), // in paise
+        redirectUrl: `${baseOrigin}/api/phonepe/callback?transactionId=${encodeURIComponent(merchantTransactionId)}`,
         redirectMode: "REDIRECT",
-        callbackUrl: `${domain}/api/phonepe/callback?userId=${userId}&amount=${amount}&userEmail=${encodeURIComponent(userEmail || "")}`,
+        callbackUrl: `${baseOrigin}/api/phonepe/callback?transactionId=${encodeURIComponent(merchantTransactionId)}`,
         paymentInstrument: {
           type: "PAY_PAGE"
         }
@@ -5745,7 +6282,7 @@ export async function startServer() {
         ? "https://api.phonepe.com/apis/hermes/pg/v1/pay"
         : "https://api-preprod.phonepe.com/apis/pg-sandbox/pg/v1/pay";
 
-      console.log(`[PHONEPE-INIT] Initiating transaction ${merchantTransactionId} for amount ₹${amount}`);
+      console.log(`[PHONEPE-INIT] Initiating transaction ${merchantTransactionId} for amount ₹${amt}`);
       const response = await axios.post(apiEndpoint, {
         request: base64Payload
       }, {
@@ -5774,12 +6311,12 @@ export async function startServer() {
   // PhonePe Callback/Webhook
   const handlePhonePeCallback = async (req: any, res: any) => {
     try {
-      console.log("[PHONEPE-CALLBACK] Callback received:", req.method, req.query, req.body);
+      console.log("[PHONEPE-CALLBACK] Callback received:", req.method);
       
       const sS = await getDocSafe("settings", "payment");
       const s = sS.data();
-      if (!s) {
-        return res.send("<h2>Payment Settings Not Found</h2>");
+      if (!s || !s.phonepeMerchantId || !s.phonepeSaltKey) {
+        return res.status(400).send("<h2>Payment Settings Not Found</h2>");
       }
 
       const merchantId = s.phonepeMerchantId;
@@ -5787,19 +6324,19 @@ export async function startServer() {
       const saltIndex = s.phonepeSaltIndex || "1";
       const env = s.phonepeEnv || "sandbox";
 
-      let transactionId = req.query.transactionId || req.body.transactionId;
-      let userId = req.query.userId || req.body.userId;
-      let amount = Number(req.query.amount || req.body.amount || 0);
-      let userEmail = req.query.userEmail || req.body.userEmail || "not-provided";
+      let transactionId = String(req.query.transactionId || req.query.merchantTransactionId || req.body?.transactionId || req.body?.merchantTransactionId || "").trim();
 
-      // If PhonePe posted a base64 response body
-      if (req.body && req.body.response) {
+      // If PhonePe posted a base64 response body, verify X-VERIFY header first
+      if (req.body && req.body.response && typeof req.body.response === "string") {
+        const hdrVerify = String(req.headers["x-verify"] || "").trim();
+        const expectedSig = crypto.createHash("sha256").update(req.body.response + saltKey).digest("hex") + "###" + saltIndex;
+        if (!hdrVerify || !safeTimingEqual(hdrVerify, expectedSig)) {
+          return res.status(403).send("<h2>Invalid PhonePe callback signature</h2>");
+        }
         try {
           const decoded = JSON.parse(Buffer.from(req.body.response, "base64").toString("utf-8"));
-          console.log("[PHONEPE-CALLBACK] Decoded body:", decoded);
-          if (decoded.data) {
-            transactionId = decoded.data.merchantTransactionId;
-            amount = Number(decoded.data.amount) / 100;
+          if (decoded.data?.merchantTransactionId) {
+            transactionId = String(decoded.data.merchantTransactionId).trim();
           }
         } catch (deErr) {
           console.error("[PHONEPE-CALLBACK] Error decoding body response:", deErr);
@@ -5807,13 +6344,16 @@ export async function startServer() {
       }
 
       if (!transactionId) {
-        const responseData = req.body || {};
-        transactionId = responseData.merchantTransactionId || req.query.merchantTransactionId;
+        return res.status(400).send("<h2>Invalid PhonePe callback transaction. Missing Transaction ID.</h2>");
       }
 
-      if (!transactionId) {
-        return res.send("<h2>Invalid PhonePe callback transaction. Missing Transaction ID.</h2>");
+      // Bind transaction to server-created gateway order record (never trust userId/amount from query string!)
+      const gwOrder = (await getTursoDoc("gateway_orders", transactionId)) || (await getDocSafe("gateway_orders", transactionId).catch(() => null))?.data();
+      if (!gwOrder || !gwOrder.userId) {
+        return res.status(404).send("<h2>Unknown or expired transaction reference.</h2>");
       }
+      const userId = String(gwOrder.userId);
+      const userEmail = String(gwOrder.userEmail || "not-provided");
 
       // Secure Status Check Call (Server to Server API)
       const statusUrl = env === "production"
@@ -5837,29 +6377,22 @@ export async function startServer() {
       console.log("[PHONEPE-VERIFY] Response code:", response.data?.code);
 
       if (response.data && response.data.code === "PAYMENT_SUCCESS") {
-        const amountPaid = Number(response.data.data.amount) / 100; // in Rupees
-        const finalAmount = amountPaid || amount;
-
-        // Verify if this transaction is already processed
-        let alreadyProcessed = false;
-        try {
-          if (!useRestFallback) {
-            const snap = await fdb.collection("deposits").where("utr", "==", transactionId).limit(1).get();
-            alreadyProcessed = !snap.empty;
-          } else {
-            const queryRes = await findDepositByUtrREST(transactionId);
-            alreadyProcessed = queryRes.length > 0;
-          }
-        } catch (dbErr) {
-          console.error("[PHONEPE-VERIFY] Error searching duplicate transaction:", dbErr);
+        const finalAmount = Number(Number(response.data.data?.amount || 0) / 100);
+        if (!Number.isFinite(finalAmount) || finalAmount <= 0) {
+          return res.status(400).send("<h2>Invalid verified payment amount.</h2>");
         }
 
-        if (!alreadyProcessed) {
+        const atomicClaim = await tryClaimPaymentInTurso(
+          [transactionId],
+          { transactionId, userId, amount: finalAmount, method: "phonepe" }
+        );
+
+        if (atomicClaim.claimed) {
           console.log(`[PHONEPE-VERIFY] Processing credit of ₹${finalAmount} for user ${userId}`);
           await adjustUserBalanceSafe(userId, finalAmount);
           await addDocSafe("deposits", {
-            userId: userId,
-            userEmail: decodeURIComponent(userEmail),
+            userId,
+            userEmail,
             amount: finalAmount,
             utr: transactionId,
             screenshotUrl: "",
@@ -5868,6 +6401,7 @@ export async function startServer() {
             gateway: "PhonePe",
             createdAt: new Date().toISOString()
           });
+          await setDocSafe("gateway_orders", transactionId, { ...gwOrder, status: "paid", paidAmount: finalAmount, updatedAt: new Date().toISOString() }).catch(() => {});
           await creditReferralCommissionInTurso(userId, finalAmount, transactionId);
         }
 
@@ -5884,14 +6418,14 @@ export async function startServer() {
           </html>
         `);
       } else {
-        console.warn(`[PHONEPE-VERIFY] Payment status was not success:`, response.data);
+        console.warn(`[PHONEPE-VERIFY] Payment status was not success:`, response.data?.code);
         return res.send(`
           <html>
             <body style="font-family: sans-serif; text-align: center; padding-top: 50px; background-color: #f7f9fc;">
               <div style="background-color: white; padding: 40px; border-radius: 20px; display: inline-block; box-shadow: 0 4px 12px rgba(0,0,0,0.05); max-width: 400px; width: 100%;">
                 <div style="color: #f44336; font-size: 60px; margin-bottom: 20px;">✗</div>
                 <h2 style="color: #333; margin-bottom: 10px;">Payment Failed!</h2>
-                <p style="color: #666; font-size: 14px; margin-bottom: 25px;">PhonePe reported a status of: ${response.data?.code || "FAILED"}. If funds were deducted, they will be refunded shortly.</p>
+                <p style="color: #666; font-size: 14px; margin-bottom: 25px;">Payment was not completed. If funds were deducted, they will be refunded shortly.</p>
                 <button onclick="window.location.href='/profile'" style="background-color: #6366f1; color: white; border: none; padding: 12px 30px; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 14px;">Try Again</button>
               </div>
             </body>
@@ -5921,9 +6455,19 @@ export async function startServer() {
   // Paytm Create Order
   app.post("/api/paytm/create-order", async (req, res) => {
     try {
-      const { amount, userId, userEmail } = req.body;
-      if (!amount || amount <= 0) {
+      const authUser = await getAuthUser(req);
+      if (!authUser) {
+        return res.status(401).json({ error: "Authentication required." });
+      }
+      const amt = Number(req.body?.amount || 0);
+      if (!Number.isFinite(amt) || amt <= 0 || amt > 1000000) {
         return res.status(400).json({ error: "Invalid amount" });
+      }
+      const userId = authUser.uid;
+      const userEmail = authUser.email || "";
+      const uDocCheck = (await getTursoDoc("users", userId)) || (await getDocSafe("users", userId).catch(() => null))?.data();
+      if (uDocCheck?.isBlocked === true || uDocCheck?.blocked === true) {
+        return res.status(403).json({ error: "Account is suspended." });
       }
 
       const sS = await getDocSafe("settings", "payment");
@@ -5936,12 +6480,20 @@ export async function startServer() {
       const mkey = s.paytmMerchantKey;
       const env = s.paytmEnv || "sandbox";
 
-      const orderId = "PAYTM_" + Date.now() + "_" + Math.floor(Math.random() * 1000000);
-      const protocol = req.headers["x-forwarded-proto"] || "http";
-      const host = req.headers.host;
-      const domain = `${protocol}://${host}`;
+      const orderId = `PAYTM_${userId}_${Date.now()}_${crypto.randomInt(100000, 999999)}`;
+      const baseOrigin = String(process.env.APP_URL || "https://www.pyaresmmpanel.online").replace(/\/+$/, "");
 
-      const callbackUrl = `${domain}/api/paytm/callback?userId=${userId}&amount=${amount}&userEmail=${encodeURIComponent(userEmail || "")}`;
+      await setDocSafe("gateway_orders", orderId, {
+        id: orderId,
+        gateway: "paytm",
+        userId,
+        userEmail,
+        amount: amt,
+        status: "created",
+        createdAt: new Date().toISOString()
+      });
+
+      const callbackUrl = `${baseOrigin}/api/paytm/callback`;
 
       const paytmParamsBody = {
         requestType: "Payment",
@@ -5950,11 +6502,11 @@ export async function startServer() {
         orderId: orderId,
         callbackUrl: callbackUrl,
         txnAmount: {
-          value: Number(amount).toFixed(2),
+          value: amt.toFixed(2),
           currency: "INR"
         },
         userInfo: {
-          custId: userId || "CUST_" + Date.now()
+          custId: userId
         }
       };
 
@@ -5965,7 +6517,7 @@ export async function startServer() {
         ? `https://securegw.paytm.in/theia/api/v1/initiateTransaction?mid=${mid}&orderId=${orderId}`
         : `https://securegw-stage.paytm.in/theia/api/v1/initiateTransaction?mid=${mid}&orderId=${orderId}`;
 
-      console.log(`[PAYTM-INIT] Initiating transaction ${orderId} for amount ₹${amount}`);
+      console.log(`[PAYTM-INIT] Initiating transaction ${orderId} for amount ₹${amt}`);
       const response = await axios.post(apiEndpoint, {
         body: paytmParamsBody,
         head: {
@@ -6002,27 +6554,29 @@ export async function startServer() {
   // Paytm Callback (POST from Paytm system)
   app.post("/api/paytm/callback", async (req, res) => {
     try {
-      console.log("[PAYTM-CALLBACK] Callback received:", req.body);
-      const { ORDERID, TXNID, TXNAMOUNT, STATUS, RESPMSG } = req.body;
-      
+      console.log("[PAYTM-CALLBACK] Callback received");
+      const { ORDERID, TXNID } = req.body || {};
+      const orderIdStr = String(ORDERID || "").trim();
+      if (!orderIdStr) {
+        return res.status(400).send("<h2>Invalid Paytm callback. Missing Order ID.</h2>");
+      }
+
       const sS = await getDocSafe("settings", "payment");
       const s = sS.data();
-      if (!s) {
-        return res.send("<h2>Payment Settings Not Found</h2>");
+      if (!s || !s.paytmMid || !s.paytmMerchantKey) {
+        return res.status(400).send("<h2>Payment Settings Not Found</h2>");
       }
+
+      const gwOrder = (await getTursoDoc("gateway_orders", orderIdStr)) || (await getDocSafe("gateway_orders", orderIdStr).catch(() => null))?.data();
+      if (!gwOrder || !gwOrder.userId) {
+        return res.status(404).send("<h2>Unknown or expired Paytm order reference.</h2>");
+      }
+      const userId = String(gwOrder.userId);
+      const userEmail = String(gwOrder.userEmail || "not-provided");
 
       const mid = s.paytmMid;
       const mkey = s.paytmMerchantKey;
       const env = s.paytmEnv || "sandbox";
-
-      const userId = req.query.userId || req.body.userId;
-      const userEmail = req.query.userEmail || req.body.userEmail || "not-provided";
-      const amount = Number(TXNAMOUNT || req.query.amount || 0);
-      const transactionId = TXNID || ORDERID;
-
-      if (!ORDERID) {
-        return res.send("<h2>Invalid Paytm callback. Missing Order ID.</h2>");
-      }
 
       // Secure Order Status Check Call (Server to Server API)
       const statusUrl = env === "production"
@@ -6031,13 +6585,13 @@ export async function startServer() {
 
       const statusParamsBody = {
         mid: mid,
-        orderId: ORDERID
+        orderId: orderIdStr
       };
 
       const bodyString = JSON.stringify(statusParamsBody);
       const signature = generatePaytmSignature(bodyString, mkey);
 
-      console.log(`[PAYTM-VERIFY] Querying Paytm status for order ${ORDERID}`);
+      console.log(`[PAYTM-VERIFY] Querying Paytm status for order ${orderIdStr}`);
       const response = await axios.post(statusUrl, {
         body: statusParamsBody,
         head: {
@@ -6052,37 +6606,33 @@ export async function startServer() {
       console.log("[PAYTM-VERIFY] Response status:", response.data?.body?.resultInfo?.resultStatus);
 
       if (response.data && response.data.body && response.data.body.resultInfo?.resultStatus === "TXN_SUCCESS") {
-        const verifiedAmount = Number(response.data.body.txnAmount);
-        const finalAmount = verifiedAmount || amount;
-
-        // Verify if already processed
-        let alreadyProcessed = false;
-        try {
-          if (!useRestFallback) {
-            const snap = await fdb.collection("deposits").where("utr", "==", transactionId).limit(1).get();
-            alreadyProcessed = !snap.empty;
-          } else {
-            const queryRes = await findDepositByUtrREST(transactionId);
-            alreadyProcessed = queryRes.length > 0;
-          }
-        } catch (dbErr) {
-          console.error("[PAYTM-VERIFY] Error searching duplicate transaction:", dbErr);
+        const finalAmount = Number(response.data.body.txnAmount || 0);
+        if (!Number.isFinite(finalAmount) || finalAmount <= 0) {
+          return res.status(400).send("<h2>Invalid verified Paytm amount.</h2>");
         }
+        const transactionId = String(response.data.body.txnId || TXNID || orderIdStr).trim();
 
-        if (!alreadyProcessed) {
+        const atomicClaim = await tryClaimPaymentInTurso(
+          [transactionId, orderIdStr],
+          { transactionId, orderId: orderIdStr, userId, amount: finalAmount, method: "paytm" }
+        );
+
+        if (atomicClaim.claimed) {
           console.log(`[PAYTM-VERIFY] Processing credit of ₹${finalAmount} for user ${userId}`);
           await adjustUserBalanceSafe(userId, finalAmount);
           await addDocSafe("deposits", {
-            userId: userId,
-            userEmail: decodeURIComponent(userEmail),
+            userId,
+            userEmail,
             amount: finalAmount,
             utr: transactionId,
+            orderId: orderIdStr,
             screenshotUrl: "",
             status: "approved",
             type: "deposit",
             gateway: "Paytm",
             createdAt: new Date().toISOString()
           });
+          await setDocSafe("gateway_orders", orderIdStr, { ...gwOrder, status: "paid", paymentId: transactionId, paidAmount: finalAmount, updatedAt: new Date().toISOString() }).catch(() => {});
           await creditReferralCommissionInTurso(userId, finalAmount, transactionId);
         }
 
@@ -6099,14 +6649,14 @@ export async function startServer() {
           </html>
         `);
       } else {
-        console.warn(`[PAYTM-VERIFY] Paytm status not successful:`, response.data);
+        console.warn(`[PAYTM-VERIFY] Paytm status not successful`);
         return res.send(`
           <html>
             <body style="font-family: sans-serif; text-align: center; padding-top: 50px; background-color: #f7f9fc;">
               <div style="background-color: white; padding: 40px; border-radius: 20px; display: inline-block; box-shadow: 0 4px 12px rgba(0,0,0,0.05); max-width: 400px; width: 100%;">
                 <div style="color: #f44336; font-size: 60px; margin-bottom: 20px;">✗</div>
                 <h2 style="color: #333; margin-bottom: 10px;">Payment Failed!</h2>
-                <p style="color: #666; font-size: 14px; margin-bottom: 25px;">Paytm reported a status of: ${response.data?.body?.resultInfo?.resultMsg || RESPMSG || "FAILED"}.</p>
+                <p style="color: #666; font-size: 14px; margin-bottom: 25px;">Paytm reported a failed transaction.</p>
                 <button onclick="window.location.href='/profile'" style="background-color: #6366f1; color: white; border: none; padding: 12px 30px; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 14px;">Try Again</button>
               </div>
             </body>
@@ -6132,7 +6682,7 @@ export async function startServer() {
 
   const userLastDepositTime = new Map<string, number>();
 
-  // Helper: Verify payment and instantly credit user wallet (No pending requests, 0 Firestore writes on failed attempts)
+  // Helper: Verify payment and instantly credit user wallet (No pending auto-approvals, uses verified gateway amount only)
   async function verifyAndCreditPayment(params: {
     userId: string;
     userEmail?: string;
@@ -6144,7 +6694,7 @@ export async function startServer() {
     const { userId, userEmail, amount, utr, clientTxnId, authHeader } = params;
     const cleanUtr = String(utr || "").replace(/\D/g, "").trim();
 
-    if (!userId || !amount || isNaN(amount) || amount <= 0) {
+    if (!userId || !Number.isFinite(amount) || amount <= 0 || amount > 1000000) {
       return { success: false, status: 400, error: "Invalid user ID or deposit amount." };
     }
 
@@ -6152,8 +6702,13 @@ export async function startServer() {
       return { success: false, status: 400, error: "Invalid UTR number. Please enter a valid 12-digit transaction ID." };
     }
 
+    const uDocCheck = (await getTursoDoc("users", userId)) || (await getDocSafe("users", userId).catch(() => null))?.data();
+    if (uDocCheck?.isBlocked === true || uDocCheck?.blocked === true) {
+      return { success: false, status: 403, error: "Account is suspended." };
+    }
+
     // 0. Strict Anti-Duplicate Check
-    if (isUtrAlreadyClaimed(cleanUtr)) {
+    if (isUtrAlreadyClaimed(cleanUtr) || (await isPaymentClaimedInTurso(cleanUtr))) {
       return { success: false, status: 400, error: "This UTR number has already been verified and credited to balance. Duplicate submissions are not allowed." };
     }
 
@@ -6166,99 +6721,106 @@ export async function startServer() {
 
     try {
       // 1. Check in-memory deposits cache first (0 Firestore reads)
-    let isAlreadyVerified = false;
-    if (serverCache.deposits.size > 0) {
-      const cachedDeps = Array.from(serverCache.deposits.values()).map((d: any) => d.data || d);
-      isAlreadyVerified = cachedDeps.some((d: any) => 
-        String(d.utr || "").replace(/\D/g, "").trim() === cleanUtr && 
-        (d.status === "approved" || d.status === "completed")
-      );
-    }
+      let isAlreadyVerified = false;
+      if (serverCache.deposits.size > 0) {
+        const cachedDeps = Array.from(serverCache.deposits.values()).map((d: any) => d.data || d);
+        isAlreadyVerified = cachedDeps.some((d: any) => 
+          String(d.utr || "").replace(/\D/g, "").trim() === cleanUtr && 
+          (d.status === "approved" || d.status === "completed")
+        );
+      }
 
-    // Secondary check against Turso database if not found in cache
-    if (!isAlreadyVerified) {
-      try {
-        const client = getTursoClient();
-        if (client) {
-          const res = await client.execute({
-            sql: `SELECT * FROM smm_deposits WHERE transaction_id = ? LIMIT 1;`,
-            args: [cleanUtr]
-          });
-          if (res.rows.length > 0) {
-            const row = res.rows[0];
-            if (row.status === "approved" || row.status === "completed") {
-              isAlreadyVerified = true;
+      // Secondary check against Turso database if not found in cache
+      if (!isAlreadyVerified) {
+        try {
+          const client = getTursoClient();
+          if (client) {
+            const res = await client.execute({
+              sql: `SELECT * FROM smm_deposits WHERE transaction_id = ? LIMIT 1;`,
+              args: [cleanUtr]
+            });
+            if (res.rows.length > 0) {
+              const row = res.rows[0];
+              if (row.status === "approved" || row.status === "completed") {
+                isAlreadyVerified = true;
+              }
             }
           }
-        }
-      } catch (e) {}
-    }
-
-    if (isAlreadyVerified) {
-      return { success: false, status: 400, error: "This UTR number has already been verified and credited to balance. Duplicate submissions are not allowed." };
-    }
-
-    // 2. Check Gateway Webhook Memory Cache (Real-time confirmed payments from Paytm/PhonePe/UPIGateway)
-    let isVerified = false;
-    let verifiedProvider = "gateway_auto";
-
-    // Check Local Bank Alerts from Telegram Bot / SMS (0 Firestore Reads!)
-    const alertClaim = verifyAndClaimAlert(cleanUtr, amount, userId, userEmail);
-    if (alertClaim.success && alertClaim.alert) {
-      isVerified = true;
-      verifiedProvider = alertClaim.alert.senderBank || "telegram_bot";
-      console.log(`[AUTO-VERIFY] Matched disk bank alert for UTR ${cleanUtr}: ₹${alertClaim.alert.amount} (${verifiedProvider})`);
-    } else if (alertClaim.status === 400) {
-      return { success: false, status: 400, error: alertClaim.error };
-    }
-
-    const matchedWebhookPayment = serverCache.received_gateway_payments.get(cleanUtr);
-
-    if (matchedWebhookPayment) {
-      const receivedAmt = Number(matchedWebhookPayment.amount || 0);
-      if (receivedAmt >= amount || Math.abs(receivedAmt - amount) <= 1) {
-        isVerified = true;
-        verifiedProvider = matchedWebhookPayment.provider || "webhook_auto";
-        console.log(`[AUTO-VERIFY] Matched incoming ${verifiedProvider} webhook payment for UTR ${cleanUtr}: ₹${receivedAmt}`);
-      } else {
-        return { 
-          success: false, 
-          status: 400, 
-          error: `Amount mismatch: Received payment for this UTR was ₹${receivedAmt}, but requested deposit is ₹${amount}.` 
-        };
+        } catch (e) {}
       }
-    }
 
-    // 3. If not in webhook memory, verify against configured Gateway API (Paytm Business, PhonePe, UPIGateway, SMMQR, VPAAPI, etc.)
-    const settingsSnap = await getDocSafe("settings", "payment");
-    const settings = settingsSnap.data() || {};
+      if (isAlreadyVerified) {
+        return { success: false, status: 400, error: "This UTR number has already been verified and credited to balance. Duplicate submissions are not allowed." };
+      }
 
-    if (!isVerified) {
-      const provider = settings.qrAutoProvider || "paytm_business";
-      const apiKey = settings.qrAutoApiKey || settings.customGateway1Key;
-      const secret = settings.qrAutoToken || settings.customGateway1Secret;
-      const customUrl = settings.qrAutoUrl || settings.customGateway1Url;
+      // 2. Check Verified Bank Alerts & Verified Webhook Cache
+      let isVerified = false;
+      let verifiedProvider = "gateway_auto";
+      let verifiedAmount = 0;
 
-      if (provider === "paytm_business" || settings.paytmEnabled) {
-        const mid = settings.paytmMid || apiKey;
-        if (mid) {
+      // Check Local Bank Alerts from Telegram Bot / SMS (0 Firestore Reads!)
+      const alertClaim = verifyAndClaimAlert(cleanUtr, amount, userId, userEmail);
+      if (alertClaim.success && alertClaim.alert) {
+        const alertAmt = Number(alertClaim.alert.amount || 0);
+        if (alertAmt > 0 && alertAmt + 1 >= amount) {
+          isVerified = true;
+          verifiedAmount = alertAmt;
+          verifiedProvider = alertClaim.alert.senderBank || "telegram_bot";
+          console.log(`[AUTO-VERIFY] Matched disk bank alert for UTR ${cleanUtr}: ₹${alertAmt} (${verifiedProvider})`);
+        } else {
+          return { success: false, status: 400, error: `Amount mismatch: Received ₹${alertAmt}, requested ₹${amount}.` };
+        }
+      } else if (alertClaim.status === 400) {
+        return { success: false, status: 400, error: alertClaim.error };
+      }
+
+      const matchedWebhookPayment = !isVerified ? serverCache.received_gateway_payments.get(cleanUtr) : null;
+      if (matchedWebhookPayment && matchedWebhookPayment.verifiedServerSide === true) {
+        const receivedAmt = Number(matchedWebhookPayment.amount || 0);
+        if (receivedAmt > 0 && receivedAmt + 1 >= amount) {
+          isVerified = true;
+          verifiedAmount = receivedAmt;
+          verifiedProvider = matchedWebhookPayment.provider || "webhook_auto";
+          console.log(`[AUTO-VERIFY] Matched verified ${verifiedProvider} webhook payment for UTR ${cleanUtr}: ₹${receivedAmt}`);
+        } else {
+          return { 
+            success: false, 
+            status: 400, 
+            error: `Amount mismatch: Received payment for this UTR was ₹${receivedAmt}, but requested deposit is ₹${amount}.` 
+          };
+        }
+      }
+
+      // 3. Verify against configured Gateway API
+      const settingsSnap = await getDocSafe("settings", "payment");
+      const settings = settingsSnap.data() || {};
+
+      if (!isVerified) {
+        const provider = settings.qrAutoProvider || "paytm_business";
+        const apiKey = settings.qrAutoApiKey || settings.customGateway1Key;
+        const secret = settings.qrAutoToken || settings.customGateway1Secret;
+        const customUrl = settings.qrAutoUrl || settings.customGateway1Url;
+
+        if ((provider === "paytm_business" || settings.paytmEnabled) && settings.paytmMid && settings.paytmMerchantKey) {
+          const mid = settings.paytmMid;
+          const mkey = settings.paytmMerchantKey;
           try {
             const isProd = settings.paytmEnv === "production";
             const statusUrl = isProd
               ? `https://securegw.paytm.in/v3/order/status`
               : `https://securegw-stage.paytm.in/v3/order/status`;
-            
+            const bodyParams = { mid, orderId: clientTxnId || `ORDER_${cleanUtr}` };
+            const sig = generatePaytmSignature(JSON.stringify(bodyParams), mkey);
             const statusRes = await axios.post(statusUrl, {
-              body: {
-                mid: mid,
-                orderId: clientTxnId || `ORDER_${cleanUtr}`
-              }
+              body: bodyParams,
+              head: { signature: sig }
             }, { timeout: 12000 });
 
             if (statusRes.data?.body?.resultInfo?.resultStatus === "TXN_SUCCESS") {
               const paytmAmt = Number(statusRes.data?.body?.txnAmount || 0);
-              if (!paytmAmt || paytmAmt >= amount || Math.abs(paytmAmt - amount) <= 1) {
+              if (paytmAmt > 0 && paytmAmt + 1 >= amount) {
                 isVerified = true;
+                verifiedAmount = paytmAmt;
                 verifiedProvider = "paytm_business";
               }
             }
@@ -6266,273 +6828,259 @@ export async function startServer() {
             console.warn("[PAYTM-STATUS-API]", pErr.message);
           }
         }
-      }
 
-      if (!isVerified && (provider === "phonepe_business" || settings.phonepeEnabled)) {
-        const merchantId = settings.phonepeMerchantId || apiKey;
-        if (merchantId) {
+        if (!isVerified && (provider === "phonepe_business" || settings.phonepeEnabled) && settings.phonepeMerchantId && settings.phonepeSaltKey) {
+          const merchantId = settings.phonepeMerchantId;
+          const saltKey = settings.phonepeSaltKey;
+          const saltIndex = settings.phonepeSaltIndex || "1";
+          const txnRef = clientTxnId || cleanUtr;
           try {
             const isProd = settings.phonepeEnv === "production";
             const phonepeUrl = isProd
-              ? `https://api.phonepe.com/apis/hermes/pg/v1/status/${merchantId}/${clientTxnId || cleanUtr}`
-              : `https://api-preprod.phonepe.com/apis/pg-sandbox/pg/v1/status/${merchantId}/${clientTxnId || cleanUtr}`;
-            
+              ? `https://api.phonepe.com/apis/hermes/pg/v1/status/${merchantId}/${txnRef}`
+              : `https://api-preprod.phonepe.com/apis/pg-sandbox/pg/v1/status/${merchantId}/${txnRef}`;
+            const sha256 = crypto.createHash("sha256").update(`/pg/v1/status/${merchantId}/${txnRef}` + saltKey).digest("hex");
             const ppRes = await axios.get(phonepeUrl, {
               headers: {
                 "X-MERCHANT-ID": merchantId,
+                "X-VERIFY": `${sha256}###${saltIndex}`,
                 "Content-Type": "application/json"
               },
               timeout: 12000
             });
             if (ppRes.data?.code === "PAYMENT_SUCCESS") {
-              isVerified = true;
-              verifiedProvider = "phonepe_business";
+              const ppAmt = Number(Number(ppRes.data?.data?.amount || 0) / 100);
+              if (ppAmt > 0 && ppAmt + 1 >= amount) {
+                isVerified = true;
+                verifiedAmount = ppAmt;
+                verifiedProvider = "phonepe_business";
+              }
             }
           } catch (ppErr: any) {
             console.warn("[PHONEPE-STATUS-API]", ppErr.message);
           }
         }
-      }
 
-      if (!isVerified && provider === "upigateway") {
-        const verifyUrl = customUrl || "https://api.upigateway.com/api/v1/verify_payment";
-        try {
-          const apiRes = await axios.post(verifyUrl, {
-            key: apiKey,
-            utr: cleanUtr,
-            client_txn_id: clientTxnId
-          }, { timeout: 15000 });
-          if (apiRes.data?.status === true || apiRes.data?.msg?.toLowerCase().includes("success")) {
-            isVerified = true;
-            verifiedProvider = "upigateway";
-          }
-        } catch (uErr: any) {
-          console.warn("[UPIGATEWAY-VERIFY]", uErr.message);
-        }
-      }
-
-      if (!isVerified && provider === "smmqr") {
-        const verifyUrl = customUrl || "https://smmqr.com/api/v1/verify-payment";
-        try {
-          const apiRes = await axios.get(verifyUrl, {
-            params: {
-              api_key: apiKey,
-              token: secret,
+        if (!isVerified && provider === "upigateway" && apiKey && clientTxnId) {
+          const verifyUrl = customUrl || "https://api.upigateway.com/api/v1/check_order_status";
+          try {
+            const apiRes = await axios.post(verifyUrl, {
+              key: apiKey,
               utr: cleanUtr,
-              amount: amount
-            },
-            timeout: 15000
-          });
-          if (apiRes.data?.status === "success" || apiRes.data?.success === true) {
-            isVerified = true;
-            verifiedProvider = "smmqr";
-          }
-        } catch (sErr: any) {
-          console.warn("[SMMQR-VERIFY]", sErr.message);
-        }
-      }
-
-      if (!isVerified && provider === "vpaapi") {
-        const verifyUrl = customUrl || "https://vpaapi.com/api/verify";
-        try {
-          const apiRes = await axios.post(verifyUrl, {
-            api_key: apiKey,
-            utr: cleanUtr,
-            amount: amount
-          }, { timeout: 15000 });
-          if (apiRes.data?.status === "success" || apiRes.data?.success === true) {
-            isVerified = true;
-            verifiedProvider = "vpaapi";
-          }
-        } catch (vErr: any) {
-          console.warn("[VPAAPI-VERIFY]", vErr.message);
-        }
-      }
-
-      if (!isVerified && customUrl && provider === "custom") {
-        try {
-          const apiRes = await axios.post(customUrl, {
-            key: apiKey,
-            token: secret,
-            utr: cleanUtr,
-            amount: amount
-          }, { timeout: 15000 });
-          if (apiRes.data?.status === "success" || apiRes.data?.success === true) {
-            isVerified = true;
-            verifiedProvider = "custom";
-          }
-        } catch (cErr: any) {
-          console.warn("[CUSTOM-VERIFY]", cErr.message);
-        }
-      }
-
-      // Check global auto-approve setting if enabled by Admin
-      if (!isVerified && settings.autoApproveDeposits === true) {
-        isVerified = true;
-        verifiedProvider = "admin_auto_approve";
-      }
-    }
-
-    // 3.5 Check Firestore sms_forwarder_pool (persistent pool shared with Vercel)
-    if (!isVerified) {
-      try {
-        const poolSnap = await getDocSafe("sms_forwarder_pool", cleanUtr);
-        if (poolSnap.exists) {
-          const poolData = poolSnap.data() || {};
-          if (poolData.status !== "claimed") {
-            const poolAmt = Number(poolData.amount || 0);
-            if (!amount || poolAmt >= amount || Math.abs(poolAmt - amount) <= 1) {
+              client_txn_id: clientTxnId
+            }, { timeout: 15000 });
+            const gwStatus = String(apiRes.data?.data?.status || "").toLowerCase();
+            const gwAmt = Number(apiRes.data?.data?.amount || 0);
+            if ((apiRes.data?.status === true && gwStatus === "success") && gwAmt > 0 && gwAmt + 1 >= amount) {
               isVerified = true;
-              verifiedProvider = "sms_forwarder";
-              console.log(`[AUTO-VERIFY] Matched Firestore sms_forwarder_pool for UTR ${cleanUtr}: ₹${poolAmt}`);
-              try {
-                await updateDocSafe("sms_forwarder_pool", cleanUtr, {
-                  status: "claimed",
-                  claimedBy: userId,
-                  claimedEmail: userEmail || "",
-                  claimedAt: new Date().toISOString()
-                });
-              } catch (uErr) {}
+              verifiedAmount = gwAmt;
+              verifiedProvider = "upigateway";
+            }
+          } catch (uErr: any) {
+            console.warn("[UPIGATEWAY-VERIFY]", uErr.message);
+          }
+        }
+
+        if (!isVerified && provider === "smmqr" && apiKey) {
+          const verifyUrl = customUrl || "https://smmqr.com/api/v1/verify-payment";
+          try {
+            const apiRes = await axios.get(verifyUrl, {
+              params: { api_key: apiKey, token: secret, utr: cleanUtr, amount },
+              timeout: 15000
+            });
+            const gwAmt = Number(apiRes.data?.amount || apiRes.data?.data?.amount || 0);
+            if ((apiRes.data?.status === "success" || apiRes.data?.success === true) && gwAmt > 0 && gwAmt + 1 >= amount) {
+              isVerified = true;
+              verifiedAmount = gwAmt;
+              verifiedProvider = "smmqr";
+            }
+          } catch (sErr: any) {
+            console.warn("[SMMQR-VERIFY]", sErr.message);
+          }
+        }
+
+        if (!isVerified && provider === "vpaapi" && apiKey) {
+          const verifyUrl = customUrl || "https://vpaapi.com/api/verify";
+          try {
+            const apiRes = await axios.post(verifyUrl, {
+              api_key: apiKey, utr: cleanUtr, amount
+            }, { timeout: 15000 });
+            const gwAmt = Number(apiRes.data?.amount || apiRes.data?.data?.amount || 0);
+            if ((apiRes.data?.status === "success" || apiRes.data?.success === true) && gwAmt > 0 && gwAmt + 1 >= amount) {
+              isVerified = true;
+              verifiedAmount = gwAmt;
+              verifiedProvider = "vpaapi";
+            }
+          } catch (vErr: any) {
+            console.warn("[VPAAPI-VERIFY]", vErr.message);
+          }
+        }
+      }
+
+      // 3.5 Check Firestore sms_forwarder_pool (persistent pool)
+      if (!isVerified) {
+        try {
+          const poolSnap = await getDocSafe("sms_forwarder_pool", cleanUtr);
+          if (poolSnap.exists) {
+            const poolData = poolSnap.data() || {};
+            if (poolData.status !== "claimed") {
+              const poolAmt = Number(poolData.amount || 0);
+              if (poolAmt > 0 && poolAmt + 1 >= amount) {
+                isVerified = true;
+                verifiedAmount = poolAmt;
+                verifiedProvider = "sms_forwarder";
+                console.log(`[AUTO-VERIFY] Matched Firestore sms_forwarder_pool for UTR ${cleanUtr}: ₹${poolAmt}`);
+                try {
+                  await updateDocSafe("sms_forwarder_pool", cleanUtr, {
+                    status: "claimed",
+                    claimedBy: userId,
+                    claimedEmail: userEmail || "",
+                    claimedAt: new Date().toISOString()
+                  });
+                } catch (uErr) {}
+              }
             }
           }
+        } catch (poolErr: any) {
+          console.warn("[SMS-POOL-CHECK-FAIL]", poolErr.message);
         }
-      } catch (poolErr: any) {
-        console.warn("[SMS-POOL-CHECK-FAIL]", poolErr.message);
       }
-    }
 
-    // 4. If NOT verified:
-    if (!isVerified) {
-      // Register in pending UTR queue in memory
-      serverCache.pending_user_utrs.set(cleanUtr, {
-        userId,
-        userEmail: userEmail || "",
-        amount: Number(amount),
-        timestamp: Date.now()
-      });
-
-      // Save as pending deposit record so Admin sees it in Deposits tab & can approve manually
-      const pendingDepId = `dep_pending_${cleanUtr}`;
-      const pendingDepData = {
-        id: pendingDepId,
-        userId,
-        userEmail: userEmail || "not-provided",
-        amount: Number(amount),
-        utr: cleanUtr,
-        status: "pending",
-        type: "manual_upi",
-        provider: "upi_manual",
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      };
-      await setDocSafe("deposits", pendingDepId, pendingDepData);
-      serverCache.deposits.set(pendingDepId, { data: pendingDepData, time: Date.now() });
-      savePersistentCache();
-
-      // Also register in pending_user_utrs
-      try {
-        await setDocSafe("pending_user_utrs", cleanUtr, {
-          utr: cleanUtr,
+      // 4. If NOT verified: queue pending manual verification and return 400
+      if (!isVerified || !Number.isFinite(verifiedAmount) || verifiedAmount <= 0) {
+        serverCache.pending_user_utrs.set(cleanUtr, {
           userId,
           userEmail: userEmail || "",
           amount: Number(amount),
-          timestamp: new Date().toISOString()
+          timestamp: Date.now()
         });
-      } catch (pendErr: any) {
-        console.warn("[PENDING-UTR-FIRESTORE-FAIL]", pendErr.message);
+
+        const pendingDepId = `dep_pending_${cleanUtr}`;
+        const pendingDepData = {
+          id: pendingDepId,
+          userId,
+          userEmail: userEmail || "not-provided",
+          amount: Number(amount),
+          utr: cleanUtr,
+          status: "pending",
+          type: "manual_upi",
+          provider: "upi_manual",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        await setDocSafe("deposits", pendingDepId, pendingDepData);
+        serverCache.deposits.set(pendingDepId, { data: pendingDepData, time: Date.now() });
+        savePersistentCache();
+
+        try {
+          await setDocSafe("pending_user_utrs", cleanUtr, {
+            utr: cleanUtr,
+            userId,
+            userEmail: userEmail || "",
+            amount: Number(amount),
+            timestamp: new Date().toISOString()
+          });
+        } catch (pendErr: any) {}
+
+        return { 
+          success: false, 
+          status: 400, 
+          error: `Payment verification pending: No confirmed transaction received yet for UTR ${cleanUtr}. If you just completed the payment, please wait 15–30 seconds for the Bank/UPI SMS to arrive, then click Confirm again.` 
+        };
       }
 
-      return { 
-        success: false, 
-        status: 400, 
-        error: `Payment verification pending: No confirmed transaction received yet for UTR ${cleanUtr}. If you just completed the payment, please wait 15–30 seconds for the Bank/UPI SMS to arrive, then click Confirm again.` 
+      // 5. Claim permanently in Turso atomic lock right before wallet credit
+      const atomicClaim = await tryClaimPaymentInTurso(
+        [cleanUtr],
+        { utr: cleanUtr, userId, amount: verifiedAmount, method: verifiedProvider }
+      );
+      if (!atomicClaim.claimed) {
+        return { success: false, status: 400, error: "This UTR number has already been verified and credited to balance. Duplicate submissions are not allowed." };
+      }
+
+      const adjusted = await adjustUserBalanceSafe(userId, verifiedAmount, authHeader);
+      if (!adjusted) {
+        return { success: false, status: 500, error: "Payment verified, but failed to credit wallet. Please contact support." };
+      }
+
+      const existingLog = (serverCache.sms_forwarder_logs || []).find((l: any) => l.utr === cleanUtr);
+      if (existingLog) {
+        existingLog.status = "claimed";
+        existingLog.claimedBy = userId;
+        existingLog.claimedEmail = userEmail || "";
+        existingLog.claimedAt = new Date().toISOString();
+      }
+      serverCache.pending_user_utrs.delete(cleanUtr);
+      try { await deleteDocSafe("pending_user_utrs", cleanUtr); } catch (e) {}
+
+      const userDoc = await getDocSafe("users", userId);
+      const newBalance = userDoc.data()?.balance || 0;
+
+      const depositId = `dep_auto_${cleanUtr}_${Date.now()}`;
+      const depositData = {
+        id: depositId,
+        userId,
+        userEmail: userEmail || "not-provided",
+        amount: verifiedAmount,
+        utr: cleanUtr,
+        status: "approved",
+        type: "auto_gateway_verify",
+        provider: verifiedProvider,
+        verifiedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString()
       };
+
+      await addDocSafe("deposits", depositData);
+      try { await setTursoDoc("deposits", depositId, depositData); } catch (e) {}
+      serverCache.deposits.set(depositId, { data: depositData, time: Date.now() });
+      savePersistentCache();
+
+      await addDocSafe("transactions", {
+        userId,
+        amount: verifiedAmount,
+        type: "deposit",
+        method: verifiedProvider,
+        status: "success",
+        utr: cleanUtr,
+        timestamp: new Date().toISOString(),
+        description: `Auto Verified Deposit (UTR: ${cleanUtr})`
+      });
+
+      serverCache.received_gateway_payments.delete(cleanUtr);
+
+      await creditReferralCommissionInTurso(userId, verifiedAmount, cleanUtr || depositId);
+      console.log(`[AUTO-DEPOSIT-SUCCESS] Verified and credited ₹${verifiedAmount} for user ${userId} (UTR: ${cleanUtr})`);
+
+      globalClaimedUtrs.add(cleanUtr);
+
+      return {
+        success: true,
+        status: 200,
+        amount: verifiedAmount,
+        newBalance,
+        message: `Payment verified successfully! ₹${verifiedAmount} added to your wallet.`
+      };
+    } finally {
+      globalUtrLocks.delete(cleanUtr);
     }
-
-    // 5. Payment is confirmed: Credit user's wallet
-    const adjusted = await adjustUserBalanceSafe(userId, amount, authHeader);
-    if (!adjusted) {
-      return { success: false, status: 500, error: "Payment verified, but failed to credit wallet. Please contact support." };
-    }
-
-    // Mark SMS log as claimed if it came from SMS Forwarder
-    const existingLog = (serverCache.sms_forwarder_logs || []).find((l: any) => l.utr === cleanUtr);
-    if (existingLog) {
-      existingLog.status = "claimed";
-      existingLog.claimedBy = userId;
-      existingLog.claimedEmail = userEmail || "";
-      existingLog.claimedAt = new Date().toISOString();
-    }
-    serverCache.pending_user_utrs.delete(cleanUtr);
-    try {
-      await deleteDocSafe("pending_user_utrs", cleanUtr);
-    } catch (e) {}
-
-    // Fetch new balance
-    const userDoc = await getDocSafe("users", userId);
-    const newBalance = userDoc.data()?.balance || 0;
-
-    // Save ONE approved deposit record
-    const depositId = `dep_auto_${cleanUtr}_${Date.now()}`;
-    const depositData = {
-      id: depositId,
-      userId,
-      userEmail: userEmail || "not-provided",
-      amount: Number(amount),
-      utr: cleanUtr,
-      status: "approved",
-      type: "auto_gateway_verify",
-      provider: verifiedProvider,
-      verifiedAt: new Date().toISOString(),
-      createdAt: new Date().toISOString()
-    };
-
-    await addDocSafe("deposits", depositData);
-    try {
-      await setTursoDoc("deposits", depositId, depositData);
-    } catch (e) {}
-    serverCache.deposits.set(depositId, { data: depositData, time: Date.now() });
-    savePersistentCache();
-
-    // Log transaction
-    await addDocSafe("transactions", {
-      userId,
-      amount: Number(amount),
-      type: "deposit",
-      method: verifiedProvider,
-      status: "success",
-      utr: cleanUtr,
-      timestamp: new Date().toISOString(),
-      description: `Auto Verified Deposit (UTR: ${cleanUtr})`
-    });
-
-    // Remove from webhook cache once used
-    serverCache.received_gateway_payments.delete(cleanUtr);
-
-    await creditReferralCommissionInTurso(userId, Number(amount), cleanUtr || depositId);
-    console.log(`[AUTO-DEPOSIT-SUCCESS] Verified and credited ₹${amount} for user ${userId} (UTR: ${cleanUtr})`);
-
-    globalClaimedUtrs.add(cleanUtr);
-
-    return {
-      success: true,
-      status: 200,
-      amount: Number(amount),
-      newBalance,
-      message: `Payment verified successfully! ₹${amount} added to your wallet.`
-    };
-  } finally {
-    globalUtrLocks.delete(cleanUtr);
   }
-}
 
   // Confirm Payment & Auto Verify endpoint
   app.post("/api/deposits/submit-manual", async (req, res) => {
-    const { amount, utr, userId, userEmail } = req.body;
-    const user_id = userId;
+    const authUser = await getAuthUser(req);
+    if (!authUser) {
+      return res.status(401).json({ error: "Authentication required." });
+    }
+    const { amount, utr, userId: reqUserId, userEmail: reqEmail } = req.body || {};
+    const requestedUid = String(reqUserId || authUser.uid).trim();
+    if (!authUser.isAdmin && requestedUid !== authUser.uid) {
+      return res.status(403).json({ error: "Forbidden: Cannot submit deposit for another user." });
+    }
+    const user_id = authUser.isAdmin ? requestedUid : authUser.uid;
+    const userEmail = authUser.isAdmin ? String(reqEmail || authUser.email || "") : authUser.email;
     const depositAmount = Number(amount);
     
-    if (!user_id || !depositAmount || isNaN(depositAmount) || depositAmount <= 0) {
+    if (!user_id || !Number.isFinite(depositAmount) || depositAmount <= 0 || depositAmount > 1000000) {
       return res.status(400).json({ error: "Invalid deposit amount or user ID." });
     }
 
@@ -6557,29 +7105,52 @@ export async function startServer() {
 
   // Pre-register QR Auto Order if provider requires it
   app.post("/api/deposits/create-qr-auto-order", async (req, res) => {
-    const { userId, amount, userEmail } = req.body;
-    if (!userId || !amount) return res.status(400).json({ error: "Missing fields" });
+    const authUser = await getAuthUser(req);
+    if (!authUser) {
+      return res.status(401).json({ error: "Authentication required." });
+    }
+    const { userId: reqUserId, amount, userEmail: reqEmail } = req.body || {};
+    const requestedUid = String(reqUserId || authUser.uid).trim();
+    if (!authUser.isAdmin && requestedUid !== authUser.uid) {
+      return res.status(403).json({ error: "Forbidden." });
+    }
+    const userId = authUser.isAdmin ? requestedUid : authUser.uid;
+    const userEmail = authUser.isAdmin ? String(reqEmail || authUser.email || "") : authUser.email;
+    const amt = Number(amount || 0);
+    if (!userId || !Number.isFinite(amt) || amt <= 0 || amt > 1000000) {
+      return res.status(400).json({ error: "Missing or invalid fields" });
+    }
 
     try {
       const settingsSnap = await getDocSafe("settings", "payment");
       const settings = settingsSnap.data() || {};
-      
       const { qrAutoProvider, qrAutoApiKey } = settings;
       
-      if (qrAutoProvider === "upigateway") {
+      if (qrAutoProvider === "upigateway" && qrAutoApiKey) {
         const createUrl = "https://api.upigateway.com/api/v1/create_order";
-        const client_txn_id = `DEP_${Date.now()}_${userId}`.slice(0, 30);
+        const client_txn_id = `DEP_${userId}_${Date.now()}`.slice(0, 30);
+        const baseOrigin = String(process.env.APP_URL || "https://www.pyaresmmpanel.online").replace(/\/+$/, "");
+
+        await setDocSafe("gateway_orders", client_txn_id, {
+          id: client_txn_id,
+          gateway: "upigateway",
+          userId,
+          userEmail,
+          amount: amt,
+          status: "created",
+          createdAt: new Date().toISOString()
+        });
         
         try {
           const apiRes = await axios.post(createUrl, {
             key: qrAutoApiKey,
             client_txn_id: client_txn_id,
-            amount: amount,
+            amount: amt,
             p_info: "Wallet Deposit",
             customer_name: userEmail?.split("@")[0] || "User",
             customer_email: userEmail || "user@example.com",
             customer_mobile: "9999999999",
-            redirect_url: `${req.headers.origin}/profile`
+            redirect_url: `${baseOrigin}/profile`
           }, { timeout: 15000 });
 
           if (apiRes.data?.status === true || apiRes.data?.msg?.toLowerCase().includes("success")) {
@@ -6605,10 +7176,22 @@ export async function startServer() {
 
   // Verify QR Auto Payment (Paytm / PhonePe / UPIGateway / UPI)
   app.post("/api/deposits/verify-qr-auto", async (req, res) => {
-    const { userId, amount, utr, client_txn_id, userEmail } = req.body;
-    if (!userId || !amount || !utr) return res.status(400).json({ error: "Missing fields" });
+    const authUser = await getAuthUser(req);
+    if (!authUser) {
+      return res.status(401).json({ error: "Authentication required." });
+    }
+    const { userId: reqUserId, amount, utr, client_txn_id, userEmail: reqEmail } = req.body || {};
+    const requestedUid = String(reqUserId || authUser.uid).trim();
+    if (!authUser.isAdmin && requestedUid !== authUser.uid) {
+      return res.status(403).json({ error: "Forbidden." });
+    }
+    const userId = authUser.isAdmin ? requestedUid : authUser.uid;
+    const userEmail = authUser.isAdmin ? String(reqEmail || authUser.email || "") : authUser.email;
+    const numAmt = Number(amount || 0);
+    if (!userId || !Number.isFinite(numAmt) || numAmt <= 0 || numAmt > 1000000 || !utr) {
+      return res.status(400).json({ error: "Missing or invalid fields" });
+    }
 
-    // Rate-limiting check
     const now = Date.now();
     const lastSub = userLastDepositTime.get(userId) || 0;
     if (now - lastSub < 3000) {
@@ -6619,7 +7202,7 @@ export async function startServer() {
     const result = await verifyAndCreditPayment({
       userId,
       userEmail,
-      amount: Number(amount),
+      amount: numAmt,
       utr,
       clientTxnId: client_txn_id,
       authHeader: req.headers.authorization as string
@@ -6628,44 +7211,44 @@ export async function startServer() {
     return res.status(result.status).json(result);
   });
   
-  // Paytm Business Webhook Handler
+  // Paytm Business Webhook Handler (Server-to-server status verified before crediting)
   app.post("/api/webhooks/paytm", async (req, res) => {
     try {
       const data = req.body || {};
-      console.log("[WEBHOOK-PAYTM] Received notification:", JSON.stringify(data));
+      const orderId = String(data.ORDERID || data.orderId || "").trim();
+      if (!orderId) return res.status(400).json({ error: "Missing orderId" });
 
-      const status = data.STATUS || data.status;
-      const amount = parseFloat(data.TXNAMOUNT || data.txnAmount || data.amount || 0);
-      const utr = String(data.BANKTXNID || data.bankTxnId || data.TXNID || data.txnId || data.utr || "").replace(/\D/g, "");
-      const orderId = String(data.ORDERID || data.orderId || "");
-
-      if (status === "TXN_SUCCESS" && utr) {
-        // Store in memory cache for immediate matching when user enters UTR
-        serverCache.received_gateway_payments.set(utr, {
-          amount,
-          provider: "paytm_business",
-          time: Date.now(),
-          orderId
-        });
-        console.log(`[WEBHOOK-PAYTM] Cached payment for UTR ${utr}: ₹${amount}`);
-
-        // If orderId has user encoded (e.g. DEP_userId_timestamp or TXN_userId_timestamp), credit directly!
-        let userId = "";
-        if (orderId.startsWith("DEP_") || orderId.startsWith("TXN_")) {
-          const parts = orderId.split("_");
-          if (parts.length >= 3) userId = parts[1];
-        }
-
-        if (userId && amount > 0) {
-          await verifyAndCreditPayment({
-            userId,
-            amount,
-            utr,
-            clientTxnId: orderId
-          });
-        }
+      const sS = await getDocSafe("settings", "payment");
+      const s = sS.data() || {};
+      if (!s.paytmMid || !s.paytmMerchantKey) {
+        return res.status(403).json({ error: "Paytm webhook not configured" });
       }
 
+      const isProd = s.paytmEnv === "production";
+      const statusUrl = isProd
+        ? "https://securegw.paytm.in/v3/order/status"
+        : "https://securegw-stage.paytm.in/v3/order/status";
+      const bodyParams = { mid: s.paytmMid, orderId };
+      const sig = generatePaytmSignature(JSON.stringify(bodyParams), s.paytmMerchantKey);
+      const statusRes = await axios.post(statusUrl, { body: bodyParams, head: { signature: sig } }, { timeout: 12000 });
+
+      if (statusRes.data?.body?.resultInfo?.resultStatus === "TXN_SUCCESS") {
+        const verifiedAmt = Number(statusRes.data.body.txnAmount || 0);
+        const utr = String(statusRes.data.body.bankTxnId || statusRes.data.body.txnId || "").replace(/\D/g, "");
+        if (verifiedAmt > 0 && utr) {
+          serverCache.received_gateway_payments.set(utr, {
+            amount: verifiedAmt,
+            provider: "paytm_business",
+            verifiedServerSide: true,
+            time: Date.now(),
+            orderId
+          });
+          const gwOrder = (await getTursoDoc("gateway_orders", orderId)) || (await getDocSafe("gateway_orders", orderId).catch(() => null))?.data();
+          if (gwOrder?.userId) {
+            await verifyAndCreditPayment({ userId: String(gwOrder.userId), userEmail: gwOrder.userEmail, amount: verifiedAmt, utr, clientTxnId: orderId });
+          }
+        }
+      }
       res.status(200).send("OK");
     } catch (err: any) {
       console.error("[WEBHOOK-PAYTM-ERR]", err.message);
@@ -6673,61 +7256,44 @@ export async function startServer() {
     }
   });
 
-  // PhonePe Business Webhook Handler
+  // PhonePe Business Webhook Handler (X-VERIFY signature verified)
   app.post("/api/webhooks/phonepe", async (req, res) => {
     try {
-      console.log("[WEBHOOK-PHONEPE] Received notification");
-      let data = req.body || {};
+      const sS = await getDocSafe("settings", "payment");
+      const s = sS.data() || {};
+      const saltKey = String(s.phonepeSaltKey || "").trim();
+      const saltIndex = String(s.phonepeSaltIndex || "1").trim();
+      const rawResp = req.body?.response;
+      const hdrVerify = String(req.headers["x-verify"] || "").trim();
 
-      // PhonePe sends a base64 encoded 'response' string in standard merchant callback
-      if (data.response && typeof data.response === "string") {
-        try {
-          const decoded = Buffer.from(data.response, "base64").toString("utf-8");
-          data = JSON.parse(decoded);
-        } catch (decErr) {}
+      if (!saltKey || !rawResp || typeof rawResp !== "string" || !hdrVerify) {
+        return res.status(403).json({ error: "Unauthorized PhonePe webhook" });
+      }
+      const expectedSig = crypto.createHash("sha256").update(rawResp + saltKey).digest("hex") + "###" + saltIndex;
+      if (!safeTimingEqual(hdrVerify, expectedSig)) {
+        return res.status(403).json({ error: "Invalid PhonePe webhook signature" });
       }
 
+      const data = JSON.parse(Buffer.from(rawResp, "base64").toString("utf-8"));
       const code = data.code || data.status;
       const paymentData = data.data || {};
-      const utr = String(
-        paymentData.paymentInstrument?.utr || 
-        paymentData.paymentInstrument?.bankTransactionId || 
-        paymentData.utr || 
-        data.utr || 
-        ""
-      ).replace(/\D/g, "");
+      const utr = String(paymentData.paymentInstrument?.utr || paymentData.paymentInstrument?.bankTransactionId || paymentData.utr || "").replace(/\D/g, "");
+      const amount = Number(Number(paymentData.amount || 0) / 100);
+      const txnId = String(paymentData.merchantTransactionId || "");
 
-      // PhonePe amounts are in paise (divide by 100) or plain rupees
-      let amount = Number(paymentData.amount || data.amount || 0);
-      if (amount > 1000) amount = amount / 100;
-
-      const txnId = String(paymentData.merchantTransactionId || data.merchantTransactionId || "");
-
-      if ((code === "PAYMENT_SUCCESS" || code === "SUCCESS") && utr) {
+      if ((code === "PAYMENT_SUCCESS" || code === "SUCCESS") && utr && amount > 0) {
         serverCache.received_gateway_payments.set(utr, {
           amount,
           provider: "phonepe_business",
+          verifiedServerSide: true,
           time: Date.now(),
           orderId: txnId
         });
-        console.log(`[WEBHOOK-PHONEPE] Cached payment for UTR ${utr}: ₹${amount}`);
-
-        let userId = "";
-        if (txnId.startsWith("DEP_") || txnId.startsWith("TXN_")) {
-          const parts = txnId.split("_");
-          if (parts.length >= 3) userId = parts[1];
-        }
-
-        if (userId && amount > 0) {
-          await verifyAndCreditPayment({
-            userId,
-            amount,
-            utr,
-            clientTxnId: txnId
-          });
+        const gwOrder = txnId ? ((await getTursoDoc("gateway_orders", txnId)) || (await getDocSafe("gateway_orders", txnId).catch(() => null))?.data()) : null;
+        if (gwOrder?.userId) {
+          await verifyAndCreditPayment({ userId: String(gwOrder.userId), userEmail: gwOrder.userEmail, amount, utr, clientTxnId: txnId });
         }
       }
-
       res.status(200).send("OK");
     } catch (err: any) {
       console.error("[WEBHOOK-PHONEPE-ERR]", err.message);
@@ -6735,41 +7301,37 @@ export async function startServer() {
     }
   });
 
-  // UPIGateway.com Webhook Handler
+  // UPIGateway.com Webhook Handler (Server-to-server status verified before trusting payload)
   app.post("/api/webhooks/upigateway", async (req, res) => {
-    const data = req.body || {};
-    console.log("[WEBHOOK-UPIGATEWAY]", JSON.stringify(data));
-
     try {
-      const status = data.status;
+      const data = req.body || {};
+      const clientTxnId = String(data.client_txn_id || "").trim();
       const utr = String(data.utr || "").replace(/\D/g, "");
-      const amount = Number(data.amount || 0);
-      const clientTxnId = data.client_txn_id || "";
+      if (!clientTxnId || !utr) return res.status(400).json({ error: "Missing fields" });
 
-      if ((status === "success" || status === "COMPLETED") && utr) {
+      const sS = await getDocSafe("settings", "payment");
+      const settings = sS.data() || {};
+      const apiKey = String(settings.qrAutoApiKey || settings.customGateway1Key || "").trim();
+      if (!apiKey) return res.status(403).json({ error: "Gateway not configured" });
+
+      const verifyUrl = settings.qrAutoUrl || "https://api.upigateway.com/api/v1/check_order_status";
+      const apiRes = await axios.post(verifyUrl, { key: apiKey, utr, client_txn_id: clientTxnId }, { timeout: 12000 });
+      const gwStatus = String(apiRes.data?.data?.status || "").toLowerCase();
+      const verifiedAmt = Number(apiRes.data?.data?.amount || 0);
+
+      if (apiRes.data?.status === true && gwStatus === "success" && verifiedAmt > 0) {
         serverCache.received_gateway_payments.set(utr, {
-          amount,
+          amount: verifiedAmt,
           provider: "upigateway",
+          verifiedServerSide: true,
           time: Date.now(),
           orderId: clientTxnId
         });
-
-        let userId = "";
-        if (clientTxnId.startsWith("DEP_") || clientTxnId.startsWith("TXN_")) {
-          const parts = clientTxnId.split("_");
-          if (parts.length >= 3) userId = parts[1];
-        }
-
-        if (userId && amount > 0) {
-          await verifyAndCreditPayment({
-            userId,
-            amount,
-            utr,
-            clientTxnId
-          });
+        const gwOrder = (await getTursoDoc("gateway_orders", clientTxnId)) || (await getDocSafe("gateway_orders", clientTxnId).catch(() => null))?.data();
+        if (gwOrder?.userId) {
+          await verifyAndCreditPayment({ userId: String(gwOrder.userId), userEmail: gwOrder.userEmail, amount: verifiedAmt, utr, clientTxnId });
         }
       }
-      
       res.status(200).send("OK");
     } catch (err: any) {
       console.error("[WEBHOOK-UPIGATEWAY-ERR]", err.message);
@@ -6794,8 +7356,7 @@ export async function startServer() {
     };
   }
 
-  // Universal SMS Forwarder Webhook
-  // Accepts GET or POST from any Android SMS forwarder app (e.g. SMS Forwarder, MacroDroid, Tasker, AutoForward)
+  // Universal SMS Forwarder Webhook (Fail-closed secret verification required)
   app.all("/api/sms-webhook", async (req, res) => {
     try {
       let body = req.body || {};
@@ -6811,14 +7372,12 @@ export async function startServer() {
       }
       const query = req.query || {};
 
-      // Flexible extraction across different SMS forwarding app schemas
       let smsText = String(
         body.text || body.message || body.body || body.sms || body.content || body.msg || body.raw || body.textMessage ||
         body.msg_body || body.sms_body || body.data || body.notification ||
         query.text || query.message || query.body || query.sms || query.msg || ""
       ).trim();
 
-      // If still empty, inspect all string values in body
       if (!smsText && typeof body === "object") {
         for (const val of Object.values(body)) {
           if (typeof val === "string" && val.trim().length > 10) {
@@ -6839,25 +7398,24 @@ export async function startServer() {
         req.headers["x-sms-secret"] || req.headers["x-secret-key"] || ""
       ).trim();
 
-      // Check configured payment settings
       const settingsSnap = await getDocSafe("settings", "payment");
       const settings = settingsSnap.data() || {};
-      const expectedSecret = String(settings.smsForwarderSecret || "").trim();
+      const expectedSecret = String(settings.smsForwarderSecret || process.env.SMS_FORWARDER_SECRET || "").trim();
       const isSmsEnabled = settings.smsForwarderEnabled !== false;
 
       if (!isSmsEnabled) {
         return res.status(403).json({ success: false, error: "SMS Forwarder is currently disabled in Admin settings." });
       }
 
-      if (expectedSecret && receivedSecret !== expectedSecret) {
-        console.warn(`[SMS-FORWARDER-AUTH-FAIL] Secret mismatch from ${sender}`);
+      if (!expectedSecret || !safeTimingEqual(receivedSecret, expectedSecret)) {
+        console.warn(`[SMS-FORWARDER-AUTH-FAIL] Invalid or unconfigured SMS secret from ${sender}`);
         return res.status(401).json({ success: false, error: "Unauthorized: Invalid SMS secret key" });
       }
 
       if (!smsText) {
         return res.status(200).json({ 
           success: true, 
-          message: "SMS Forwarder webhook endpoint is live and ready. Forward SMS text using POST json or text with 'message' or 'text' key." 
+          message: "SMS Forwarder webhook endpoint is live and ready." 
         });
       }
 
@@ -6900,10 +7458,18 @@ export async function startServer() {
       const cleanUtr = parsed.utr;
       const amount = parsed.amount;
 
-      // 1. Cache the payment for user verification
+      // Save to disk bank_alerts so verifyAndClaimAlert can claim with authoritative alert.amount
+      await addBankAlert({
+        utr: cleanUtr,
+        amount,
+        senderBank: parsed.bank || sender,
+        rawText: smsText
+      }).catch(() => {});
+
       serverCache.received_gateway_payments.set(cleanUtr, {
         amount,
         provider: "sms_forwarder",
+        verifiedServerSide: true,
         sender,
         time: Date.now(),
         rawSms: smsText,
@@ -6913,7 +7479,6 @@ export async function startServer() {
 
       console.log(`[SMS-FORWARDER-CACHED] Available payment for UTR ${cleanUtr}: ₹${amount}`);
 
-      // 2. Check if a user entered this UTR earlier and was waiting in memory OR Firestore pending_user_utrs!
       let pendingUser = serverCache.pending_user_utrs.get(cleanUtr);
       if (!pendingUser) {
         try {
@@ -6925,13 +7490,13 @@ export async function startServer() {
       }
 
       let autoCredited = false;
-      if (pendingUser && (amount >= pendingUser.amount || Math.abs(amount - pendingUser.amount) <= 1)) {
+      if (pendingUser && amount + 1 >= Number(pendingUser.amount || 0)) {
         console.log(`[SMS-FORWARDER-AUTO-MATCH] Auto-crediting waiting user ${pendingUser.userId} for UTR ${cleanUtr} (₹${amount})`);
         try {
           const credRes = await verifyAndCreditPayment({
             userId: pendingUser.userId,
             userEmail: pendingUser.userEmail,
-            amount: pendingUser.amount,
+            amount,
             utr: cleanUtr
           });
           if (credRes.success) {
@@ -6947,7 +7512,6 @@ export async function startServer() {
         }
       }
 
-      // 3. Persist to Firestore sms_forwarder_pool so both Vercel & local server have access
       try {
         await setDocSafe("sms_forwarder_pool", cleanUtr, {
           utr: cleanUtr,
@@ -6986,11 +7550,11 @@ export async function startServer() {
   // Manual UTR and SMS Resolver (For Admin Instant Credit)
   app.post("/api/sms-forwarder/manual-resolve", async (req, res) => {
     try {
-      if (!isAuthorizedAdmin(req)) {
+      if (!(await isAuthorizedAdmin(req))) {
         console.warn(`[SECURITY] Blocked unauthorized manual-resolve attempt from IP: ${req.ip}`);
-        return res.status(403).json({ error: "Access Denied: Administrator secret and email required." });
+        return res.status(403).json({ error: "Access Denied: Admin authentication required." });
       }
-      const { utr, amount: reqAmount, userEmail, userId: reqUserId, adminEmail } = req.body || {};
+      const { utr, amount: reqAmount, userEmail, userId: reqUserId } = req.body || {};
       const cleanUtr = String(utr || "").replace(/\D/g, "");
       if (cleanUtr.length !== 12) {
         return res.status(400).json({ error: "Please provide a valid 12-digit UTR" });
@@ -7000,7 +7564,6 @@ export async function startServer() {
       let targetEmail = userEmail || "";
       let amountToCredit = Number(reqAmount || 0);
 
-      // Check pending in memory or Firestore
       let pending = serverCache.pending_user_utrs.get(cleanUtr);
       if (!pending) {
         try {
@@ -7015,10 +7578,9 @@ export async function startServer() {
         if (!amountToCredit) amountToCredit = Number(pending.amount || 0);
       }
 
-      // Check users collection if targetUserId not found
       if (!targetUserId && targetEmail) {
-        const userDocs = Array.from(serverCache.users.values());
-        const found = userDocs.find((u: any) => (u.email || "").toLowerCase() === targetEmail.toLowerCase());
+        const userDocs = Array.from(serverCache.users.values()).map((u: any) => u?.data || u);
+        const found = userDocs.find((u: any) => (u?.email || "").toLowerCase() === targetEmail.toLowerCase());
         if (found) targetUserId = found.uid || found.id;
       }
 
@@ -7028,19 +7590,30 @@ export async function startServer() {
         });
       }
 
-      if (amountToCredit <= 0) {
-        return res.status(400).json({ error: "Please specify an amount greater than ₹0" });
+      if (!Number.isFinite(amountToCredit) || amountToCredit <= 0 || amountToCredit > 1000000) {
+        return res.status(400).json({ error: "Please specify a valid amount greater than ₹0" });
       }
 
-      const credRes = await verifyAndCreditPayment({
+      const atomicClaim = await tryClaimPaymentInTurso(
+        [cleanUtr],
+        { utr: cleanUtr, userId: targetUserId, amount: amountToCredit, method: "manual-resolve" }
+      );
+      if (!atomicClaim.claimed) {
+        return res.status(400).json({ error: "This UTR has already been credited." });
+      }
+
+      await adjustUserBalanceSafe(targetUserId, amountToCredit, req.headers.authorization as string);
+      await addDocSafe("deposits", {
         userId: targetUserId,
-        userEmail: targetEmail,
+        userEmail: targetEmail || "not-provided",
         amount: amountToCredit,
         utr: cleanUtr,
-        authHeader: req.headers.authorization as string
+        status: "approved",
+        type: "admin_manual_resolve",
+        createdAt: new Date().toISOString()
       });
+      await creditReferralCommissionInTurso(targetUserId, amountToCredit, cleanUtr);
 
-      // Update pool and delete pending
       try {
         await setDocSafe("sms_forwarder_pool", cleanUtr, {
           utr: cleanUtr,
@@ -7056,8 +7629,7 @@ export async function startServer() {
 
       return res.json({
         success: true,
-        message: `Successfully credited ₹${amountToCredit} to user (${targetEmail || targetUserId}) for UTR ${cleanUtr}!`,
-        details: credRes
+        message: `Successfully credited ₹${amountToCredit} to user (${targetEmail || targetUserId}) for UTR ${cleanUtr}!`
       });
     } catch (err: any) {
       console.error("[MANUAL-RESOLVE-ERR]", err.message);
@@ -7065,8 +7637,11 @@ export async function startServer() {
     }
   });
 
-  // SMS Parser Test & Simulation Endpoint (For Admin testing)
+  // SMS Parser Test & Simulation Endpoint (For Admin testing ONLY)
   app.post("/api/sms-forwarder/test-parse", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const { smsText, simulate } = req.body || {};
       if (!smsText) return res.status(400).json({ error: "Missing smsText" });
@@ -7078,20 +7653,20 @@ export async function startServer() {
         serverCache.received_gateway_payments.set(parsed.utr, {
           amount: parsed.amount,
           provider: "sms_forwarder_simulated",
+          verifiedServerSide: true,
           sender: "ADMIN_SIMULATOR",
           time: Date.now(),
           rawSms: smsText,
           status: "available"
         });
 
-        // Check if any user was waiting for this UTR
         const pendingUser = serverCache.pending_user_utrs.get(parsed.utr);
         let autoCredited = false;
-        if (pendingUser && (parsed.amount >= pendingUser.amount || Math.abs(parsed.amount - pendingUser.amount) <= 1)) {
+        if (pendingUser && parsed.amount + 1 >= Number(pendingUser.amount || 0)) {
           await verifyAndCreditPayment({
             userId: pendingUser.userId,
             userEmail: pendingUser.userEmail,
-            amount: pendingUser.amount,
+            amount: parsed.amount,
             utr: parsed.utr
           });
           autoCredited = true;
@@ -7125,8 +7700,11 @@ export async function startServer() {
     }
   });
 
-  // Get SMS forwarder logs & real-time available payments
+  // Get SMS forwarder logs & real-time available payments (Admin ONLY)
   app.get("/api/sms-forwarder/logs", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       const availableList = Array.from(serverCache.received_gateway_payments.entries())
         .map(([utr, item]) => ({ utr, ...item }))
@@ -7167,8 +7745,11 @@ export async function startServer() {
     }
   });
 
-  // Clear SMS forwarder logs
+  // Clear SMS forwarder logs (Admin ONLY)
   app.post("/api/sms-forwarder/clear-logs", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
       serverCache.sms_forwarder_logs = [];
       savePersistentCache();
@@ -7202,7 +7783,6 @@ export async function startServer() {
 
   // Helper to transmit single order to SMM provider directly
   async function transmitOrderToProviderDirect(orderId: string, orderData: any, skipStoreCompleted = false, token?: string) {
-    // Look up lock first
     if (processingOrders.has(orderId)) {
       console.log(`[LOCK] Order ${orderId} is currently being processed by another worker path. Skipping.`);
       return { success: true, alreadyProcessing: true };
@@ -7211,286 +7791,218 @@ export async function startServer() {
     processingOrders.add(orderId);
     console.log(`[TRANSMIT] Locking & processing orderId: ${orderId} (skipStoreCompleted = ${skipStoreCompleted})`);
 
-    let currentOrderData = orderData;
+    let currentOrderData = orderData ? { ...orderData } : {};
+    const refundIfDeducted = async (uid: string, oId: string, amt: number) => {
+      try {
+        if (currentOrderData?.balanceAlreadyDeducted && uid && amt > 0) {
+          currentOrderData.balanceAlreadyDeducted = false;
+          console.log(`[REFUND-PROCESS] Refunding ₹${amt} to user ${uid} for rejected order ${oId}`);
+          const adjRes: any = await adjustUserBalanceSafe(uid, amt, token);
+          const refundedBal = adjRes?.newBalance;
+          currentOrderData.newBalance = refundedBal;
+          console.log(`[REFUND-SUCCESS] Successfully refunded ₹${amt} to user ${uid}. Restored balance: ₹${refundedBal}`);
+          await logToDb("BALANCE_REFUND", { userId: uid, amount: amt, orderId: oId, reason: "Provider transmission failure/rejection" });
+        }
+      } catch (refundErr: any) {
+        console.error(`[REFUND-CRITICAL-ERROR] Failed to automatically refund ₹${amt} to user ${uid} for order ${oId}:`, refundErr.message);
+      }
+    };
+
     try {
-      // 0. Resolve orderData or fallback to Supabase/Firestore fetch to avoid redundant DB reads
       let userId = currentOrderData?.userId || currentOrderData?.user_id;
       let serviceId = currentOrderData?.serviceId || currentOrderData?.service_id;
 
-      const refundIfDeducted = async (uid: string, oId: string, amt: number) => {
-        try {
-          if (currentOrderData?.balanceAlreadyDeducted && uid && amt > 0) {
-            console.log(`[REFUND-PROCESS] Refunding ₹${amt} to user ${uid} for rejected order ${oId}`);
-            
-            // Refund directly in Firebase Firestore
-            let currentBal = 0;
-            if (serverCache.users.has(uid)) {
-              const cached = serverCache.users.get(uid);
-              currentBal = Number((cached?.data || cached)?.balance || 0);
-            } else if (currentOrderData?.newBalance !== undefined) {
-              currentBal = Number(currentOrderData.newBalance);
-            }
-            const refundedBal = Number((currentBal + amt).toFixed(2));
-
-            const refundUserData = {
-              uid,
-              balance: refundedBal,
-              updatedAt: new Date().toISOString()
-            };
-            setLocalDoc("users", uid, refundUserData);
-            serverCache.users.set(uid, {
-              data: { ...(serverCache.users.get(uid)?.data || { uid }), balance: refundedBal, updatedAt: new Date().toISOString() },
-              time: Date.now()
-            });
-            savePersistentCache();
-
-            try {
-              await setTursoDoc("users", uid, refundUserData);
-            } catch (e) {}
-
-            // Background non-blocking sync to Firestore
-            setDocREST("users", uid, { balance: refundedBal, updatedAt: new Date().toISOString() }, token).catch(() => {});
-
-            currentOrderData.balanceAlreadyDeducted = false;
-            currentOrderData.newBalance = refundedBal;
-            console.log(`[REFUND-SUCCESS] Successfully refunded ₹${amt} to user ${uid}. Restored balance: ₹${refundedBal}`);
-            await logToDb("BALANCE_REFUND", { userId: uid, amount: amt, orderId: oId, reason: "Provider transmission failure/rejection" });
-          }
-        } catch (refundErr: any) {
-          console.error(`[REFUND-CRITICAL-ERROR] Failed to automatically refund ₹${amt} to user ${uid} for order ${oId}:`, refundErr.message);
-        }
-      };
-
       if (!currentOrderData || !userId || !serviceId) {
-        console.log(`[TRANSMIT] Fetching order document ${orderId} (slow path fallback)`);
         const snapObj = await getDocSafe("orders", orderId, token);
         if (!snapObj.exists) throw new Error("Order not found");
         currentOrderData = snapObj.data() || {};
         userId = currentOrderData.userId || currentOrderData.user_id;
         serviceId = currentOrderData.serviceId || currentOrderData.service_id;
         
-        if (currentOrderData.providerOrderId) {
-          console.log(`[TRANSMIT] Order ${orderId} already has providerOrderId registered: ${currentOrderData.providerOrderId}`);
+        if (currentOrderData.providerOrderId && currentOrderData.providerOrderId !== "PENDING") {
           return { success: true, providerOrderId: currentOrderData.providerOrderId, newBalance: currentOrderData?.newBalance };
         }
       }
 
-      const orderAmount = Number(currentOrderData.totalPrice || currentOrderData.total_price || 0);
       const targetLink = currentOrderData.targetLink || currentOrderData.target_link || "";
-      const quantity = currentOrderData.quantity;
-
       if (!serviceId) {
         throw new Error("Missing required field: service_id");
       }
 
-      // 1. Direct live check of user balance from Turso Cloud Database & Local Storage
-      console.log(`[TRANSMIT] Checking live balance for order ${orderId} (User ID: ${userId}, Amount: ₹${orderAmount})`);
-      
-      let userDocData: any = null;
-      let liveBalance = 0;
-      let userFound = false;
-
-      // 1. Check Turso Cloud Database FIRST (Authoritative Cloud Source)
-      try {
-        const tursoUser = await tursoGetDoc("users", userId);
-        if (tursoUser && (tursoUser.balance !== undefined || tursoUser.walletBalance !== undefined)) {
-          userDocData = tursoUser;
-          userFound = true;
-          liveBalance = Number(tursoUser.balance ?? tursoUser.walletBalance ?? 0);
-          console.log(`[TURSO-BALANCE-CHECK] Found user ${userId} in Turso with balance ₹${liveBalance}`);
-        }
-      } catch (tursoErr: any) {
-        console.warn(`[TURSO-BALANCE-CHECK] Turso check warning: ${tursoErr.message}`);
-      }
-
-      // 1.1 Check Turso by email if not found by ID
-      if (!userFound && currentOrderData?.userEmail) {
-        try {
-          const client = getTursoClient();
-          if (client) {
-            const res = await client.execute({
-              sql: "SELECT * FROM smm_users WHERE LOWER(email) = LOWER(?) LIMIT 1;",
-              args: [String(currentOrderData.userEmail).trim()]
-            });
-            if (res.rows.length > 0) {
-              const row: any = res.rows[0];
-              const parsed = row.data ? JSON.parse(row.data) : row;
-              userDocData = parsed;
-              userFound = true;
-              liveBalance = Number(parsed.balance ?? parsed.walletBalance ?? 0);
-              console.log(`[TURSO-BALANCE-EMAIL] Found user by email in Turso with balance ₹${liveBalance}`);
-            }
-          }
-        } catch (e) {}
-      }
-
-      // 2. Fallback: Local database lookup (100% resilient)
-      if (!userFound) {
-        try {
-          const lUser = getLocalDoc("users", userId) || (currentOrderData.userEmail ? getLocalDoc("users", currentOrderData.userEmail) : null);
-          if (lUser) {
-            userDocData = lUser;
-            userFound = true;
-            liveBalance = Number(lUser.balance ?? lUser.walletBalance ?? 0);
-          }
-        } catch (e) {}
-      }
-
-      // 3. Fallback: Firebase Admin SDK
-      if (!userFound && !useRestFallback && adminSdkSucceeded) {
-        try {
-          const directUserSnap = await fdb.collection("users").doc(userId).get();
-          if (directUserSnap.exists) {
-            userDocData = directUserSnap.data();
-            userFound = true;
-            liveBalance = Number(userDocData.balance ?? userDocData.walletBalance ?? userDocData.wallet_balance ?? 0);
-          }
-        } catch (e: any) {
-          console.warn(`[DIRECT-BALANCE] Admin SDK direct get error: ${e.message}`);
-        }
-      }
-
-      // 4. Fallback: Direct Firestore REST get
-      if (!userFound) {
-        try {
-          const restSnap = await getDocREST("users", userId);
-          if (restSnap && restSnap.exists) {
-            userDocData = restSnap.data();
-            userFound = true;
-            liveBalance = Number(userDocData.balance ?? userDocData.walletBalance ?? userDocData.wallet_balance ?? 0);
-          }
-        } catch (e: any) {
-          console.warn(`[DIRECT-BALANCE] REST direct get error: ${e.message}`);
-        }
-      }
-
-      // Fallback: Memory cache
-      if (!userFound && serverCache.users.has(userId)) {
-        const cached = serverCache.users.get(userId);
-        if (cached && (cached.data || cached.balance !== undefined)) {
-          userDocData = cached.data || cached;
-          userFound = true;
-          liveBalance = Number(userDocData.balance ?? userDocData.walletBalance ?? 0);
-        }
-      }
-
-      // Fallback: By email match in memory or initial users
-      if (!userFound && currentOrderData?.userEmail) {
-        const emailLower = String(currentOrderData.userEmail).toLowerCase().trim();
-        for (const [id, uObj] of serverCache.users.entries()) {
-          const u = uObj?.data || uObj;
-          if (u && (u.email?.toLowerCase() === emailLower || u.userEmail?.toLowerCase() === emailLower)) {
-            userDocData = u;
-            userFound = true;
-            liveBalance = Number(u.balance ?? u.walletBalance ?? 0);
-            break;
-          }
-        }
-      }
-
-      if (!userFound) {
-        // Default uninitialized user balance must be 0 (never grant automatic funds)
-        const fallbackBal = 0;
-        userDocData = { uid: userId, email: currentOrderData?.userEmail || "", balance: fallbackBal };
-        userFound = true;
-        liveBalance = fallbackBal;
-        try {
-          setLocalDoc("users", userId, userDocData);
-          serverCache.users.set(userId, { data: userDocData, time: Date.now() });
-        } catch (e) {}
-      }
-
-      const isAlreadyDeducted = currentOrderData?.balanceAlreadyDeducted || false;
-
-      // ATOMIC BALANCE VERIFICATION & DIRECT DEDUCTION IN FIREBASE BEFORE PROVIDER TRANSMISSION
-      if (!isAlreadyDeducted && orderAmount > 0) {
-        if (liveBalance + 0.0001 < orderAmount) {
-          console.log(`[ORDER-REJECT-BALANCE] User ${userId} has insufficient live balance in Firebase: ₹${liveBalance} < required ₹${orderAmount}`);
-          const lowBalErr: any = new Error(`Insufficient balance! Your wallet balance is ₹${liveBalance.toFixed(2)}, but this order requires ₹${orderAmount.toFixed(2)}. Please recharge your wallet.`);
-          lowBalErr.currentBalance = liveBalance;
-          lowBalErr.statusCode = 400;
-          throw lowBalErr;
-        }
-
-        // Deduct upfront directly in Turso Cloud Database & RAM cache (fast 20ms write!)
-        const newBalance = Math.max(0, Number((liveBalance - orderAmount).toFixed(2)));
-        console.log(`[TURSO-DIRECT-DEDUCT] Deducting ₹${orderAmount} from User ${userId}. Live balance: ₹${liveBalance} -> ₹${newBalance}`);
-
-        const updatedUserData = {
-          ...(userDocData || { uid: userId }),
-          balance: newBalance,
-          updatedAt: new Date().toISOString()
-        };
-        setLocalDoc("users", userId, updatedUserData);
-        serverCache.users.set(userId, { data: updatedUserData, time: Date.now() });
-        savePersistentCache();
-
-        try {
-          await setTursoDoc("users", userId, updatedUserData);
-        } catch (err: any) {
-          console.warn(`[TURSO-BALANCE-DEDUCT-WARN] Failed to write new balance to Turso:`, err.message);
-        }
-
-        // Background non-blocking sync to Firestore
-        setDocREST("users", userId, { balance: newBalance, updatedAt: new Date().toISOString() }).catch(() => {});
-
-        currentOrderData.balanceAlreadyDeducted = true;
-        currentOrderData.deductedAmount = orderAmount;
-        currentOrderData.newBalance = newBalance;
-        currentOrderData.previousBalance = liveBalance;
-      }
-
-      // Fetch Settings and Course (cached to avoid redundant reads)
+      // 1. Resolve authoritative service FIRST before touching user balance (NO dummy cS fallback!)
       let [sS, cS] = await Promise.all([
-        getDocSafe("settings", "payment", token),
-        getDocSafe("courses", serviceId, token)
+        getDocSafe("settings", "payment", token, true),
+        getDocSafe("courses", String(serviceId), token, true)
       ]);
 
       if (!cS || !cS.exists) {
-        const serviceAlt = await getDocSafe("services", serviceId, token);
+        const serviceAlt = await getDocSafe("services", String(serviceId), token, true);
         if (serviceAlt && serviceAlt.exists) cS = serviceAlt;
       }
 
-      if (cS && cS.exists) {
-        console.log(`[TRANSMIT] Successfully resolved service: ${cS.data()?.title || cS.data()?.name}`);
-      } else {
-        console.warn(`[TRANSMIT] Service NOT FOUND for ID: ${serviceId}. Using fallback data from request.`);
-        // Don't throw, create a dummy cS
-        cS = {
-          exists: true,
-          data: () => ({
-            id: serviceId,
-            title: currentOrderData.serviceName || "Service",
-            providerId: currentOrderData.providerId || "default",
-            providerServiceId: currentOrderData.providerServiceId || "0",
-            rate: currentOrderData.rate || 0,
-            min: 1,
-            max: 9999999
-          })
-        };
+      if (!cS || !cS.exists) {
+        const notFoundErr: any = new Error(`Service not found: ${serviceId}`);
+        notFoundErr.statusCode = 404;
+        throw notFoundErr;
       }
-      const c = cS.data();
 
-      if (sS && sS.exists) {
-        console.log(`[TRANSMIT] Global settings resolved.`);
-      } else {
-        console.warn(`[TRANSMIT] Global settings NOT FOUND. Falling back to default provider.`);
+      const c = cS.data() || {};
+      if (c.isActive === false) {
+        const inactErr: any = new Error("This service is currently inactive.");
+        inactErr.statusCode = 400;
+        throw inactErr;
       }
-      const s = sS.exists ? (sS.data() || {}) : {};
 
-      // 3. Resolve API credentials
+      const comboListFromCourse = Array.isArray(c.comboItems) ? c.comboItems : (Array.isArray(c.combo_items) ? c.combo_items : []);
+      const isComboCourse = Boolean(c.isCombo) || comboListFromCourse.length > 0;
+      const isFixedCourse = Boolean(c.isFixedPackage);
+
+      const cleanQty = Math.floor(Number(currentOrderData.quantity || 1));
+      const minLimit = Math.max(1, Number(c.minLimit ?? c.min_limit ?? c.minQuantity ?? c.min ?? 1));
+      const maxLimit = Math.max(minLimit, Number(c.maxLimit ?? c.max_limit ?? c.maxQuantity ?? c.max ?? 10000000));
+      if (!isComboCourse && !isFixedCourse && (!Number.isFinite(cleanQty) || cleanQty < minLimit || cleanQty > maxLimit)) {
+        const qtyErr: any = new Error(`Quantity must be between ${minLimit} and ${maxLimit}.`);
+        qtyErr.statusCode = 400;
+        throw qtyErr;
+      }
+
+      // Compute authoritative server-side price strictly from DB service config
+      let orderAmount = 0;
+      if (isComboCourse || isFixedCourse) {
+        orderAmount = Number(c.packagePrice ?? c.package_price ?? c.price ?? c.totalPrice ?? c.rate ?? 0);
+      } else {
+        const ratePerThousand = Number(c.pricePerThousand ?? c.price ?? c.rate ?? 0);
+        orderAmount = Number(((ratePerThousand * cleanQty) / 1000).toFixed(2));
+      }
+      if (!Number.isFinite(orderAmount) || orderAmount <= 0) {
+        const priceErr: any = new Error("Invalid server-side service pricing.");
+        priceErr.statusCode = 400;
+        throw priceErr;
+      }
+
+      currentOrderData.quantity = cleanQty;
+      currentOrderData.totalPrice = orderAmount;
+      currentOrderData.total_price = orderAmount;
+      if (isComboCourse) {
+        currentOrderData.isCombo = true;
+        currentOrderData.comboItems = comboListFromCourse;
+      }
+
+      // 2. Atomic Balance Check & Deduction inside per-user wallet lock
+      const isAlreadyDeducted = Boolean(currentOrderData?.balanceAlreadyDeducted);
+      if (!isAlreadyDeducted) {
+        await withUserWalletLockServer(userId, async () => {
+          const tursoClient = getTursoClient();
+          let userDocData: any = null;
+          let liveBalance = 0;
+
+          if (tursoClient) {
+            const tursoUser = await tursoGetDoc("users", userId).catch(() => null);
+            if (tursoUser) {
+              userDocData = tursoUser;
+              liveBalance = Number(tursoUser.balance ?? tursoUser.walletBalance ?? 0);
+            }
+          }
+          if (!userDocData) {
+            const lUser = getLocalDoc("users", userId);
+            if (lUser) {
+              userDocData = lUser;
+              liveBalance = Number(lUser.balance ?? lUser.walletBalance ?? 0);
+            }
+          }
+          if (!userDocData) {
+            const uSnap = await getDocSafe("users", userId, token, true).catch(() => null);
+            if (uSnap?.exists) {
+              userDocData = uSnap.data();
+              liveBalance = Number(userDocData?.balance ?? userDocData?.walletBalance ?? 0);
+            }
+          }
+          if (!userDocData && serverCache.users.has(userId)) {
+            const cached = serverCache.users.get(userId);
+            if (cached && (cached.data || cached.balance !== undefined)) {
+              userDocData = cached.data || cached;
+              liveBalance = Number(userDocData.balance ?? userDocData.walletBalance ?? 0);
+            }
+          }
+
+          if (userDocData?.isBlocked === true || userDocData?.blocked === true) {
+            const blkErr: any = new Error("Your account is suspended.");
+            blkErr.statusCode = 403;
+            throw blkErr;
+          }
+
+          const nowIso = new Date().toISOString();
+          let newBalance = 0;
+          let deductedSql = false;
+
+          if (tursoClient) {
+            const upd = await tursoClient.execute({
+              sql: `UPDATE smm_users SET balance = ROUND(COALESCE(balance, 0) - ?, 2), updated_at = ? WHERE id = ? AND COALESCE(balance, 0) + 0.0001 >= ?;`,
+              args: [orderAmount, nowIso, userId, orderAmount]
+            }).catch(() => null);
+            if (upd && upd.rowsAffected > 0) {
+              deductedSql = true;
+              const sel = await tursoClient.execute({ sql: `SELECT balance FROM smm_users WHERE id = ? LIMIT 1;`, args: [userId] });
+              newBalance = Math.max(0, Number(sel.rows[0]?.balance ?? 0));
+            } else {
+              const cur = await tursoClient.execute({ sql: `SELECT balance FROM smm_users WHERE id = ? LIMIT 1;`, args: [userId] }).catch(() => null);
+              if (cur && cur.rows.length > 0) {
+                const curBal = Number(cur.rows[0]?.balance ?? 0);
+                const lowBalErr: any = new Error(`Insufficient balance! Your wallet balance is ₹${curBal.toFixed(2)}, but this order requires ₹${orderAmount.toFixed(2)}. Please recharge your wallet.`);
+                lowBalErr.currentBalance = curBal;
+                lowBalErr.statusCode = 400;
+                throw lowBalErr;
+              }
+            }
+          }
+
+          if (!deductedSql) {
+            if (liveBalance + 0.0001 < orderAmount) {
+              const lowBalErr: any = new Error(`Insufficient balance! Your wallet balance is ₹${liveBalance.toFixed(2)}, but this order requires ₹${orderAmount.toFixed(2)}. Please recharge your wallet.`);
+              lowBalErr.currentBalance = liveBalance;
+              lowBalErr.statusCode = 400;
+              throw lowBalErr;
+            }
+            newBalance = Math.max(0, Number((liveBalance - orderAmount).toFixed(2)));
+          }
+
+          const updatedUserData = {
+            ...(userDocData || { uid: userId }),
+            balance: newBalance,
+            updatedAt: nowIso
+          };
+          setLocalDoc("users", userId, updatedUserData);
+          serverCache.users.set(userId, { data: updatedUserData, time: Date.now() });
+          savePersistentCache();
+
+          if (tursoClient) {
+            const jsonStr = JSON.stringify(updatedUserData);
+            await tursoClient.execute({ sql: `UPDATE smm_users SET data = ?, updated_at = ? WHERE id = ?;`, args: [jsonStr, nowIso, userId] }).catch(() => {});
+            await tursoClient.execute({ sql: `INSERT INTO smm_documents (collection, id, data, updated_at) VALUES ('users', ?, ?, ?) ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at;`, args: [userId, jsonStr, nowIso] }).catch(() => {});
+          }
+          setDocREST("users", userId, { balance: newBalance, updatedAt: nowIso }).catch(() => {});
+
+          currentOrderData.balanceAlreadyDeducted = true;
+          currentOrderData.deductedAmount = orderAmount;
+          currentOrderData.newBalance = newBalance;
+          currentOrderData.previousBalance = liveBalance;
+        });
+      }
+
+      const s = sS && sS.exists ? (sS.data() || {}) : {};
+
+      // 3. Resolve API credentials strictly from Admin DB configuration
       let pUrl = (s.providerApiUrl || s.apiUrl || s.api_url || s.provider_api_url || "").trim();
       let pKey = (s.providerApiKey || s.apiKey || s.api_key || s.provider_api_key || "").trim();
       let providerName = "Global Settings";
 
-      // If service specifies a custom provider, try to load it first
       if (c.providerId && c.providerId !== "global" && c.providerId !== "default") {
         const cachedProvider = serverCache.providers.get(c.providerId);
         let pData = cachedProvider ? (cachedProvider.data || cachedProvider) : null;
         
         if (!pData) {
           try {
-            const pS = await getDocSafe("providers", c.providerId, undefined, false);
+            const pS = await getDocSafe("providers", c.providerId, undefined, true);
             if (pS && pS.exists) pData = pS.data();
           } catch (pErr) {}
         }
@@ -7520,45 +8032,12 @@ export async function startServer() {
           providerName = pData.name || c.providerId;
           const resolvedUrl = (pData.api_url || pData.apiUrl || pData.providerApiUrl || pData.url || "").trim();
           const resolvedKey = (pData.api_key || pData.apiKey || pData.providerApiKey || pData.key || "").trim();
-          
           if (resolvedUrl) pUrl = resolvedUrl;
           if (resolvedKey) pKey = resolvedKey;
-          
-          console.log(`[TRANSMIT] Resolved Service Provider: ${providerName} (URL: ${pUrl})`);
-          await logToDb("PROVIDER_RESOLVED", { providerName, pUrl, orderId });
-        } else {
-          console.warn(`[TRANSMIT] Custom provider ${c.providerId} not found. Falling back to global search.`);
-          await logToDb("PROVIDER_MISSING", { providerId: c.providerId, orderId });
         }
       }
 
-      // Fallback provider key resolution only if pKey was not already resolved from database provider
       if (!pKey) {
-        const checkStr = `${c.providerId || ""} ${providerName || ""} ${pUrl || ""} ${c.title || ""}`.toLowerCase();
-        if (checkStr.includes("wholesale") || c.providerId === "talVdnSEg8QGpNVpaUTi" || c.providerId === "BjKqhBjQkzJ6y1GIYf5R") {
-          pUrl = "https://wholesalesmmstore.com/api/v2";
-          pKey = "e88f2599c82bf15a44b759e61f63673ceae954b8";
-          providerName = "Wholesale Smm Store";
-        } else if (checkStr.includes("main smm") || checkStr.includes("themainsmm") || c.providerId === "3eaZMZbSKVvMUbRI4kei" || c.providerId === "z4luhVVgYKgHULKPXj8j" || c.providerId === "k7IIPgA8QcpGmZGul3Pw") {
-          pUrl = "https://themainsmmprovider.com/api/v2";
-          pKey = "a10c05a0cacf6ed5c83b55e374e690495b727586";
-          providerName = "The main smm provider ♥️♥️";
-        } else if (checkStr.includes("smm bin") || checkStr.includes("smmbin") || c.providerId === "z9lfdj7ByNCeGNO6WbGZ" || c.providerId === "GbtZDOMSvSrBPgeRy6aU" || c.providerId === "doc_1791067476261_cjt5c") {
-          pUrl = "https://www.smmbin.com/api/v2";
-          pKey = "f55bb2dfdc035f9c3c9e737bb72922a51d64309f";
-          providerName = "Smm bin (Primary)";
-        } else if (checkStr.includes("mainsmmpanel") || checkStr.includes("main smm panel") || c.providerId === "1RmzJhc5ZeyOCU23uZMy") {
-          pUrl = "https://mainsmmpanel.in/api/v2";
-          pKey = "5a2749e1fdafdf50cd81f2137f9b5806";
-          providerName = "MainSMMpanel ♥️";
-        }
-      }
-
-      // ULTIMATE FALLBACK: If pKey is still empty, scan ALL providers in memory, Firestore, and REST
-      if (!pKey) {
-        console.log(`[TRANSMIT] Provider API key missing for service "${c.title || 'Service'}". Searching all providers in database/cache...`);
-
-        // Check A: Memory Cache
         for (const [id, cacheObj] of serverCache.providers.entries()) {
           const d = cacheObj ? (cacheObj.data || cacheObj) : null;
           if (d) {
@@ -7567,99 +8046,34 @@ export async function startServer() {
               pKey = candidateKey;
               pUrl = (d.api_url || d.apiUrl || d.providerApiUrl || d.url || pUrl).trim();
               providerName = d.name || id;
-              console.log(`[TRANSMIT] Fallback A Succeeded: Resolved key from cached provider "${providerName}"`);
               break;
             }
           }
         }
-
-        // Check B: Firestore Admin SDK Query
-        if (!pKey && adminSdkSucceeded) {
-          try {
-            const allProvidersSnap = await fdb.collection("providers").get();
-            if (!allProvidersSnap.empty) {
-              for (const doc of allProvidersSnap.docs) {
-                const d = doc.data();
-                const candidateKey = (d.api_key || d.apiKey || d.providerApiKey || d.key || "").trim();
-                if (candidateKey) {
-                  pKey = candidateKey;
-                  pUrl = (d.api_url || d.apiUrl || d.providerApiUrl || d.url || pUrl).trim();
-                  providerName = d.name || doc.id;
-                  console.log(`[TRANSMIT] Fallback B Succeeded: Resolved key from Admin SDK provider "${providerName}"`);
-                  break;
-                }
-              }
-            }
-          } catch (e: any) {
-            console.warn(`[TRANSMIT] Admin SDK provider query failed: ${e.message}`);
-          }
-        }
-
-        // Check C: REST Query (Works even when Admin SDK is disabled or REST mode active)
-        if (!pKey) {
-          try {
-            const restProviders = await runQueryREST({
-              structuredQuery: {
-                from: [{ collectionId: "providers" }]
-              }
-            });
-            if (restProviders && restProviders.length > 0) {
-              for (const item of restProviders) {
-                const d = item.data();
-                const candidateKey = (d.api_key || d.apiKey || d.providerApiKey || d.key || "").trim();
-                if (candidateKey) {
-                  pKey = candidateKey;
-                  pUrl = (d.api_url || d.apiUrl || d.providerApiUrl || d.url || pUrl).trim();
-                  providerName = d.name || item.id;
-                  console.log(`[TRANSMIT] Fallback C Succeeded: Resolved key from REST provider "${providerName}"`);
-                  break;
-                }
-              }
-            }
-          } catch (e: any) {
-            console.warn(`[TRANSMIT] REST provider query failed: ${e.message}`);
-          }
-        }
-
-        // Check D: Settings fallback
-        if (!pKey && s) {
-          pKey = (s.providerApiKey || s.apiKey || s.api_key || s.provider_api_key || s.key || "").trim();
-          if (!pUrl) pUrl = (s.providerApiUrl || s.apiUrl || s.api_url || s.provider_api_url || s.url || "").trim();
-        }
-
-        // Check E: Built-in reliable default SMM Provider key
-        if (!pKey) {
-          pKey = "f55bb2dfdc035f9c3c9e737bb72922a51d64309f";
-          pUrl = "https://www.smmbin.com/api/v2";
-          providerName = "SMM Bin (Default)";
-          console.log(`[TRANSMIT] Fallback E: Used built-in active default SMM provider key`);
-        }
       }
 
-      if (!pUrl) pUrl = "https://www.smmbin.com/api/v2";
-
-      if (!pKey) {
-        pKey = "f55bb2dfdc035f9c3c9e737bb72922a51d64309f";
+      if (!pUrl || !pKey) {
+        await refundIfDeducted(userId, orderId, orderAmount);
+        return { success: false, error: "Provider URL or API Key is not configured in Admin settings.", statusCode: 400 };
       }
 
       if (!pUrl.startsWith("http")) {
         pUrl = "https://" + pUrl;
       }
 
-      const comboItemList = (Array.isArray(c.comboItems) && c.comboItems.length > 0) ? c.comboItems : 
-                             (Array.isArray(currentOrderData?.comboItems) && currentOrderData.comboItems.length > 0) ? currentOrderData.comboItems : [];
+      const comboItemList = isComboCourse ? comboListFromCourse : [];
       const isComboService = comboItemList.length > 0;
+      const quantity = cleanQty;
 
       const resolvedProviderServiceId = String(
-        (currentOrderData?.providerServiceId && String(currentOrderData?.providerServiceId).trim() !== "0") ? currentOrderData.providerServiceId :
-        (currentOrderData?.provider_service_id && String(currentOrderData?.provider_service_id).trim() !== "0") ? currentOrderData.provider_service_id :
         (c.providerServiceId && String(c.providerServiceId).trim() !== "0") ? c.providerServiceId :
         (c.provider_service_id && String(c.provider_service_id).trim() !== "0") ? c.provider_service_id :
         "0"
       ).trim();
 
       if (!isComboService && (!resolvedProviderServiceId || resolvedProviderServiceId === "0")) {
-        throw new Error(`Service ID for service "${c.title || currentOrderData?.title || 'Selected Service'}" is missing or not configured with a valid provider service ID.`);
+        await refundIfDeducted(userId, orderId, orderAmount);
+        throw new Error(`Service ID for service "${c.title || 'Selected Service'}" is not configured.`);
       }
 
       // 4. Target Link (Preserve user's exact input without altering or converting)
@@ -7765,29 +8179,11 @@ export async function startServer() {
         quantity: quantity
       });
 
-      // Configure providers to attempt. Primary provider first.
+      // Configure primary provider cleanly without hardcoded external credentials
       const candidateProviders: Array<{ url: string; key: string; name: string }> = [];
-
-      // 1. Primary provider
       if (pUrl && pKey) {
         candidateProviders.push({ url: pUrl, key: pKey, name: providerName });
-        // If smmbin, also try canonical domain
-        if (pUrl.includes("smmbin.com")) {
-          const altUrl = pUrl.includes("www.") ? pUrl.replace("www.", "") : pUrl.replace("://", "://www.");
-          candidateProviders.push({ url: altUrl, key: pKey, name: "Smm bin (Alt)" });
-        }
       }
-
-      // 2. Default active SMM Bin if primary was missing or different
-      if (!pUrl.includes("smmbin.com")) {
-        candidateProviders.push({
-          url: "https://www.smmbin.com/api/v2",
-          key: "f55bb2dfdc035f9c3c9e737bb72922a51d64309f",
-          name: "Smm bin (Primary)"
-        });
-      }
-
-      // Deduplicate by URL
       const uniqueProviders = Array.from(new Map(candidateProviders.map(p => [p.url, p])).values());
 
       let finalResData: any = null;
@@ -8140,17 +8536,11 @@ export async function startServer() {
         });
       }
 
-      try {
-        let userId = currentOrderData?.userId || currentOrderData?.user_id;
-        let orderAmount = Number(currentOrderData?.totalPrice || currentOrderData?.total_price || 0);
-        if (currentOrderData?.balanceAlreadyDeducted && userId && orderAmount > 0) {
-          console.log(`[REFUND-SEVERE] Severe exception refunding ₹${orderAmount} to user ${userId} for order ${orderId}`);
-          await adjustUserBalanceSafe(userId, orderAmount, token);
-          await logToDb("BALANCE_REFUND", { userId, amount: orderAmount, orderId, reason: "Severe exception during transmission: " + e.message });
-        }
-      } catch (refundErr: any) {
-        console.error(`[REFUND-CRITICAL-ERROR] Failed to refund on severe exception:`, refundErr.message);
-      }
+      await refundIfDeducted(
+        String(currentOrderData?.userId || currentOrderData?.user_id || ""),
+        orderId,
+        Number(currentOrderData?.totalPrice || currentOrderData?.total_price || 0)
+      );
       return { 
         success: false, 
         error: e.message || "Unknown internal processing error",
@@ -8163,39 +8553,44 @@ export async function startServer() {
     }
   };
 
-  // 2-Part System: Event-driven background dispatch with ZERO unnecessary database reads/writes.
-  // Order transmission is triggered instantly when an order is created and can be manually re-transmitted by Admin anytime.
   console.log("[SERVER] Order dispatcher initialized with zero-quota event-driven execution.");
 
   async function logToDb(event: string, data: any) {
     console.log(`[LOG-DB] ${event}:`, data);
     try {
-      // Log to a local file for easier debugging via view_file with ZERO Firestore writes
       const logLine = `[${new Date().toISOString()}] ${event}: ${JSON.stringify(data)}\n`;
       fs.appendFileSync(path.join(process.cwd(), "backend_debug.log"), logLine);
     } catch (fsErr) {}
   }
 
-  // Improved Proxy for Provider with better logging and headers
+  // Authenticated Order & Provider Transmission Endpoint
   app.post("/api/proxy-provider", async (req, res) => {
     try {
+      const authUser = await getAuthUser(req);
+      if (!authUser) {
+        return res.status(401).json({ success: false, error: "Authentication required to place or transmit orders." });
+      }
+
       const b = req.body || {};
       const orderData = b.orderData || {};
       const payload = b.payload || {};
       const customFields = payload.customFields || b.customFields || {};
 
-      const final_user_id = String(
+      const requestedUid = String(
         b.userId || b.user_id || 
         orderData.userId || orderData.user_id || 
         customFields.userId || 
-        (req as any).user?.uid || ""
+        authUser.uid
       ).trim();
 
-      const final_user_email = String(
-        b.userEmail || b.user_email || 
-        orderData.userEmail || orderData.user_email || 
-        customFields.userEmail || ""
-      ).trim();
+      if (!authUser.isAdmin && requestedUid !== authUser.uid) {
+        return res.status(403).json({ success: false, error: "Forbidden: Cannot place order for another user." });
+      }
+
+      const final_user_id = authUser.isAdmin ? requestedUid : authUser.uid;
+      const final_user_email = authUser.isAdmin
+        ? String(b.userEmail || b.user_email || orderData.userEmail || orderData.user_email || customFields.userEmail || authUser.email || "").trim()
+        : authUser.email;
 
       const final_service_id = String(
         b.serviceId || b.service_id || b.courseId || 
@@ -8203,52 +8598,32 @@ export async function startServer() {
         payload.service || b.service || ""
       ).trim();
 
-      const final_title = String(
-        b.title || b.courseTitle || 
-        orderData.title || orderData.courseTitle || ""
-      ).trim();
-
-      const final_category = String(b.category || orderData.category || "Other").trim();
-
       const final_target_link = String(
         b.targetLink || b.target_link || b.link || 
         orderData.targetLink || orderData.target_link || 
         payload.link || ""
-      ).trim();
-
-      const rawTotalPrice = 
-        b.totalPrice !== undefined ? b.totalPrice : 
-        b.total_price !== undefined ? b.total_price : 
-        orderData.totalPrice !== undefined ? orderData.totalPrice : 
-        orderData.total_price !== undefined ? orderData.total_price : 
-        customFields.totalPrice !== undefined ? customFields.totalPrice : 0;
-      const final_total_price = Math.max(0, Number(rawTotalPrice) || 0);
+      ).trim().slice(0, 1000);
 
       const rawQuantity = b.quantity || orderData.quantity || payload.quantity || 1;
-      const final_quantity = Math.max(1, Number(rawQuantity) || 1);
+      const final_quantity = Math.max(1, Math.floor(Number(rawQuantity) || 1));
 
-      const isCombo = !!(b.isCombo ?? orderData.isCombo ?? false);
-      const comboItems = Array.isArray(b.comboItems) ? b.comboItems : (Array.isArray(orderData.comboItems) ? orderData.comboItems : []);
-
-      const providerServiceId = String(
-        b.providerServiceId || b.provider_service_id || 
-        orderData.providerServiceId || orderData.provider_service_id || 
-        payload.service || b.service || ""
-      ).trim();
-
-      const providerId = String(
-        b.providerId || b.provider_id || 
-        orderData.providerId || orderData.provider_id || ""
-      ).trim();
-
-      let orderId = b.orderId || b.id || orderData.orderId || orderData.id;
-      const skipStoreCompleted = b.skipStoreCompleted || orderData.skipStoreCompleted || false;
+      let orderId = String(b.orderId || b.id || orderData.orderId || orderData.id || "").trim();
+      const skipStoreCompleted = Boolean(authUser.isAdmin && (b.skipStoreCompleted || orderData.skipStoreCompleted));
 
       if (!orderId) {
-        orderId = "ord_" + Date.now() + "_" + Math.random().toString(36).substring(2, 7);
+        orderId = `ord_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+      } else {
+        const existingOrd = await getDocSafe("orders", orderId, undefined, true).catch(() => null);
+        if (existingOrd?.exists) {
+          const ex = existingOrd.data() || {};
+          if (!authUser.isAdmin) {
+            return res.status(409).json({ success: false, error: "Duplicate order reference.", orderId });
+          }
+          if (ex.providerOrderId && ex.providerOrderId !== "PENDING") {
+            return res.json({ success: true, providerOrderId: ex.providerOrderId, orderId, newBalance: ex.newBalance });
+          }
+        }
       }
-
-      console.log(`[HTTP Proxy] Order transmission call received for order: ${orderId} (User: ${final_user_id}, Price: ₹${final_total_price}, Amount: ${final_quantity})`);
 
       const payloadData = {
         userId: final_user_id,
@@ -8257,30 +8632,21 @@ export async function startServer() {
         user_email: final_user_email,
         serviceId: final_service_id,
         courseId: final_service_id,
-        title: final_title,
-        category: final_category,
+        category: String(b.category || orderData.category || "Other").trim(),
         quantity: final_quantity,
         targetLink: final_target_link,
         target_link: final_target_link,
         link: final_target_link,
-        totalPrice: final_total_price,
-        total_price: final_total_price,
-        isCombo: isCombo,
-        comboItems: comboItems,
-        status: "Pending",
-        providerServiceId: providerServiceId,
-        providerId: providerId
+        balanceAlreadyDeducted: false,
+        status: "Pending"
       };
 
       const userToken = (req.headers.authorization as string) || "";
 
-      // 1. Dispatch synchronous transmission to SMM provider panel with per-user mutex lock
-      // to ensure concurrent orders from multiple devices (e.g. website + mobile app) do not double-spend
       const result = await withUserOrderLock(final_user_id, async () => {
         return await transmitOrderToProviderDirect(orderId, payloadData, skipStoreCompleted, userToken);
       });
 
-      // 2. Return response to user
       if (result.success) {
         return res.json({ 
           success: true, 
@@ -8299,7 +8665,6 @@ export async function startServer() {
           newBalance: result.newBalance
         });
       }
-
     } catch (e: any) {
       console.error(`[HTTP Proxy] Severe endpoint exception: ${e.message}`);
       const status = e.statusCode && e.statusCode < 500 ? e.statusCode : 400;
@@ -8312,76 +8677,34 @@ export async function startServer() {
     }
   });
 
-  // Test Firebase Connection Diagnostic
+  // Test Firebase Connection Diagnostic (Admin ONLY — strips payment secrets)
   app.get("/api/test-firebase", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     const results: any = {};
     try {
       results.useRestFallback = useRestFallback;
       results.firebaseConfig = { projectId, dbId };
-      
-      // 1. Test Admin SDK
       try {
         const adminSnap = await fdb.collection("settings").doc("payment").get();
         results.adminSdk = {
           success: adminSnap.exists,
-          data: adminSnap.exists ? adminSnap.data() : null,
+          data: adminSnap.exists ? sanitizePublicSettings(adminSnap.data()) : null,
           exists: adminSnap.exists
         };
       } catch (adminErr: any) {
-        results.adminSdk = {
-          success: false,
-          error: adminErr.message,
-          code: adminErr.code
-        };
+        results.adminSdk = { success: false, error: adminErr.message, code: adminErr.code };
       }
 
-      // 2. Test REST SDK
       try {
         const restResult = await getDocREST("settings", "payment", req.headers.authorization as string);
         results.restSdk = {
           success: restResult.exists,
-          data: restResult.exists ? restResult.data() : null
+          data: restResult.exists ? sanitizePublicSettings(restResult.data()) : null
         };
       } catch (restErr: any) {
-        results.restSdk = {
-          success: false,
-          error: restErr.message
-        };
-      }
-
-      // 3. Test Course Fetch
-      try {
-        const coursesList: any[] = [];
-        if (!useRestFallback) {
-          const snap = await fdb.collection("courses").limit(5).get();
-          snap.forEach(doc => {
-            coursesList.push({ id: doc.id, ...doc.data() });
-          });
-        } else {
-          // REST query for courses
-          const targetProject = getTargetProject();
-          const headers: any = {};
-          const authToken = req.headers.authorization || systemAccessToken;
-          if (authToken) {
-            headers["Authorization"] = (authToken as string).startsWith("Bearer ") ? authToken : `Bearer ${authToken}`;
-          }
-          const url = `https://firestore.googleapis.com/v1/projects/${targetProject}/databases/${dbId}/documents/courses?key=${apiKey}&pageSize=5`;
-          const cRes = await axios.get(url, { headers });
-          const docs = cRes.data.documents || [];
-          docs.forEach((doc: any) => {
-            coursesList.push({ id: doc.name.split("/").pop(), ...unwrapRestFields(doc.fields || {}) });
-          });
-        }
-        results.courses = {
-          success: true,
-          count: coursesList.length,
-          items: coursesList.map(c => ({ id: c.id, title: c.title, providerServiceId: c.providerServiceId || c.provider_service_id }))
-        };
-      } catch (cErr: any) {
-        results.courses = {
-          success: false,
-          error: cErr.response?.data || cErr.message
-        };
+        results.restSdk = { success: false, error: restErr.message };
       }
 
       return res.json(results);
@@ -8390,16 +8713,18 @@ export async function startServer() {
     }
   });
 
-  // Test Provider API
+  // Test Provider API (Admin ONLY)
   app.post("/api/test-provider", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
     try {
-      const { providerId, providerApiUrl, providerApiKey } = req.body;
+      const { providerId, providerApiUrl, providerApiKey } = req.body || {};
       let pUrl = (providerApiUrl || "").trim();
       let pKey = (providerApiKey || "").trim();
 
       if (!pUrl || !pKey) {
         if (providerId) {
-          // 1. Check local db
           try {
             const lDoc = getLocalDoc("providers", providerId);
             if (lDoc) {
@@ -8407,8 +8732,6 @@ export async function startServer() {
               if (!pKey) pKey = (lDoc.apiKey || lDoc.api_key || lDoc.providerApiKey || lDoc.key || "").trim();
             }
           } catch (e) {}
-
-          // 2. Check serverCache
           if (!pKey && serverCache.providers.has(providerId)) {
             const d = serverCache.providers.get(providerId)?.data;
             if (d) {
@@ -8416,25 +8739,6 @@ export async function startServer() {
               if (!pKey) pKey = (d.apiKey || d.api_key || d.providerApiKey || d.key || "").trim();
             }
           }
-
-          // 3. Check persistent_cache.json
-          if (!pKey && fs.existsSync("persistent_cache.json")) {
-            try {
-              const raw = fs.readFileSync("persistent_cache.json", "utf-8");
-              const parsed = JSON.parse(raw);
-              if (parsed && Array.isArray(parsed.providers)) {
-                for (const [id, val] of parsed.providers) {
-                  if (id === providerId && val?.data) {
-                    if (!pUrl) pUrl = (val.data.apiUrl || val.data.api_url || "").trim();
-                    if (!pKey) pKey = (val.data.apiKey || val.data.api_key || "").trim();
-                    break;
-                  }
-                }
-              }
-            } catch (e) {}
-          }
-
-          // 4. Safe lookup from Firestore
           if (!pKey) {
             try {
               const pS = await getDocSafe("providers", providerId, req.headers.authorization as string, true);
@@ -8446,32 +8750,17 @@ export async function startServer() {
             } catch (e) {}
           }
         }
-        
         if (!pUrl || !pKey) {
           const sS = await getDocSafe("settings", "payment", req.headers.authorization as string, true);
           const data = sS.data() || {};
           if (!pUrl) pUrl = (data.providerApiUrl || data.apiUrl || data.api_url || data.provider_api_url || "").trim();
           if (!pKey) pKey = (data.providerApiKey || data.apiKey || data.api_key || data.provider_api_key || "").trim();
         }
-
-        // Fallback: Check all cached providers
-        if (!pKey) {
-          for (const [id, cacheObj] of serverCache.providers.entries()) {
-            if (cacheObj.data) {
-              const candidate = (cacheObj.data.api_key || cacheObj.data.apiKey || cacheObj.data.providerApiKey || cacheObj.data.key || "").trim();
-              if (candidate) {
-                pKey = candidate;
-                if (!pUrl) pUrl = (cacheObj.data.api_url || cacheObj.data.apiUrl || cacheObj.data.providerApiUrl || cacheObj.data.url || "").trim();
-                break;
-              }
-            }
-          }
-        }
       }
 
-      if (!pUrl) pUrl = "https://smmbin.com/api/v2";
-      if (!pKey) return res.status(400).json({ error: "Provider API Key is missing. Please enter your API Key in Admin -> Settings or Admin -> Providers." });
-
+      if (!pUrl || !pKey) {
+        return res.status(400).json({ error: "Provider URL and API Key are required." });
+      }
       if (!pUrl.startsWith("http")) pUrl = "https://" + pUrl;
 
       const params = new URLSearchParams();
@@ -8481,43 +8770,22 @@ export async function startServer() {
       const headers = {
         "Content-Type": "application/x-www-form-urlencoded",
         "Accept": "application/json, text/plain, */*",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
       };
 
       let response: any = null;
       let lastErrorStr = "";
-
-      // Attempt 1: Standard x-www-form-urlencoded POST
       try {
         response = await axios.post(pUrl, params.toString(), { headers, timeout: 15000 });
       } catch (e: any) {
         lastErrorStr = e.response?.data?.error || e.message;
       }
 
-      // Attempt 2: GET with query params if POST failed or returned no balance
       if (!response?.data?.balance) {
         try {
           const separator = pUrl.includes("?") ? "&" : "?";
-          const getUrl = `${pUrl}${separator}${params.toString()}`;
-          const getRes = await axios.get(getUrl, { headers, timeout: 15000 });
-          if (getRes?.data?.balance !== undefined) {
-            response = getRes;
-          }
-        } catch (e: any) {
-          if (!lastErrorStr) lastErrorStr = e.message;
-        }
-      }
-
-      // Attempt 3: JSON payload
-      if (!response?.data?.balance) {
-        try {
-          const jsonRes = await axios.post(pUrl, { key: pKey, action: "balance" }, {
-            headers: { ...headers, "Content-Type": "application/json" },
-            timeout: 15000
-          });
-          if (jsonRes?.data?.balance !== undefined) {
-            response = jsonRes;
-          }
+          const getRes = await axios.get(`${pUrl}${separator}${params.toString()}`, { headers, timeout: 15000 });
+          if (getRes?.data?.balance !== undefined) response = getRes;
         } catch (e: any) {
           if (!lastErrorStr) lastErrorStr = e.message;
         }
@@ -8533,21 +8801,28 @@ export async function startServer() {
       } else if (resData && resData.error) {
         res.status(400).json({ error: typeof resData.error === "string" ? resData.error : JSON.stringify(resData.error) });
       } else {
-        res.status(400).json({ error: lastErrorStr || "Failed to fetch balance from provider API. Please verify Provider URL and API Key." });
+        res.status(400).json({ error: lastErrorStr || "Failed to fetch balance from provider API." });
       }
     } catch (e: any) {
       res.status(500).json({ error: e.response?.data?.error || e.message || "Connection failed to provider API" });
     }
   });
 
-  // Check Order Status (Single check for UI)
+  // Check Order Status (Owner / Admin ONLY)
   app.post("/api/order-status", async (req, res) => {
-    const { orderId } = req.body;
+    const authUser = await getAuthUser(req);
+    if (!authUser) return res.status(401).json({ error: "Authentication required." });
+    const { orderId } = req.body || {};
     if (!orderId) return res.status(400).json({ error: "orderId required" });
     try {
-      const oS = await getDocSafe("orders", orderId);
+      const oS = await getDocSafe("orders", String(orderId));
       if (!oS.exists) return res.status(404).json({ error: "Order not found" });
-      res.json({ success: true, status: oS.data()?.status });
+      const ord = oS.data() || {};
+      const ordUid = String(ord.userId || ord.user_id || "").trim();
+      if (!authUser.isAdmin && ordUid !== authUser.uid) {
+        return res.status(403).json({ error: "Forbidden." });
+      }
+      res.json({ success: true, status: ord.status });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
     }
@@ -8792,8 +9067,7 @@ export async function startServer() {
     }
 
     if (!pUrl || !pKey) {
-      pUrl = "https://www.smmbin.com/api/v2";
-      pKey = "f55bb2dfdc035f9c3c9e737bb72922a51d64309f";
+      return { success: false, status: currentStatus, updated: false, error: "Provider credentials not configured." };
     }
     const finalUrl = pUrl.startsWith("http") ? pUrl : `https://${pUrl}`;
 
@@ -8946,11 +9220,18 @@ export async function startServer() {
     };
   };
 
-  // Sync Order Status (Improved logic with duplicate write prevention)
+  // Sync Order Status (Authenticated & Ownership Verified)
   app.post("/api/sync-order-status", async (req, res) => {
+    const authUser = await getAuthUser(req);
+    if (!authUser) return res.status(401).json({ error: "Authentication required." });
     try {
       const { orderId } = req.body || {};
       if (!orderId) return res.status(400).json({ error: "orderId required" });
+      const oS = await getDocSafe("orders", String(orderId));
+      const ordData = oS?.exists ? oS.data() : await getTursoDoc("orders", String(orderId)).catch(() => null);
+      if (ordData && !authUser.isAdmin && String(ordData.userId || ordData.user_id || "") !== authUser.uid) {
+        return res.status(403).json({ error: "Forbidden." });
+      }
       const result: any = await syncOrderStatusServer(String(orderId), req.headers.authorization as string, true);
       if (result.notFound) return res.status(404).json({ error: "Order not found" });
       if (!result.success) return res.status(400).json({ error: result.error || "Failed to fetch status" });
@@ -8960,23 +9241,42 @@ export async function startServer() {
     }
   });
 
-  // Batch Sync Order Statuses
+  // Batch Sync Order Statuses (Resolves strictly from DB order IDs & checks ownership)
   app.post("/api/sync-orders", async (req, res) => {
+    const authUser = await getAuthUser(req);
+    if (!authUser) return res.status(401).json({ success: false, error: "Authentication required." });
     try {
       const { orderIds, orders: inlineOrders, force } = req.body || {};
-      const itemsToSync: Array<string | any> = Array.isArray(inlineOrders) && inlineOrders.length > 0
-        ? inlineOrders.slice(0, 30).filter((o: any) => Boolean(o?.id))
-        : (Array.isArray(orderIds) ? orderIds.slice(0, 30).map((id: any) => String(id)).filter(Boolean) : []);
+      const candidateIds: string[] = Array.isArray(orderIds) && orderIds.length > 0
+        ? orderIds.slice(0, 30).map((id: any) => String(id)).filter(Boolean)
+        : (Array.isArray(inlineOrders) ? inlineOrders.slice(0, 30).map((o: any) => String(o?.id || "")).filter(Boolean) : []);
 
-      if (itemsToSync.length === 0) {
+      if (candidateIds.length === 0) {
         return res.json({ success: true, updates: {}, updatedCount: 0, refundedTotal: 0, refundedOrders: {} });
       }
 
       const authHeader = req.headers.authorization as string;
+      const verifiedIds: string[] = [];
+      for (const id of candidateIds) {
+        if (authUser.isAdmin) {
+          verifiedIds.push(id);
+        } else {
+          const oS = await getDocSafe("orders", id).catch(() => null);
+          const ordData = oS?.exists ? oS.data() : await getTursoDoc("orders", id).catch(() => null);
+          if (ordData && String(ordData.userId || ordData.user_id || "") === authUser.uid) {
+            verifiedIds.push(id);
+          }
+        }
+      }
+
+      if (verifiedIds.length === 0) {
+        return res.json({ success: true, updates: {}, updatedCount: 0, refundedTotal: 0, refundedOrders: {} });
+      }
+
       const results: PromiseSettledResult<any>[] = [];
-      for (let i = 0; i < itemsToSync.length; i += 5) {
-        const chunk = itemsToSync.slice(i, i + 5);
-        const chunkRes = await Promise.allSettled(chunk.map((item) => syncOrderStatusServer(item, authHeader, !!force)));
+      for (let i = 0; i < verifiedIds.length; i += 5) {
+        const chunk = verifiedIds.slice(i, i + 5);
+        const chunkRes = await Promise.allSettled(chunk.map((itemId) => syncOrderStatusServer(itemId, authHeader, !!force)));
         results.push(...chunkRes);
       }
       const updates: Record<string, string> = {};
@@ -8989,8 +9289,7 @@ export async function startServer() {
       results.forEach((r, idx) => {
         if (r.status === "fulfilled" && r.value?.status) {
           const val: any = r.value;
-          const rawItem = itemsToSync[idx];
-          const itemId = typeof rawItem === "string" ? rawItem : String(rawItem?.id || "");
+          const itemId = verifiedIds[idx];
           if (itemId) updates[itemId] = val.status;
           if (val.order?.userId) syncedUid = String(val.order.userId);
           if (itemId && val.refundedAmount && val.refundedAmount > 0) {
@@ -9024,11 +9323,10 @@ export async function startServer() {
   // Manual Admin Refund for Canceled/Refunded Orders
   app.post("/api/orders/refund", async (req, res) => {
     try {
-      const { orderId, status: targetStatus, remains, adminEmail, adminSecret } = req.body || {};
-      const isMaster = adminSecret === "smm_master_admin_mtasvir_secret_2026" || String(adminEmail || "").toLowerCase() === "mtasvir375@gmail.com";
-      if (!isMaster) {
+      if (!(await isAuthorizedAdmin(req))) {
         return res.status(403).json({ success: false, error: "Admin authorization required" });
       }
+      const { orderId, status: targetStatus, remains } = req.body || {};
       if (!orderId) return res.status(400).json({ success: false, error: "Missing orderId" });
 
       const oS = await getDocSafe("orders", String(orderId));
@@ -9084,10 +9382,7 @@ export async function startServer() {
   // Admin Refill Center (Likes & Followers Only, Quota-Safe 24h Cooldown)
   app.all("/api/admin/refill-orders", async (req, res) => {
     try {
-      const emailHdr = String(req.headers["x-user-email"] || req.headers["x-admin-email"] || req.body?.adminEmail || req.body?.email || "").trim().toLowerCase();
-      const secretHdr = req.headers["x-admin-secret"] || req.body?.adminSecret;
-      const isMaster = emailHdr === "mtasvir375@gmail.com" || secretHdr === "smm_master_admin_mtasvir_secret_2026";
-      if (!isMaster) {
+      if (!(await isAuthorizedAdmin(req))) {
         return res.status(403).json({ success: false, error: "Admin authorization required" });
       }
 
@@ -9218,8 +9513,7 @@ export async function startServer() {
           if (!pKey) pKey = String(sData.providerApiKey || "").trim();
         }
         if (!pUrl || !pKey) {
-          pUrl = "https://www.smmbin.com/api/v2";
-          pKey = "f55bb2dfdc035f9c3c9e737bb72922a51d64309f";
+          throw new Error("Provider credentials missing for order refill.");
         }
         return { apiUrl: pUrl.startsWith("http") ? pUrl : `https://${pUrl}`, apiKey: pKey };
       };

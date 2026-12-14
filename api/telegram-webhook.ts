@@ -1,19 +1,64 @@
 import axios from "axios";
 import { createClient } from "@libsql/client/web";
-
-const TURSO_URL = process.env.TURSO_DATABASE_URL || process.env.TURSO_URL || "libsql://pyare-smm-panel-pyaresmmpanel.aws-ap-south-1.turso.io";
-const TURSO_TOKEN = process.env.TURSO_AUTH_TOKEN || process.env.TURSO_TOKEN || "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3OTEwNjQ0NzgsImlkIjoiMDFhMTAzYzEtNzYwMS03NDk5LTljYWMtYzdkMDExOWU5M2ZkIiwia2lkIjoiYVFCV3BPanpQSVA2czQzcGlrZ29pbkJtVlNodDZOTmh0YndUejBpaDRGOCIsInJpZCI6IjM0MTg2ZDIxLTgwYTUtNDU1YS1hOWQ3LWJhNGQzZTJlNTIzYSJ9.MXelOKfVsMZZoYfKiflhegiqqXQD5-0HN_faUU4z7WtQdjiQQTWXpU-i8jF1DiQrRpFUUV5wol-7dikl8pW5Dw";
+import crypto from "crypto";
+import fs from "fs";
+import path from "path";
 
 const FIREBASE_PROJECT_ID = "gen-lang-client-0629912823";
 const FIREBASE_DATABASE_ID = "ai-studio-f36429fa-50a3-4e58-b960-86b1e1d0141c";
-const FIREBASE_API_KEY = process.env.VITE_FIREBASE_API_KEY || "AIzaSyBW_IUbuocn83oBCfQfbZsGbswo-OcgxRY";
 
-const DEFAULT_BOT_TOKEN = "8268916986:AAGn5qnLukLpZGw9h9y1kcRzySd_2bS57k0";
-const AUTHORIZED_CHAT_ID = "-1004483507103";
+function readLocalFirebaseApiKey(): string {
+  const envKey = String(process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY || "").trim();
+  if (envKey) return envKey;
+  try {
+    const p = path.join(process.cwd(), "firebase-applet-config.json");
+    if (fs.existsSync(p)) {
+      const parsed = JSON.parse(fs.readFileSync(p, "utf-8"));
+      return String(parsed?.apiKey || "").trim();
+    }
+  } catch {}
+  return "";
+}
+
+function readTursoCreds(): { url: string; authToken: string } {
+  let url = String(process.env.TURSO_DATABASE_URL || process.env.TURSO_URL || "").trim();
+  let authToken = String(process.env.TURSO_AUTH_TOKEN || process.env.TURSO_TOKEN || "").trim();
+  if (!url || !authToken) {
+    try {
+      const cfgPath = path.join(process.cwd(), "data", "turso_config.json");
+      if (fs.existsSync(cfgPath)) {
+        const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8"));
+        if (!url && parsed?.url) url = String(parsed.url).trim();
+        if (!authToken && parsed?.authToken) authToken = String(parsed.authToken).trim();
+      }
+    } catch {}
+  }
+  return { url, authToken };
+}
+
+const FIREBASE_API_KEY = readLocalFirebaseApiKey();
+const AUTHORIZED_CHAT_ID = process.env.TELEGRAM_AUTHORIZED_CHAT_ID || "-1004483507103";
+
+function safeTimingEqual(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  try {
+    const ba = Buffer.from(a);
+    const bb = Buffer.from(b);
+    return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
+  } catch {
+    return false;
+  }
+}
+
+function normalizeChatId(val: any): string {
+  return String(val || "").trim().replace(/^-100/, "-");
+}
 
 function getTurso() {
   try {
-    return createClient({ url: TURSO_URL, authToken: TURSO_TOKEN });
+    const { url, authToken } = readTursoCreds();
+    if (!url || !authToken) return null;
+    return createClient({ url, authToken });
   } catch (e) {
     return null;
   }
@@ -376,32 +421,36 @@ export default async function handler(req: any, res: any) {
     return res.status(200).end();
   }
 
-  const token = DEFAULT_BOT_TOKEN;
+  let tgSettings = await getRestDoc("settings", "telegram_bot").catch(() => null);
+  if (!tgSettings) {
+    const cli = getTurso();
+    if (cli) {
+      try {
+        const sRes = await cli.execute({ sql: `SELECT value FROM smm_settings WHERE key = 'telegram_bot' LIMIT 1;` });
+        if (sRes.rows.length > 0 && typeof sRes.rows[0].value === "string") {
+          tgSettings = JSON.parse(sRes.rows[0].value);
+        }
+      } catch {}
+    }
+  }
+  const token = String(process.env.TELEGRAM_BOT_TOKEN || tgSettings?.botToken || "").trim();
+  const configuredChatId = String(tgSettings?.chatId || AUTHORIZED_CHAT_ID || "").trim();
 
   if (req.method === "GET") {
-    // Self-healing: Ensure Telegram webhook is always pointed here
-    try {
-      const whInfo = await axios.get(`https://api.telegram.org/bot${token}/getWebhookInfo`, { timeout: 4000 });
-      const currentWhUrl = whInfo.data?.result?.url || "";
-      const expectedUrl = "https://www.pyaresmmpanel.online/api/telegram-webhook";
-      if (!currentWhUrl || currentWhUrl !== expectedUrl) {
-        await axios.post(`https://api.telegram.org/bot${token}/setWebhook`, {
-          url: expectedUrl,
-          allowed_updates: ["message", "channel_post", "edited_message", "edited_channel_post", "business_message"],
-          drop_pending_updates: false
-        }, { timeout: 5000 }).catch(() => {});
-      }
-    } catch (e) {}
-
     return res.status(200).json({
       ok: true,
       status: "Telegram Webhook Active",
-      domain: "pyaresmmpanel.online",
-      webhookUrl: "https://www.pyaresmmpanel.online/api/telegram-webhook"
+      domain: "pyaresmmpanel.online"
     });
   }
 
   try {
+    const expectedWebhookSecret = String(process.env.TELEGRAM_WEBHOOK_SECRET || tgSettings?.webhookSecret || "").trim();
+    const incomingSecret = String(req.headers["x-telegram-bot-api-secret-token"] || "").trim();
+    if (!expectedWebhookSecret || !safeTimingEqual(incomingSecret, expectedWebhookSecret)) {
+      return res.status(401).json({ ok: false, error: "Unauthorized webhook secret token" });
+    }
+
     let body = req.body;
     if (typeof body === "string") {
       try { body = JSON.parse(body); } catch (e) { body = {}; }
@@ -415,7 +464,10 @@ export default async function handler(req: any, res: any) {
 
     const text = String(msg.text || msg.caption || "").trim();
     const chatId = msg.chat?.id;
-    const incomingChatId = chatId ? String(chatId).trim() : AUTHORIZED_CHAT_ID;
+    const incomingChatId = chatId !== undefined && chatId !== null ? String(chatId).trim() : "";
+    if (!incomingChatId || !configuredChatId || normalizeChatId(incomingChatId) !== normalizeChatId(configuredChatId)) {
+      return res.status(403).json({ ok: false, error: "Unauthorized sender chat ID" });
+    }
     const senderName = msg.from
       ? `${msg.from.first_name || ""} ${msg.from.last_name || ""}`.trim() || msg.from.username || "User"
       : (msg.chat?.title || "Channel/Group");
@@ -549,8 +601,13 @@ export default async function handler(req: any, res: any) {
         }
       }
 
-      // 3. IF INTENT MATCHED: CREDIT USER WALLET IN BOTH TURSO AND FIRESTORE WITH 100% ATOMIC ACCURACY
+      // 3. IF INTENT MATCHED: CREDIT USER WALLET ONLY IF VERIFIED AMOUNT COVERS INTENT AMOUNT
       if (matchedIntent && matchedIntent.userId) {
+        const expectedAmt = Number(matchedIntent.amount || 0);
+        if (expectedAmt > 0 && amount + 1 < expectedAmt) {
+          console.warn(`[AUTO-MATCH-AMOUNT-MISMATCH] UTR ${cleanUtr} received ₹${amount} < expected ₹${expectedAmt}`);
+          return res.status(200).json({ ok: true, amountMismatch: true, reason: "Received amount lower than intent amount" });
+        }
         const uId = String(matchedIntent.userId);
         console.log(`[AUTO-MATCH-INTENT] Matched UTR ${cleanUtr} (Amount ₹${amount}) with user ${uId}`);
 
