@@ -853,9 +853,9 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
   const festivalConfig = getFestivalConfig(festivalTheme);
 
   return (
-    <div className={cn("w-full max-w-xl mx-auto", preserveDocumentTitle ? "space-y-2.5 pb-2" : "space-y-4 pb-12")}>
+    <div className={cn("w-full max-w-xl mx-auto", preserveDocumentTitle ? "space-y-2 pb-0" : "space-y-2 pb-6")}>
       {/* Balance Card */}
-      <Card className={cn("border border-white/10 shadow-xl overflow-hidden relative group text-white rounded-2xl", festivalConfig ? festivalConfig.cardBgClass : "bg-gradient-to-r from-[#0a0d14] via-[#111622] to-[#0a0d14] shadow-black/40")}>
+      <Card className={cn("border border-white/10 shadow-lg overflow-hidden relative group text-white rounded-2xl", festivalConfig ? festivalConfig.cardBgClass : "bg-gradient-to-r from-[#0a0d14] via-[#111622] to-[#0a0d14] shadow-black/40")}>
         {!festivalConfig && (
           <div className="absolute inset-0 pointer-events-none">
             {renderLights()}
@@ -865,18 +865,18 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
         {festivalConfig && festivalConfig.cardDecorations}
 
         {!festivalConfig && (
-          <div className={cn("absolute top-0 right-0 opacity-10", preserveDocumentTitle ? "p-3.5" : "p-6")}>
-            <Wallet className={cn("text-white", preserveDocumentTitle ? "w-12 h-12" : "w-16 h-16")} />
+          <div className={cn("absolute top-0 right-0 opacity-10", preserveDocumentTitle ? "p-3" : "p-4")}>
+            <Wallet className={cn("text-white", preserveDocumentTitle ? "w-10 h-10" : "w-12 h-12")} />
           </div>
         )}
 
-        <CardContent className={cn("relative z-20 h-full flex flex-col justify-center", preserveDocumentTitle ? "px-4 py-2.5" : "p-4")}>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-gray-300">AVAILABLE BALANCE</p>
-          <div className={cn("flex items-center gap-3", preserveDocumentTitle ? "mt-0.5" : "mt-1")}>
-            <h2 className={cn("font-extrabold text-white tracking-tight tabular-nums", preserveDocumentTitle ? "text-2xl" : "text-3xl")}>₹{Number(profile?.balance || 0).toFixed(2)}</h2>
+        <CardContent className={cn("relative z-20 h-full flex flex-col justify-center", preserveDocumentTitle ? "px-4 py-2" : "px-4 py-2")}>
+          <p className="text-[9px] font-bold uppercase tracking-wider text-gray-300">AVAILABLE BALANCE</p>
+          <div className={cn("flex items-center gap-3", preserveDocumentTitle ? "mt-0.5" : "mt-0.5")}>
+            <h2 className={cn("font-extrabold text-white tracking-tight tabular-nums", preserveDocumentTitle ? "text-xl" : "text-2xl")}>₹{Number(profile?.balance || 0).toFixed(2)}</h2>
             <Button 
               size="sm" 
-              className="rounded-full h-7 text-[10px] font-extrabold uppercase px-4 shadow-md bg-primary hover:brightness-110 text-primary-foreground border-none transition-all duration-200 active:scale-95 shadow-primary/25 cursor-pointer"
+              className="rounded-full h-6 text-[10px] font-extrabold uppercase px-3.5 shadow-sm bg-primary hover:brightness-110 text-primary-foreground border-none transition-all duration-200 active:scale-95 shadow-primary/25 cursor-pointer"
               onClick={async () => {
                 setIsAddFundsOpen(true);
                 try {
@@ -898,8 +898,8 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
         </CardContent>
       </Card>
 
-      <Card className="border border-border bg-card shadow-sm rounded-[1.5rem] overflow-visible transition-all duration-300">
-        <CardContent className={cn(preserveDocumentTitle ? "p-3 space-y-2" : "p-4 space-y-4")}>
+      <Card className="border border-border bg-card shadow-sm rounded-2xl overflow-visible transition-all duration-300">
+        <CardContent className={cn(preserveDocumentTitle ? "p-2.5 space-y-1.5" : "p-3 space-y-2")}>
           <div className={preserveDocumentTitle ? "space-y-1" : "space-y-1.5"}>
             <Label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Category</Label>
             <div className="relative">
@@ -1122,7 +1122,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
           )}
 
           <Button 
-            className={cn("w-full rounded-xl font-bold text-base shadow-lg relative overflow-hidden flex items-center justify-center transition-all duration-300", preserveDocumentTitle ? "h-11" : "h-12", festivalConfig ? "bg-[#ff5722] hover:bg-[#e64a19] text-white border-none" : "shadow-primary/20 bg-primary text-primary-foreground")}
+            className={cn("w-full rounded-xl font-bold text-base shadow-lg relative overflow-hidden flex items-center justify-center transition-all duration-300", preserveDocumentTitle ? "h-13" : "h-12", festivalConfig ? "bg-[#ff5722] hover:bg-[#e64a19] text-white border-none" : "shadow-primary/20 bg-primary text-primary-foreground")}
             onClick={handleSubmitOrder}
             disabled={submitting || !selectedCourse || (profile?.balance || 0) < totalPrice}
           >
@@ -1133,65 +1133,67 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
         </CardContent>
       </Card>
 
-      <div className="space-y-3 pt-2">
-        <h2 className="text-base font-bold">Service Details</h2>
-        {selectedCourse ? (
-          <Card className="border-none shadow-sm rounded-2xl overflow-hidden bg-white">
-            <div className="bg-primary/5 p-4 flex items-center gap-4 border-b">
-              <div className="w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center overflow-hidden">
-                <CategoryIcon 
-                  category={selectedCourse.category} 
-                  iconUrl={selectedCourse.iconUrl || selectedCourse.icon_url || getCategoryLogo(selectedCourse.category)}
-                  className="w-6 h-6" 
-                />
+      {!preserveDocumentTitle && (
+        <div className="space-y-3 pt-2">
+          <h2 className="text-base font-bold">Service Details</h2>
+          {selectedCourse ? (
+            <Card className="border-none shadow-sm rounded-2xl overflow-hidden bg-white">
+              <div className="bg-primary/5 p-4 flex items-center gap-4 border-b">
+                <div className="w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center overflow-hidden">
+                  <CategoryIcon 
+                    category={selectedCourse.category} 
+                    iconUrl={selectedCourse.iconUrl || selectedCourse.icon_url || getCategoryLogo(selectedCourse.category)}
+                    className="w-6 h-6" 
+                  />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm leading-tight">{selectedCourse.title}</h3>
+                  <Badge variant="outline" className="mt-1 text-[10px] font-bold uppercase bg-white border-primary/20 text-primary">
+                    {selectedCourse.category}
+                  </Badge>
+                </div>
               </div>
-              <div>
-                <h3 className="font-bold text-sm leading-tight">{selectedCourse.title}</h3>
-                <Badge variant="outline" className="mt-1 text-[10px] font-bold uppercase bg-white border-primary/20 text-primary">
-                  {selectedCourse.category}
-                </Badge>
-              </div>
-            </div>
-            <CardContent className="p-3 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-500">Service ID</span>
-                <span className="text-xs font-bold">#{String(selectedCourse?.id || "").slice(0, 8) || "SMM"}</span>
-              </div>
-              {(selectedCourse.isPackage || selectedCourse.is_package) ? (
-                <>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-gray-500">Package Quantity</span>
-                    <span className="text-xs font-bold text-primary">{selectedCourse.packageQuantity || selectedCourse.package_quantity}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-gray-500">Package Offer Price</span>
-                    <span className="text-xs font-bold text-primary">₹{selectedCourse.packagePrice || selectedCourse.package_price}</span>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-gray-500">Rate per 1000</span>
-                    <span className="text-xs font-bold text-primary">₹{selectedCourse.price}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-gray-500">Minimum Order</span>
-                    <span className="text-xs font-bold">{selectedCourse.minLimit || selectedCourse.min_limit}</span>
-                  </div>
-                </>
-              )}
-              <div className="border-t pt-2 mt-2">
-                <p className="text-[10px] text-gray-400 font-bold uppercase mb-0.5">Description</p>
-                <p className="text-xs text-gray-600 leading-relaxed">
-                  {selectedCourse.description || "High quality social media service with instant start and fast delivery."}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        ) : (
-          <p className="text-center text-gray-400 italic py-8">Select a service to see details</p>
-        )}
-      </div>
+              <CardContent className="p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-gray-500">Service ID</span>
+                  <span className="text-xs font-bold">#{String(selectedCourse?.id || "").slice(0, 8) || "SMM"}</span>
+                </div>
+                {(selectedCourse.isPackage || selectedCourse.is_package) ? (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-gray-500">Package Quantity</span>
+                      <span className="text-xs font-bold text-primary">{selectedCourse.packageQuantity || selectedCourse.package_quantity}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-gray-500">Package Offer Price</span>
+                      <span className="text-xs font-bold text-primary">₹{selectedCourse.packagePrice || selectedCourse.package_price}</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-gray-500">Rate per 1000</span>
+                      <span className="text-xs font-bold text-primary">₹{selectedCourse.price}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-gray-500">Minimum Order</span>
+                      <span className="text-xs font-bold">{selectedCourse.minLimit || selectedCourse.min_limit}</span>
+                    </div>
+                  </>
+                )}
+                <div className="border-t pt-2 mt-2">
+                  <p className="text-[10px] text-gray-400 font-bold uppercase mb-0.5">Description</p>
+                  <p className="text-xs text-gray-600 leading-relaxed">
+                    {selectedCourse.description || "High quality social media service with instant start and fast delivery."}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <p className="text-center text-gray-400 italic py-8">Select a service to see details</p>
+          )}
+        </div>
+      )}
 
       <Dialog open={isAddFundsOpen} onOpenChange={(open) => {
         setIsAddFundsOpen(open);
