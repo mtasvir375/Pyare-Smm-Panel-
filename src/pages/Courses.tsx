@@ -853,7 +853,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
   const festivalConfig = getFestivalConfig(festivalTheme);
 
   return (
-    <div className={cn("w-full max-w-xl mx-auto", preserveDocumentTitle ? "space-y-2 pb-2" : "space-y-4 pb-12")}>
+    <div className={cn("w-full max-w-xl mx-auto", preserveDocumentTitle ? "space-y-2 pb-2" : "space-y-2.5 pb-12")}>
       {/* Balance Card */}
       <Card className={cn("border border-white/10 shadow-xl overflow-hidden relative group text-white rounded-2xl", festivalConfig ? festivalConfig.cardBgClass : "bg-gradient-to-r from-[#0a0d14] via-[#111622] to-[#0a0d14] shadow-black/40")}>
         {!festivalConfig && (
@@ -865,12 +865,12 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
         {festivalConfig && festivalConfig.cardDecorations}
 
         {!festivalConfig && (
-          <div className={cn("absolute top-0 right-0 opacity-10", preserveDocumentTitle ? "p-4" : "p-6")}>
-            <Wallet className={cn("text-white", preserveDocumentTitle ? "w-12 h-12" : "w-16 h-16")} />
+          <div className={cn("absolute top-0 right-0 opacity-10", preserveDocumentTitle ? "p-4" : "p-5")}>
+            <Wallet className={cn("text-white", preserveDocumentTitle ? "w-12 h-12" : "w-14 h-14")} />
           </div>
         )}
 
-        <CardContent className={cn("relative z-20 h-full flex flex-col justify-center", preserveDocumentTitle ? "px-4 py-3" : "p-4")}>
+        <CardContent className={cn("relative z-20 h-full flex flex-col justify-center", preserveDocumentTitle ? "px-4 py-3" : "px-4 py-3")}>
           <p className="text-[10px] font-bold uppercase tracking-wider text-gray-300">AVAILABLE BALANCE</p>
           <div className={cn("flex items-center gap-3", preserveDocumentTitle ? "mt-1" : "mt-1")}>
             <h2 className={cn("font-extrabold text-white tracking-tight tabular-nums", preserveDocumentTitle ? "text-2xl" : "text-3xl")}>₹{Number(profile?.balance || 0).toFixed(2)}</h2>
@@ -899,7 +899,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
       </Card>
 
       <Card className="border border-border bg-card shadow-sm rounded-[1.5rem] overflow-visible transition-all duration-300">
-        <CardContent className={cn(preserveDocumentTitle ? "p-3.5 space-y-3" : "p-4 space-y-4")}>
+        <CardContent className={cn(preserveDocumentTitle ? "p-3.5 space-y-3" : "p-3.5 space-y-2.5")}>
           <div className={preserveDocumentTitle ? "space-y-1" : "space-y-1.5"}>
             <Label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Category</Label>
             <div className="relative">
@@ -1105,13 +1105,13 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
           </div>
 
           {selectedCourse && (
-            <div className={cn("rounded-xl border flex items-center justify-between transition-all", preserveDocumentTitle ? "px-3 py-2" : "p-4", festivalConfig ? "bg-white border-gray-100 shadow-sm" : "bg-primary/5 border-primary/10")}>
+            <div className={cn("rounded-xl border flex items-center justify-between transition-all", preserveDocumentTitle ? "px-3 py-2" : "px-3.5 py-2", festivalConfig ? "bg-white border-gray-100 shadow-sm" : "bg-primary/5 border-primary/10")}>
               <div className="flex items-center gap-3">
-                 {festivalConfig?.totalChargeImg && <img src={festivalConfig.totalChargeImg} alt="" className="w-8 h-8 object-contain drop-shadow-sm" />}
+                 {festivalConfig?.totalChargeImg && <img src={festivalConfig.totalChargeImg} alt="" className="w-7 h-7 object-contain drop-shadow-sm" />}
                  <span className="text-sm font-bold text-gray-700">Total Charge</span>
               </div>
               <div className="flex flex-col items-end">
-                <span className={cn("font-bold tabular-nums", preserveDocumentTitle ? "text-lg" : "text-xl", festivalConfig ? "text-[#ff5722]" : "text-primary")}>₹{totalPrice}</span>
+                <span className={cn("font-bold tabular-nums", preserveDocumentTitle ? "text-lg" : "text-lg", festivalConfig ? "text-[#ff5722]" : "text-primary")}>₹{totalPrice}</span>
                 {(profile?.balance || 0) < totalPrice && (
                   <p className="text-[9px] text-red-500 flex items-center gap-1 font-bold mt-0.5">
                     <AlertCircle className="w-2.5 h-2.5" /> Low balance!

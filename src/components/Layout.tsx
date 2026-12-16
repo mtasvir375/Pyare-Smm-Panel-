@@ -272,7 +272,7 @@ export default function Layout() {
   }
 
   return (
-    <div className={`min-h-screen bg-background text-foreground transition-colors duration-500 flex flex-col justify-between ${isRoadRollerRoute ? "pb-0 md:pt-0" : "pb-20 md:pb-0 md:pt-16"}`}>
+    <div className={`min-h-screen bg-background text-foreground transition-colors duration-500 flex flex-col justify-between ${isRoadRollerRoute ? "pb-0 md:pt-0" : "pb-28 md:pb-0 md:pt-16"}`}>
       <div>
         {!isRoadRollerRoute && userProfile?.isFallback && (
           <div className="bg-red-600 text-white text-xs font-bold py-2.5 px-4 text-center sticky top-0 z-50 flex items-center justify-center gap-2 animate-pulse shadow-sm">
@@ -305,7 +305,7 @@ export default function Layout() {
         ) : (
           <Navbar />
         )}
-        <main className={`w-full max-w-7xl mx-auto px-4 ${location.pathname.startsWith("/p/") ? "pt-3 pb-6 md:py-6" : "py-6"}`}>
+        <main className={`w-full max-w-7xl mx-auto px-4 ${location.pathname.startsWith("/p/") ? "pt-3 pb-6 md:py-6" : "pt-4 pb-6 md:py-6"}`}>
           <Outlet />
         </main>
       </div>
