@@ -853,7 +853,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
   const festivalConfig = getFestivalConfig(festivalTheme);
 
   return (
-    <div className={cn("w-full max-w-xl mx-auto", "space-y-4 pb-12")}>
+    <div className={cn("w-full max-w-xl mx-auto", preserveDocumentTitle ? "space-y-2 pb-2" : "space-y-4 pb-12")}>
       {/* Balance Card */}
       <Card className={cn("border border-white/10 shadow-xl overflow-hidden relative group text-white rounded-2xl", festivalConfig ? festivalConfig.cardBgClass : "bg-gradient-to-r from-[#0a0d14] via-[#111622] to-[#0a0d14] shadow-black/40")}>
         {!festivalConfig && (
@@ -865,15 +865,15 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
         {festivalConfig && festivalConfig.cardDecorations}
 
         {!festivalConfig && (
-          <div className={cn("absolute top-0 right-0 opacity-10", "p-6")}>
-            <Wallet className={cn("text-white", "w-16 h-16")} />
+          <div className={cn("absolute top-0 right-0 opacity-10", preserveDocumentTitle ? "p-4" : "p-6")}>
+            <Wallet className={cn("text-white", preserveDocumentTitle ? "w-12 h-12" : "w-16 h-16")} />
           </div>
         )}
 
-        <CardContent className={cn("relative z-20 h-full flex flex-col justify-center", "p-4")}>
+        <CardContent className={cn("relative z-20 h-full flex flex-col justify-center", preserveDocumentTitle ? "px-4 py-3" : "p-4")}>
           <p className="text-[10px] font-bold uppercase tracking-wider text-gray-300">AVAILABLE BALANCE</p>
-          <div className={cn("flex items-center gap-3", "mt-1")}>
-            <h2 className={cn("font-extrabold text-white tracking-tight tabular-nums", "text-3xl")}>₹{Number(profile?.balance || 0).toFixed(2)}</h2>
+          <div className={cn("flex items-center gap-3", preserveDocumentTitle ? "mt-1" : "mt-1")}>
+            <h2 className={cn("font-extrabold text-white tracking-tight tabular-nums", preserveDocumentTitle ? "text-2xl" : "text-3xl")}>₹{Number(profile?.balance || 0).toFixed(2)}</h2>
             <Button 
               size="sm" 
               className="rounded-full h-7 text-[10px] font-extrabold uppercase px-4 shadow-md bg-primary hover:brightness-110 text-primary-foreground border-none transition-all duration-200 active:scale-95 shadow-primary/25 cursor-pointer"
@@ -899,7 +899,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
       </Card>
 
       <Card className="border border-border bg-card shadow-sm rounded-[1.5rem] overflow-visible transition-all duration-300">
-        <CardContent className={cn("p-4 space-y-4")}>
+        <CardContent className={cn(preserveDocumentTitle ? "p-3.5 space-y-3" : "p-4 space-y-4")}>
           <div className={preserveDocumentTitle ? "space-y-1" : "space-y-1.5"}>
             <Label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Category</Label>
             <div className="relative">
