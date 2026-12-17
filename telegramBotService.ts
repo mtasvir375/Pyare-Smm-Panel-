@@ -406,8 +406,8 @@ export function recordIncomingMessage(entry: Omit<RawBotMessage, "id" | "timesta
   }
 }
 
-// Initialize from disk
-export function initTelegramBotService() {
+// Initialize from disk and hydrate missing/partial fields from Turso Cloud Database
+export async function initTelegramBotService(): Promise<void> {
   try {
     if (fs.existsSync(ALERTS_FILE)) {
       const data = fs.readFileSync(ALERTS_FILE, "utf-8");
@@ -425,7 +425,13 @@ export function initTelegramBotService() {
   try {
     if (fs.existsSync(CONFIG_FILE)) {
       const data = fs.readFileSync(CONFIG_FILE, "utf-8");
-      memoryConfig = { ...memoryConfig, ...JSON.parse(data) };
+      const parsed = JSON.parse(data);
+      if (parsed && typeof parsed === "object") {
+        // Ignore corrupted masked chatId/botToken values if previously written
+        if (typeof parsed.chatId === "string" && parsed.chatId.includes("***")) delete parsed.chatId;
+        if (typeof parsed.botToken === "string" && parsed.botToken.includes("***")) delete parsed.botToken;
+        memoryConfig = { ...memoryConfig, ...parsed };
+      }
     }
   } catch (err: any) {
     console.warn("[TELEGRAM-SERVICE] Error reading telegram_bot_config.json:", err.message);
@@ -449,22 +455,64 @@ export function initTelegramBotService() {
     console.warn("[TELEGRAM-SERVICE] Error reading payment_intents.json:", err.message);
   }
 
-  // If memoryConfig token is empty or invalid (< 35 chars), sync from Firestore
-  if (!memoryConfig.botToken || memoryConfig.botToken.length < 35) {
-    getRestDoc("settings", "telegram_bot").then((tgDoc) => {
-      if (tgDoc && tgDoc.botToken && tgDoc.botToken.length >= 35) {
-        memoryConfig.botToken = tgDoc.botToken.replace(/\s+/g, "").trim();
-        memoryConfig.chatId = tgDoc.chatId || memoryConfig.chatId;
-        memoryConfig.enabled = tgDoc.enabled !== false;
-        saveTelegramConfig(memoryConfig);
-        console.log("[TELEGRAM-SERVICE] Restored bot token from Firestore settings/telegram_bot");
-        if (memoryConfig.enabled) {
-          startTelegramPolling().catch((e) => console.warn("[TELEGRAM-SERVICE] Auto-start error:", e.message));
-        }
-      }
-    }).catch(() => {});
-  } else if (memoryConfig.enabled && memoryConfig.botToken) {
-    console.log("[TELEGRAM-SERVICE] Resuming Telegram bot polling from saved config...");
+  // Always check Turso settings/telegram_bot and settings/payment so cold container restarts never lose token, chatId, or webhookSecret
+  try {
+    const [tgDoc, paymentDoc] = await Promise.all([
+      getRestDoc("settings", "telegram_bot").catch(() => null),
+      getRestDoc("settings", "payment").catch(() => null)
+    ]);
+
+    const restoredToken = String(
+      (tgDoc?.botToken && !String(tgDoc.botToken).includes("***") ? tgDoc.botToken : "") ||
+      (paymentDoc?.telegramBotToken && !String(paymentDoc.telegramBotToken).includes("***") ? paymentDoc.telegramBotToken : "") ||
+      ""
+    ).replace(/\s+/g, "").trim();
+
+    const restoredChatId = String(
+      (tgDoc?.chatId && !String(tgDoc.chatId).includes("***") ? tgDoc.chatId : "") ||
+      (paymentDoc?.telegramChatId && !String(paymentDoc.telegramChatId).includes("***") ? paymentDoc.telegramChatId : "") ||
+      ""
+    ).trim();
+
+    const mergedUpdates: Partial<TelegramBotConfig> = {};
+    if ((!memoryConfig.botToken || memoryConfig.botToken.length < 35) && restoredToken.length >= 35) {
+      mergedUpdates.botToken = restoredToken;
+    }
+    if ((!memoryConfig.chatId || memoryConfig.chatId.includes("***")) && restoredChatId) {
+      mergedUpdates.chatId = restoredChatId;
+    }
+    if (!memoryConfig.upiId && (tgDoc?.upiId || paymentDoc?.upiId)) {
+      mergedUpdates.upiId = String(tgDoc?.upiId || paymentDoc?.upiId).trim();
+    }
+    if ((!memoryConfig.payeeName || memoryConfig.payeeName === "Pyare SMM Panel") && (tgDoc?.payeeName || paymentDoc?.merchantName)) {
+      mergedUpdates.payeeName = String(tgDoc?.payeeName || paymentDoc?.merchantName).trim();
+    }
+    if (!memoryConfig.botUsername && (tgDoc?.botUsername || paymentDoc?.telegramBotUsername)) {
+      mergedUpdates.botUsername = String(tgDoc?.botUsername || paymentDoc?.telegramBotUsername).trim();
+    }
+    if (!memoryConfig.webhookSecret && tgDoc?.webhookSecret) {
+      mergedUpdates.webhookSecret = String(tgDoc.webhookSecret).trim();
+    }
+    if (!memoryConfig.webhookUrl && tgDoc?.webhookUrl) {
+      mergedUpdates.webhookUrl = String(tgDoc.webhookUrl).trim();
+    }
+    if (!memoryConfig.mode && tgDoc?.mode) {
+      mergedUpdates.mode = tgDoc.mode;
+    }
+    if (tgDoc?.enabled !== undefined || paymentDoc?.telegramBotEnabled !== undefined) {
+      mergedUpdates.enabled = tgDoc?.enabled ?? paymentDoc?.telegramBotEnabled ?? memoryConfig.enabled;
+    }
+
+    if (Object.keys(mergedUpdates).length > 0) {
+      saveTelegramConfig(mergedUpdates);
+      console.log("[TELEGRAM-SERVICE] Hydrated Telegram config from Turso database");
+    }
+  } catch (err: any) {
+    console.warn("[TELEGRAM-SERVICE] Turso hydration warning:", err?.message || err);
+  }
+
+  if (memoryConfig.enabled && memoryConfig.botToken && memoryConfig.botToken.length >= 35) {
+    console.log("[TELEGRAM-SERVICE] Auto-connecting Telegram bot from saved config...");
     startTelegramPolling().catch((e) => {
       console.warn("[TELEGRAM-SERVICE] Auto-start failed:", e.message);
     });
@@ -1488,45 +1536,28 @@ export async function startTelegramPolling(): Promise<{ success: boolean; messag
     return { success: false, message: msg };
   }
 
-  // Check if active webhook is configured on Telegram for custom domain
+  const customWebhookUrl = "https://www.pyaresmmpanel.online/api/telegram-webhook";
+
+  // Check if active webhook on Telegram already matches custom domain AND has our secret_token synced
   try {
     const whRes = await fetch(`https://api.telegram.org/bot${token}/getWebhookInfo`);
     const whData: any = await whRes.json().catch(() => ({}));
-    if (whData?.ok && whData?.result?.url && whData.result.url.includes("pyaresmmpanel.online")) {
-      console.log(`[TELEGRAM-SERVICE] Active custom domain webhook detected (${whData.result.url}). Preserving webhook.`);
-      saveTelegramConfig({ mode: "webhook", webhookUrl: whData.result.url, enabled: true });
-      return { success: true, message: `Webhook is active for ${whData.result.url}. Telegram pushes updates directly.` };
+    const existingUrl = whData?.result?.url || "";
+    const hasRecentWebhookErr = Boolean(whData?.result?.last_error_message);
+    const hasSecretSynced = Boolean(process.env.TELEGRAM_WEBHOOK_SECRET || memoryConfig.webhookSecret);
+    if (whData?.ok && existingUrl.includes("pyaresmmpanel.online") && hasSecretSynced && !hasRecentWebhookErr) {
+      console.log(`[TELEGRAM-SERVICE] Active custom domain webhook detected (${existingUrl}). Preserving webhook.`);
+      saveTelegramConfig({ mode: "webhook", webhookUrl: existingUrl, enabled: true, lastError: undefined });
+      return { success: true, message: `Webhook is active for ${existingUrl}. Telegram pushes updates directly.` };
     }
   } catch (e) {}
 
-  // If webhook mode is active in config, preserve webhook and do not delete it!
-  if (memoryConfig.mode === "webhook" && memoryConfig.webhookUrl) {
-    console.log(`[TELEGRAM-SERVICE] Active webhook preserved for custom domain: ${memoryConfig.webhookUrl}`);
-    return { success: true, message: `Webhook is active for ${memoryConfig.webhookUrl}. Telegram pushes updates directly.` };
+  // Always register/refresh the custom domain webhook WITH secret_token via setTelegramWebhook so /api/telegram-webhook never returns 403
+  const whSetRes = await setTelegramWebhook(customWebhookUrl, token);
+  if (whSetRes.success) {
+    return whSetRes;
   }
-
-  // Always maintain the custom domain webhook for pyaresmmpanel.online
-  const customWebhookUrl = "https://www.pyaresmmpanel.online/api/telegram-webhook";
-  try {
-    const controller = new AbortController();
-    const t = setTimeout(() => controller.abort(), 8000);
-    await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Connection": "close" },
-      body: JSON.stringify({
-        url: customWebhookUrl,
-        allowed_updates: ["message", "channel_post", "edited_message", "edited_channel_post", "business_message"],
-        drop_pending_updates: false
-      }),
-      signal: controller.signal
-    });
-    clearTimeout(t);
-    saveTelegramConfig({ mode: "webhook", webhookUrl: customWebhookUrl, enabled: true });
-    console.log(`[TELEGRAM-SERVICE] Telegram webhook successfully connected to ${customWebhookUrl}`);
-    return { success: true, message: `Webhook is active for ${customWebhookUrl}. Telegram pushes updates directly.` };
-  } catch (delErr: any) {
-    console.warn("[TELEGRAM-SERVICE] setWebhook notice:", delErr.message);
-  }
+  console.warn("[TELEGRAM-SERVICE] setTelegramWebhook fallback to polling:", whSetRes.message);
 
   isPolling = true;
   lastSuccessfulPollTime = Date.now();
@@ -1694,8 +1725,17 @@ export async function setTelegramWebhook(webhookUrl: string, token?: string): Pr
     return { success: false, message: "Webhook URL must be a valid HTTPS URL." };
   }
 
-  // Stop polling first so webhook takes over cleanly
-  stopTelegramPolling();
+  // Stop polling loop cleanly without disabling memoryConfig.enabled
+  currentLoopEpoch++;
+  isPolling = false;
+  if (pollingAbortController) {
+    try { pollingAbortController.abort(); } catch {}
+    pollingAbortController = null;
+  }
+  if (watchdogInterval) {
+    clearInterval(watchdogInterval);
+    watchdogInterval = null;
+  }
 
   const webhookSecret = String(
     process.env.TELEGRAM_WEBHOOK_SECRET || memoryConfig.webhookSecret || crypto.randomBytes(24).toString("hex")
@@ -1708,20 +1748,22 @@ export async function setTelegramWebhook(webhookUrl: string, token?: string): Pr
       body: JSON.stringify({
         url: webhookUrl,
         secret_token: webhookSecret,
-        allowed_updates: ["message", "channel_post", "edited_message", "business_message"],
+        allowed_updates: ["message", "channel_post", "edited_message", "edited_channel_post", "business_message"],
         drop_pending_updates: false
       })
     });
     const data: any = await res.json().catch(() => ({}));
     if (data?.ok) {
-      saveTelegramConfig({
+      const updatedCfg = saveTelegramConfig({
+        botToken: activeToken,
         mode: "webhook",
         webhookUrl,
         webhookSecret,
         lastError: undefined,
-        enabled: true
+        enabled: true,
+        startedAt: memoryConfig.startedAt || new Date().toISOString()
       });
-      await setRestDoc("settings", "telegram_bot", { ...memoryConfig, webhookSecret }).catch(() => {});
+      await setRestDoc("settings", "telegram_bot", updatedCfg).catch(() => {});
       console.log(`[TELEGRAM-SERVICE] Webhook set successfully to ${webhookUrl}`);
       return { success: true, message: `Webhook set successfully to ${webhookUrl}! Telegram will now push SMS instantly to your website.` };
     }
@@ -1782,13 +1824,18 @@ export function getTelegramStatus() {
     ? Math.max(0, Math.round((Date.now() - new Date(memoryConfig.lastPolledAt).getTime()) / 1000))
     : null;
 
+  const isWebhookActive = memoryConfig.mode === "webhook" && memoryConfig.enabled && !!rawToken && !memoryConfig.lastError;
+
   return {
-    running: isPolling,
+    running: isPolling || isWebhookActive,
     enabled: memoryConfig.enabled,
+    mode: memoryConfig.mode || (isPolling ? "polling" : "webhook"),
+    webhookUrl: memoryConfig.webhookUrl || "",
+    hasWebhookSecret: !!(process.env.TELEGRAM_WEBHOOK_SECRET || memoryConfig.webhookSecret),
     hasToken: !!rawToken,
     maskedToken,
     botUsername: memoryConfig.botUsername || "",
-    chatId: memoryConfig.chatId || "",
+    chatId: memoryConfig.chatId && !String(memoryConfig.chatId).includes("***") ? memoryConfig.chatId : "",
     upiId: memoryConfig.upiId || "",
     payeeName: memoryConfig.payeeName || "Pyare SMM Panel",
     startedAt: memoryConfig.startedAt,

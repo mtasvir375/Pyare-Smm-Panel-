@@ -1873,9 +1873,21 @@ export async function startServer() {
 
   const setDocSafe = async (col: string, id: string, data: any, token?: string) => {
     setLocalDoc(col, id, data);
-    
+
+    // Sync merged doc (preserving existing fields in Turso so partial updates like settings/telegram_bot or settings/payment never wipe botToken/webhookSecret)
+    let dataToPersist = getLocalDoc(col, id) || data;
+    if (col === "settings" && data && typeof data === "object") {
+      try {
+        const existingTurso = await getTursoDoc(col, id).catch(() => null);
+        if (existingTurso && typeof existingTurso === "object") {
+          dataToPersist = { ...existingTurso, ...dataToPersist, id };
+          setLocalDoc(col, id, dataToPersist);
+        }
+      } catch (e) {}
+    }
+
     // Background write to Turso Database
-    setTursoDoc(col, id, data).catch((err: any) => {
+    setTursoDoc(col, id, dataToPersist).catch((err: any) => {
       console.warn(`[TURSO-SET-WARN] Failed for ${col}/${id}:`, err.message);
     });
 
@@ -3823,12 +3835,13 @@ export async function startServer() {
 
       if (botToken !== undefined || chatId !== undefined || upiId !== undefined || payeeName !== undefined) {
         const cleanTok = botToken !== undefined ? String(botToken).replace(/\s+/g, "").trim() : "";
+        const cleanChat = chatId !== undefined ? String(chatId).trim() : "";
         const updateObj: any = {};
-        if (cleanTok && cleanTok.length >= 35) {
+        if (cleanTok && !cleanTok.includes("***") && cleanTok.length >= 35) {
           updateObj.botToken = cleanTok;
         }
-        if (chatId !== undefined && chatId !== "") {
-          updateObj.chatId = String(chatId).trim();
+        if (chatId !== undefined && cleanChat !== "" && !cleanChat.includes("***")) {
+          updateObj.chatId = cleanChat;
         }
         if (upiId !== undefined && String(upiId).trim().length > 0) {
           updateObj.upiId = String(upiId).trim();
@@ -3837,9 +3850,9 @@ export async function startServer() {
           updateObj.payeeName = String(payeeName).trim();
         }
         if (Object.keys(updateObj).length > 0) {
-          saveTelegramConfig(updateObj);
+          const fullCfg = saveTelegramConfig(updateObj);
 
-          // Sync with Firestore settings/payment & settings/telegram_bot for permanent persistence across restarts
+          // Sync merged full config with Turso settings/payment & settings/telegram_bot for permanent persistence across restarts
           try {
             const paymentDocUpdate: any = {};
             if (updateObj.upiId) paymentDocUpdate.upiId = updateObj.upiId;
@@ -3853,7 +3866,7 @@ export async function startServer() {
                 serverCache.settings.data = { ...serverCache.settings.data, ...paymentDocUpdate };
               }
             }
-            await setDocSafe("settings", "telegram_bot", updateObj);
+            await setDocSafe("settings", "telegram_bot", fullCfg);
             savePersistentCache();
           } catch (dbErr: any) {
             console.warn("[TELEGRAM-CONFIG-DB-WARN]", dbErr.message);
@@ -3930,7 +3943,11 @@ export async function startServer() {
   // 2c. Telegram Webhook Receiver (Push updates straight to database)
   app.post(["/api/telegram-webhook", "/api/admin/telegram-webhook"], async (req, res) => {
     try {
-      const cfg = getTelegramConfig();
+      let cfg = getTelegramConfig();
+      if (!cfg.webhookSecret && !cfg.botToken) {
+        await initTelegramBotService().catch(() => {});
+        cfg = getTelegramConfig();
+      }
       const expectedWebhookSecret = String(process.env.TELEGRAM_WEBHOOK_SECRET || cfg.webhookSecret || "").trim();
       const gotWebhookSecret = String(req.headers["x-telegram-bot-api-secret-token"] || "").trim();
       if (!expectedWebhookSecret || !safeTimingEqual(gotWebhookSecret, expectedWebhookSecret)) {
@@ -3938,7 +3955,8 @@ export async function startServer() {
       }
       const msgObj = req.body?.message || req.body?.channel_post || req.body?.edited_message || req.body?.business_message;
       const incomingChatId = normalizeChatId(msgObj?.chat?.id);
-      const allowedChatId = normalizeChatId(process.env.TELEGRAM_AUTHORIZED_CHAT_ID || cfg.chatId || "");
+      const rawAllowedChat = String(process.env.TELEGRAM_AUTHORIZED_CHAT_ID || cfg.chatId || "").trim();
+      const allowedChatId = rawAllowedChat && !rawAllowedChat.includes("***") ? normalizeChatId(rawAllowedChat) : "";
       if (allowedChatId && incomingChatId && incomingChatId !== allowedChatId) {
         return res.json({ ok: true, ignored: "unauthorized_chat" });
       }
@@ -4505,21 +4523,29 @@ export async function startServer() {
       ).trim();
       const payeeName = (cfg.payeeName || serverCache.settings?.data?.merchantName || "Pyare SMM Panel").trim();
 
+      const maskedToken = cfg.botToken ? `${cfg.botToken.slice(0, 6)}...${cfg.botToken.slice(-4)}` : "";
+      const cleanChatId = cfg.chatId && !String(cfg.chatId).includes("***") ? String(cfg.chatId) : "";
+
       return res.json({
         success: true,
         upiId,
         payeeName,
-        botToken: cfg.botToken ? `${cfg.botToken.slice(0, 6)}...${cfg.botToken.slice(-4)}` : "",
+        botToken: maskedToken,
+        maskedToken,
         hasToken: !!cfg.botToken,
-        chatId: cfg.chatId ? `${String(cfg.chatId).slice(0, 3)}***` : "",
+        chatId: cleanChatId,
         enabled: cfg.enabled,
+        mode: status.mode,
+        webhookUrl: status.webhookUrl,
         instantQrEnabled: serverCache.settings?.data?.instantQrEnabled !== false,
         manualQrEnabled: serverCache.settings?.data?.manualQrEnabled !== false,
         running: status.running,
         botUsername: cfg.botUsername || status.botUsername || "",
         lastPolledAt: status.lastPolledAt,
+        lastError: status.lastError,
         totalAlertsCount: status.totalAlertsCount,
-        unusedAlertsCount: status.unusedAlertsCount
+        unusedAlertsCount: status.unusedAlertsCount,
+        recentMessages: status.recentMessages
       });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err.message });
@@ -4541,11 +4567,13 @@ export async function startServer() {
       if (payeeName !== undefined && String(payeeName).trim().length > 0) {
         updates.payeeName = String(payeeName).trim();
       }
-      if (chatId !== undefined && String(chatId).trim().length > 0) {
-        updates.chatId = String(chatId).trim();
+      const cleanIncomingChatId = chatId !== undefined ? String(chatId).trim() : "";
+      if (cleanIncomingChatId.length > 0 && !cleanIncomingChatId.includes("***")) {
+        updates.chatId = cleanIncomingChatId;
       }
-      if (botToken !== undefined && String(botToken).trim().length >= 35) {
-        updates.botToken = String(botToken).replace(/\s+/g, "").trim();
+      const cleanIncomingToken = botToken !== undefined ? String(botToken).replace(/\s+/g, "").trim() : "";
+      if (cleanIncomingToken.length >= 35 && !cleanIncomingToken.includes("***")) {
+        updates.botToken = cleanIncomingToken;
       }
       if (instantQrEnabled !== undefined) {
         updates.instantQrEnabled = !!instantQrEnabled;
@@ -4555,9 +4583,9 @@ export async function startServer() {
       }
 
       if (Object.keys(updates).length > 0) {
-        saveTelegramConfig(updates);
+        const fullCfg = saveTelegramConfig(updates);
 
-        // Sync with Firestore settings/payment & settings/telegram_bot for permanent persistence across restarts
+        // Sync merged config with Turso settings/payment & settings/telegram_bot for permanent persistence across restarts
         try {
           const paymentDocUpdate: any = {};
           if (updates.upiId) paymentDocUpdate.upiId = updates.upiId;
@@ -4573,19 +4601,23 @@ export async function startServer() {
               serverCache.settings.data = { ...serverCache.settings.data, ...paymentDocUpdate };
             }
           }
-          await setDocSafe("settings", "telegram_bot", updates);
+          await setDocSafe("settings", "telegram_bot", fullCfg);
           savePersistentCache();
         } catch (dbErr: any) {
           console.warn("[UPI-GATEWAY-CONFIG-DB-WARN]", dbErr.message);
         }
       }
 
-      if (action === "start") {
+      if (action === "start" || (action === "save" && getTelegramConfig().botToken && getTelegramConfig().enabled)) {
         const startRes = await startTelegramPolling();
-        if (!startRes.success) {
+        if (!startRes.success && action === "start") {
           return res.status(400).json({ success: false, error: startRes.message, status: getTelegramStatus() });
         }
-        return res.json({ success: true, message: "UPI Gateway & Telegram Bot started!", status: getTelegramStatus() });
+        return res.json({
+          success: true,
+          message: action === "start" ? "UPI Gateway & Telegram Bot started!" : "UPI Gateway configuration saved permanently & webhook synced!",
+          status: getTelegramStatus()
+        });
       } else if (action === "stop") {
         const stopRes = stopTelegramPolling();
         return res.json({ success: true, message: "UPI Gateway & Telegram Bot stopped.", status: getTelegramStatus() });
@@ -9821,15 +9853,17 @@ export async function startServer() {
       } catch (e: any) {
         console.error("[SQLITE-INIT-ERR]", e.message);
       }
-      // Auto-start Telegram bot webhook for custom domain (pyaresmmpanel.online) on startup
+      // Auto-start Telegram bot webhook for custom domain (pyaresmmpanel.online) on startup after hydrating config from Turso
       try {
-        initTelegramBotService();
-        const customDomainWebhook = "https://www.pyaresmmpanel.online/api/telegram-webhook";
-        setTelegramWebhook(customDomainWebhook).then((res) => {
-          console.log("[TELEGRAM-BOOT-WEBHOOK]", res.message);
-        }).catch((e) => {
-          console.warn("[TELEGRAM-BOOT-WARN]", e.message);
-        });
+        await initTelegramBotService();
+        if (getTelegramConfig().botToken) {
+          const customDomainWebhook = "https://www.pyaresmmpanel.online/api/telegram-webhook";
+          setTelegramWebhook(customDomainWebhook).then((res) => {
+            console.log("[TELEGRAM-BOOT-WEBHOOK]", res.message);
+          }).catch((e) => {
+            console.warn("[TELEGRAM-BOOT-WARN]", e.message);
+          });
+        }
       } catch (err: any) {
         console.warn("[TELEGRAM-INIT-WARN]", err.message);
       }

@@ -218,7 +218,10 @@ export const TelegramBotTab: React.FC = () => {
         const res = await axios.get(endpoint, { timeout: 4000 });
         if (res.data && res.data.success) {
           setConfig(res.data);
-          if (res.data.chatId && !chatId) setChatId(res.data.chatId);
+          const serverChatId = String(res.data.chatId || "").trim();
+          if (serverChatId && !serverChatId.includes("***") && !isUserEditingRef.current) {
+            setChatId(serverChatId);
+          }
           if (res.data.upiId && !isUserEditingRef.current) setUpiId(res.data.upiId);
           if (res.data.payeeName && !isUserEditingRef.current) setPayeeName(res.data.payeeName);
           loaded = true;
@@ -227,7 +230,7 @@ export const TelegramBotTab: React.FC = () => {
       } catch (e) {}
     }
 
-    // 2. Direct Firestore fallback (Guarantees working on custom domain/Vercel)
+    // 2. Direct Turso gateway fallback (if admin endpoints failed)
     if (!loaded) {
       try {
         const [tgDoc, paymentDoc] = await Promise.all([
@@ -244,6 +247,7 @@ export const TelegramBotTab: React.FC = () => {
         if (!isUserEditingRef.current) {
           if (uId) setUpiId(uId);
           if (pName) setPayeeName(pName);
+          if (cId && !String(cId).includes("***")) setChatId(String(cId));
         }
 
         let masked = "";
@@ -257,7 +261,7 @@ export const TelegramBotTab: React.FC = () => {
           enabled: !!isEnabled,
           hasToken: !!rawToken,
           maskedToken: masked,
-          chatId: cId,
+          chatId: cId && !String(cId).includes("***") ? cId : "",
           upiId: uId,
           payeeName: pName,
           botUsername: username,
@@ -266,8 +270,6 @@ export const TelegramBotTab: React.FC = () => {
           totalAlertsCount: 0,
           unusedAlertsCount: 0
         });
-
-        if (cId && !chatId) setChatId(cId);
       } catch (fsErr: any) {
         console.warn("[TELEGRAM-FIRESTORE-FALLBACK-WARN]", fsErr);
       }
@@ -400,11 +402,16 @@ export const TelegramBotTab: React.FC = () => {
       return;
     }
 
+    if (cleanChatId.includes("***")) {
+      toast.error("Please enter your full numeric Telegram Group Chat ID (e.g. -1001234567890), not masked characters.");
+      return;
+    }
+
     setSavingAction(action);
     let success = false;
     let botUsername = config?.botUsername || "";
 
-    // Step 1: Direct Telegram API Validation with CORS
+    // Step 1: Direct Telegram API Validation if a new token was entered
     if (cleanToken) {
       try {
         const tgRes = await axios.get(`https://api.telegram.org/bot${cleanToken}/getMe`, { timeout: 8000 });
@@ -424,7 +431,7 @@ export const TelegramBotTab: React.FC = () => {
       }
     }
 
-    // Step 2: Try Serverless API routes
+    // Step 2: Save via Serverless API routes (handles Turso persistence + secret-signed setWebhook server-side)
     const payload: any = {
       action,
       upiId: upiId.trim(),
@@ -435,7 +442,7 @@ export const TelegramBotTab: React.FC = () => {
 
     for (const endpoint of ["/api/admin/upi-gateway-config", "/api/telegram-config", "/api/admin/telegram-config"]) {
       try {
-        const res = await axios.post(endpoint, payload, { timeout: 6000 });
+        const res = await axios.post(endpoint, payload, { timeout: 8000 });
         if (res.data && res.data.success) {
           success = true;
           if (res.data.status) setConfig(res.data.status);
@@ -445,63 +452,45 @@ export const TelegramBotTab: React.FC = () => {
       } catch (e) {}
     }
 
-    // Step 3: Direct Firestore save as authoritative fallback (Never fails on custom domain!)
     try {
-      const isEnabled = action === "start" ? true : (action === "stop" ? false : !!config?.enabled);
-      const host = window.location.host;
-      const webhookUrl = `https://${host}/api/telegram-webhook`;
-
-      const docUpdate: any = {
-        ...(cleanToken && { botToken: cleanToken }),
-        chatId: cleanChatId,
-        upiId: upiId.trim(),
-        payeeName: payeeName.trim(),
-        botUsername: botUsername || config?.botUsername || "",
-        enabled: isEnabled,
-        updatedAt: new Date().toISOString()
-      };
-      if (action === "start") {
-        docUpdate.startedAt = new Date().toISOString();
-        docUpdate.webhookUrl = webhookUrl;
-      }
-
-      await Promise.all([
-        dbClient.saveDoc("settings", "telegram_bot", docUpdate),
-        dbClient.saveDoc("settings", "payment", {
-          ...(cleanToken && { telegramBotToken: cleanToken }),
-          ...(cleanChatId && { telegramChatId: cleanChatId }),
-          telegramBotUsername: botUsername || config?.botUsername || "",
-          telegramBotEnabled: isEnabled,
-          upiId: upiId.trim(),
-          merchantName: payeeName.trim()
-        })
-      ]);
-
-      // Ensure Telegram webhook points directly to custom domain endpoint for instant automatic payment delivery
-      const activeToken = cleanToken || "";
-      if (activeToken) {
-        try {
-          await axios.post(`https://api.telegram.org/bot${activeToken}/setWebhook`, {
-            url: "https://www.pyaresmmpanel.online/api/telegram-webhook",
-            allowed_updates: ["message", "channel_post", "edited_message", "edited_channel_post", "business_message"],
-            drop_pending_updates: false
-          }, { timeout: 8000 });
-        } catch (e) {}
-      }
-
+      // Step 3: Fallback update ONLY if serverless endpoints failed (never overwrite existing token/secret with partial doc)
       if (!success) {
+        const isEnabled = action === "start" ? true : (action === "stop" ? false : !!config?.enabled);
+        const docUpdate: any = {
+          ...(cleanToken && { botToken: cleanToken }),
+          ...(cleanChatId && { chatId: cleanChatId }),
+          upiId: upiId.trim(),
+          payeeName: payeeName.trim(),
+          botUsername: botUsername || config?.botUsername || "",
+          enabled: isEnabled,
+          updatedAt: new Date().toISOString()
+        };
+
+        await Promise.all([
+          dbClient.updateDoc("settings", "telegram_bot", docUpdate),
+          dbClient.updateDoc("settings", "payment", {
+            ...(cleanToken && { telegramBotToken: cleanToken }),
+            ...(cleanChatId && { telegramChatId: cleanChatId }),
+            telegramBotUsername: botUsername || config?.botUsername || "",
+            telegramBotEnabled: isEnabled,
+            upiId: upiId.trim(),
+            merchantName: payeeName.trim()
+          })
+        ]);
+
         toast.success(action === "start" ? "UPI Gateway & Bot started successfully!" : (action === "stop" ? "UPI Gateway & Bot stopped." : "UPI Gateway settings saved!"));
       }
-      setBotToken(""); // Clear raw token
+
+      if (cleanToken) setBotToken("");
       isUserEditingRef.current = false;
       try {
         const cacheMod = await import("@/lib/cache");
         cacheMod.clearCache();
         await cacheMod.getCachedSettings(true);
       } catch (e) {}
-      fetchConfig();
+      await fetchConfig();
     } catch (fsErr: any) {
-      console.error("[TELEGRAM-SAVE-FIRESTORE-ERR]", fsErr);
+      console.error("[TELEGRAM-SAVE-ERR]", fsErr);
       if (!success) {
         const safeMsg = typeof fsErr === "object" ? (fsErr.message || JSON.stringify(fsErr)) : String(fsErr);
         toast.error(`Failed to save settings: ${safeMsg}`);
@@ -537,50 +526,26 @@ export const TelegramBotTab: React.FC = () => {
 
   const handleFixWebhookConflict = async () => {
     setIsFixingWebhook(true);
-
-    // 1. Try server endpoint
-    for (const endpoint of ["/api/admin/clear-webhook", "/api/telegram-clear-webhook"]) {
-      try {
-        const res = await axios.post(endpoint, {}, { timeout: 6000 });
-        if (res.data && res.data.success) {
-          toast.success(res.data.message || "Webhook conflict resolved!");
-          break;
-        }
-      } catch (e) {}
-    }
-
-    // 2. Direct Telegram API call as authoritative client fallback
-    let tokenToUse = botToken.replace(/\s+/g, "").trim();
-    if (!tokenToUse) {
-      try {
-        const [tgDoc, paymentDoc] = await Promise.all([
-          dbClient.getDoc("settings", "telegram_bot"),
-          dbClient.getDoc("settings", "payment")
-        ]);
-        tokenToUse = tgDoc?.botToken || paymentDoc?.telegramBotToken || "";
-      } catch (e) {}
-    }
-
-    if (tokenToUse) {
-      try {
-        await axios.post(`https://api.telegram.org/bot${tokenToUse}/setWebhook`, {
-          url: "https://www.pyaresmmpanel.online/api/telegram-webhook",
-          allowed_updates: ["message", "channel_post", "edited_message", "edited_channel_post", "business_message"],
-          drop_pending_updates: false
-        }, { timeout: 8000 });
-      } catch (tgErr: any) {
-        console.warn("[DIRECT-SET-WEBHOOK-FAIL]", tgErr);
-      }
-    }
-
-    // 3. Restart / save webhook status
     try {
-      await handleConfigAction("start");
-      toast.success("✅ Telegram Webhook successfully connected to pyaresmmpanel.online! Automatic payment verification is active.");
-    } catch (e) {}
+      const res = await axios.post("/api/admin/telegram-config", {
+        action: "set_webhook",
+        webhookUrl: "https://www.pyaresmmpanel.online/api/telegram-webhook",
+        ...(botToken.trim() ? { botToken: botToken.replace(/\s+/g, "").trim() } : {}),
+        ...(chatId.trim() && !chatId.includes("***") ? { chatId: chatId.trim() } : {})
+      }, { timeout: 8000 });
 
-    await fetchConfig();
-    setIsFixingWebhook(false);
+      if (res.data?.success) {
+        if (res.data.status) setConfig(res.data.status);
+        toast.success("✅ Telegram Webhook with Secret Token reconnected! Automatic payment verification is active.");
+      } else {
+        toast.error(res.data?.error || "Failed to reconnect webhook");
+      }
+    } catch (err: any) {
+      toast.error(extractErrorMessage(err));
+    } finally {
+      await fetchConfig();
+      setIsFixingWebhook(false);
+    }
   };
 
   const handleSimulateSms = async () => {
@@ -901,18 +866,21 @@ export const TelegramBotTab: React.FC = () => {
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center justify-between">
                   <span>Telegram Bot Token (Custom BotFather)</span>
-                  {config?.maskedToken && (
-                    <span className="text-[10px] text-gray-400 font-mono font-normal">
-                      Current: {config.maskedToken}
+                  {(config?.hasToken || config?.maskedToken) && (
+                    <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-mono font-semibold">
+                      ✓ Saved: {config.maskedToken || "Active"}
                     </span>
                   )}
                 </label>
                 <div className="relative">
                   <Input
                     type={showToken ? "text" : "password"}
-                    placeholder={config?.hasToken ? "Enter new token to replace (or leave blank)" : "e.g. 7123456789:AAHkLp-Z... from @BotFather"}
+                    placeholder={config?.hasToken ? "Token saved! Paste a new token only if you want to replace it" : "e.g. 7123456789:AAHkLp-Z... from @BotFather"}
                     value={botToken}
-                    onChange={(e) => setBotToken(e.target.value.replace(/\s+/g, ""))}
+                    onChange={(e) => {
+                      isUserEditingRef.current = true;
+                      setBotToken(e.target.value.replace(/\s+/g, ""));
+                    }}
                     className="rounded-2xl h-12 pr-10 text-xs font-mono border-gray-200 focus:border-blue-500"
                   />
                   <button
@@ -936,7 +904,9 @@ export const TelegramBotTab: React.FC = () => {
                   </div>
                 ) : (
                   <p className="text-[11px] text-gray-400">
-                    Get your free token by opening Telegram, sending <code className="text-blue-600 font-bold">/newbot</code> to <strong>@BotFather</strong>.
+                    {config?.hasToken
+                      ? "Your bot token is securely stored on the server. Leave blank to keep existing token."
+                      : <>Get your free token by opening Telegram, sending <code className="text-blue-600 font-bold">/newbot</code> to <strong>@BotFather</strong>.</>}
                   </p>
                 )}
               </div>
@@ -966,9 +936,12 @@ export const TelegramBotTab: React.FC = () => {
                 </label>
                 <Input
                   type="text"
-                  placeholder="e.g. 12345678 or -100123456789"
+                  placeholder="e.g. -1001234567890"
                   value={chatId}
-                  onChange={(e) => setChatId(e.target.value.trim())}
+                  onChange={(e) => {
+                    isUserEditingRef.current = true;
+                    setChatId(e.target.value.trim());
+                  }}
                   className="rounded-2xl h-12 text-xs border-gray-200 focus:border-blue-500 font-mono"
                 />
                 <p className="text-[11px] text-gray-400">
@@ -1234,7 +1207,8 @@ export const TelegramBotTab: React.FC = () => {
                       </label>
                       <Input
                         readOnly
-                        value={chatId.trim() || "8307658312"}
+                        value={chatId.trim() || config?.chatId || ""}
+                        placeholder="Enter Group Chat ID above"
                         className="font-mono text-xs bg-white h-9 rounded-xl border-gray-200 text-gray-900 font-semibold"
                       />
                     </div>
