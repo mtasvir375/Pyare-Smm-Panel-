@@ -87,6 +87,8 @@ export default function Admin() {
   const [depositFilter, setDepositFilter] = useState<"pending" | "approved" | "cancelled" | "all">("pending");
   const [depositSearch, setDepositSearch] = useState("");
   const [isRefreshingDeposits, setIsRefreshingDeposits] = useState(false);
+  const [isCleaningDeposits, setIsCleaningDeposits] = useState(false);
+  const [showCleanupConfirm, setShowCleanupConfirm] = useState(false);
 
   const handleRefreshDeposits = async () => {
     setIsRefreshingDeposits(true);
@@ -98,6 +100,25 @@ export default function Admin() {
       toast.error("Failed to refresh deposits");
     } finally {
       setIsRefreshingDeposits(false);
+    }
+  };
+
+  const handleCleanupUnverifiedDeposits = async () => {
+    setIsCleaningDeposits(true);
+    try {
+      const res = await axios.post(formatApiUrl("/api/admin/cleanup-unverified-deposits"), {}, { timeout: 15000 });
+      if (res.data?.success) {
+        toast.success(res.data.message || "Unverified deposits & unused QR codes deleted safely!");
+        setShowCleanupConfirm(false);
+        const depositsList = await dbClient.getDepositsAdmin(50, true);
+        setDeposits(depositsList);
+      } else {
+        toast.error(res.data?.error || "Cleanup failed");
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || err?.message || "Failed to clean unverified deposits");
+    } finally {
+      setIsCleaningDeposits(false);
     }
   };
 
@@ -3374,17 +3395,70 @@ export default function Admin() {
                     </p>
                   </div>
                   
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    onClick={handleRefreshDeposits}
-                    disabled={isRefreshingDeposits}
-                    className="rounded-xl border-gray-200 text-xs font-bold gap-2 shrink-0 h-10 px-4"
-                  >
-                    <RefreshCw className={cn("w-3.5 h-3.5", isRefreshingDeposits && "animate-spin text-primary")} />
-                    {isRefreshingDeposits ? "Refreshing..." : "Refresh Deposits"}
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => setShowCleanupConfirm(true)}
+                      disabled={isCleaningDeposits}
+                      className="rounded-xl text-xs font-bold gap-1.5 h-10 px-4 shadow-sm"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {isCleaningDeposits ? "Cleaning..." : "Clean Unused Deposits & QR"}
+                    </Button>
+
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={handleRefreshDeposits}
+                      disabled={isRefreshingDeposits}
+                      className="rounded-xl border-gray-200 text-xs font-bold gap-2 shrink-0 h-10 px-4"
+                    >
+                      <RefreshCw className={cn("w-3.5 h-3.5", isRefreshingDeposits && "animate-spin text-primary")} />
+                      {isRefreshingDeposits ? "Refreshing..." : "Refresh Deposits"}
+                    </Button>
+                  </div>
                 </div>
+
+                {/* Safe Cleanup Confirmation Dialog */}
+                <Dialog open={showCleanupConfirm} onOpenChange={setShowCleanupConfirm}>
+                  <DialogContent className="sm:max-w-md rounded-2xl">
+                    <DialogHeader>
+                      <DialogTitle className="flex items-center gap-2 text-rose-600">
+                        <Trash2 className="w-5 h-5" />
+                        Clean Unverified Deposits & Unused QR?
+                      </DialogTitle>
+                      <DialogDescription className="text-xs text-gray-600 pt-2 space-y-2">
+                        <p>
+                          Abhi tak ke sabhi <b>unpaid / expired QR codes</b>, <b>pending / cancelled deposits</b>, aur <b>unverified gateway/UTR entries</b> database se permanently delete ho jayenge.
+                        </p>
+                        <p className="text-emerald-700 font-semibold bg-emerald-50 border border-emerald-200 rounded-xl p-2.5">
+                          ✓ Sabhi successful / approved deposits, wallet balances, aur verified records 100% SAFE rahenge.
+                        </p>
+                      </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2 sm:gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setShowCleanupConfirm(false)}
+                        disabled={isCleaningDeposits}
+                        className="rounded-xl text-xs font-bold"
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        onClick={handleCleanupUnverifiedDeposits}
+                        disabled={isCleaningDeposits}
+                        className="rounded-xl text-xs font-bold"
+                      >
+                        {isCleaningDeposits ? "Deleting..." : "Yes, Delete Unverified Data"}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
 
                 {/* Filters & Search */}
                 <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">

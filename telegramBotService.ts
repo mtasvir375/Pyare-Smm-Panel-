@@ -215,6 +215,38 @@ export function getAllPaymentIntents(): PaymentIntent[] {
   return Array.from(memoryIntents.values());
 }
 
+export function cleanupUnverifiedPaymentIntents(cutoffMs: number = Date.now()): {
+  deletedCount: number;
+  keptCount: number;
+  deletedKeys: string[];
+} {
+  const deletedKeys: string[] = [];
+  let deletedCount = 0;
+  let keptCount = 0;
+
+  for (const [key, intent] of Array.from(memoryIntents.entries())) {
+    if (!intent) {
+      memoryIntents.delete(key);
+      continue;
+    }
+    const status = String(intent.status || "").toLowerCase();
+    const isCompleted = status === "completed" || status === "approved" || status === "paid" || status === "success" || Boolean(intent.completedAt);
+    const createdAtMs = Number(intent.createdAt || 0);
+
+    if (!isCompleted && (!createdAtMs || createdAtMs <= cutoffMs)) {
+      memoryIntents.delete(key);
+      deletedCount++;
+      if (intent.intentId) deletedKeys.push(intent.intentId);
+      if (intent.orderRef) deletedKeys.push(intent.orderRef);
+    } else {
+      keptCount++;
+    }
+  }
+
+  savePaymentIntents();
+  return { deletedCount, keptCount, deletedKeys };
+}
+
 /**
  * Dynamic Zero-Collision QR Engine
  * Generates unique decimal amount and unique Order Ref

@@ -5010,6 +5010,105 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ success: true, intents: list });
     }
 
+    if (pathname === "/api/admin/cleanup-unverified-deposits") {
+      if (!(await isAuthorizedAdmin())) {
+        return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+      }
+      const cutoffMs = Date.now();
+      const SAFE_STATUSES = new Set(["approved", "completed", "success", "paid", "verified", "credited"]);
+      const parseRecordTimeMs = (doc: any, fallbackIso?: any): number => {
+        for (const c of [doc?.createdAt, doc?.created_at, doc?.timestamp, doc?.updatedAt, fallbackIso]) {
+          if (c === undefined || c === null || c === "") continue;
+          if (typeof c === "number" && Number.isFinite(c)) return c;
+          const num = Number(c);
+          if (Number.isFinite(num) && num > 1000000000000) return num;
+          const p = new Date(String(c)).getTime();
+          if (Number.isFinite(p) && p > 0) return p;
+        }
+        return 0;
+      };
+
+      const deleted = { paymentIntents: 0, deposits: 0, gatewayOrders: 0, pendingUtrs: 0, total: 0 };
+      const keptSafe = { deposits: 0, paymentIntents: 0 };
+      const client = getTursoClient();
+
+      if (client) {
+        const batchDel = async (sqlPrefix: string, ids: string[], extraArg?: string) => {
+          for (let i = 0; i < ids.length; i += 80) {
+            const chunk = ids.slice(i, i + 80);
+            const placeholders = chunk.map(() => "?").join(",");
+            await client.execute({
+              sql: `${sqlPrefix} (${placeholders});`,
+              args: extraArg ? [extraArg, ...chunk] : chunk
+            });
+          }
+        };
+
+        const depRows = await client.execute(`SELECT id, status, data, created_at FROM smm_deposits;`).catch(() => ({ rows: [] as any[] }));
+        const depIdsToDelete: string[] = [];
+        for (const row of depRows.rows) {
+          const rowId = String(row.id || "");
+          if (!rowId) continue;
+          let parsed: any = {};
+          try { parsed = typeof row.data === "string" ? JSON.parse(row.data) : (row.data || {}); } catch {}
+          const st = String(row.status || parsed?.status || "").toLowerCase().trim();
+          const isSafe = SAFE_STATUSES.has(st) || Boolean(parsed?.verifiedAt);
+          const recMs = parseRecordTimeMs(parsed, row.created_at);
+          if (!isSafe && (!recMs || recMs <= cutoffMs)) depIdsToDelete.push(rowId);
+          else if (isSafe) keptSafe.deposits++;
+        }
+        if (depIdsToDelete.length > 0) {
+          await batchDel(`DELETE FROM smm_deposits WHERE id IN`, depIdsToDelete);
+          deleted.deposits += depIdsToDelete.length;
+        }
+
+        for (const colName of ["payment_intents", "deposits", "gateway_orders", "pending_user_utrs"] as const) {
+          const docRows = await client.execute({
+            sql: `SELECT id, data, created_at FROM smm_documents WHERE collection = ?;`,
+            args: [colName]
+          }).catch(() => ({ rows: [] as any[] }));
+          const docIds: string[] = [];
+          for (const row of docRows.rows) {
+            const rowId = String(row.id || "");
+            if (!rowId) continue;
+            let parsed: any = {};
+            try { parsed = typeof row.data === "string" ? JSON.parse(row.data) : (row.data || {}); } catch {}
+            const st = String(parsed?.status || "").toLowerCase().trim();
+            const recMs = parseRecordTimeMs(parsed, row.created_at);
+            if (colName === "payment_intents") {
+              const isSafe = st === "completed" || SAFE_STATUSES.has(st) || Boolean(parsed?.completedAt);
+              if (!isSafe && (!recMs || recMs <= cutoffMs)) docIds.push(rowId);
+              else if (isSafe) keptSafe.paymentIntents++;
+            } else if (colName === "deposits" || colName === "gateway_orders") {
+              const isSafe = SAFE_STATUSES.has(st) || Boolean(parsed?.verifiedAt);
+              if (!isSafe && (!recMs || recMs <= cutoffMs)) docIds.push(rowId);
+            } else if (!recMs || recMs <= cutoffMs) {
+              docIds.push(rowId);
+            }
+          }
+          if (docIds.length > 0) {
+            await batchDel(`DELETE FROM smm_documents WHERE collection = ? AND id IN`, docIds, colName);
+            if (colName === "payment_intents") deleted.paymentIntents += docIds.length;
+            else if (colName === "deposits") deleted.deposits = Math.max(deleted.deposits, docIds.length);
+            else if (colName === "gateway_orders") deleted.gatewayOrders += docIds.length;
+            else deleted.pendingUtrs += docIds.length;
+          }
+        }
+      }
+
+      memAdminDepositsCache = null;
+      deleted.total = deleted.paymentIntents + deleted.deposits + deleted.gatewayOrders + deleted.pendingUtrs;
+      return res.status(200).json({
+        success: true,
+        cutoffAt: new Date(cutoffMs).toISOString(),
+        deleted,
+        keptSafe,
+        message: deleted.total > 0
+          ? `Cleaned ${deleted.total} unused/unverified records. All ${keptSafe.deposits} successful deposits remain safe!`
+          : `Database is already clean! No unverified deposits or unpaid QR codes found.`
+      });
+    }
+
     if (pathname === "/api/admin/payment-intents/approve") {
       if (!(await isAuthorizedAdmin())) {
         return res.status(403).json({ success: false, error: "Access Denied: Only administrator (mtasvir375@gmail.com) can approve payment intents." });

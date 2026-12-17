@@ -67,6 +67,7 @@ import {
   createPaymentIntent,
   getPaymentIntent,
   getAllPaymentIntents,
+  cleanupUnverifiedPaymentIntents,
   registerPaymentIntentCallback,
   sendTelegramReply,
   tryMatchAndCompleteIntent,
@@ -4413,6 +4414,232 @@ export async function startServer() {
         intents: sorted.slice(0, 100) // return recent 100 intents
       });
     } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // 2b-cleanup. Admin 1-Click Purge of Unverified/Unpaid Deposits & Unused QR Codes up to Current Time
+  // Preserves 100% of verified/approved/completed/paid deposits and claimed_payments locks.
+  app.post("/api/admin/cleanup-unverified-deposits", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
+    try {
+      const cutoffMs = Date.now();
+      const SAFE_STATUSES = new Set(["approved", "completed", "success", "paid", "verified", "credited"]);
+
+      const parseRecordTimeMs = (doc: any, fallbackIso?: any): number => {
+        const candidates = [doc?.createdAt, doc?.created_at, doc?.timestamp, doc?.updatedAt, fallbackIso];
+        for (const c of candidates) {
+          if (c === undefined || c === null || c === "") continue;
+          if (typeof c === "number" && Number.isFinite(c)) return c;
+          const num = Number(c);
+          if (Number.isFinite(num) && num > 1000000000000) return num;
+          const parsed = new Date(String(c)).getTime();
+          if (Number.isFinite(parsed) && parsed > 0) return parsed;
+        }
+        return 0;
+      };
+
+      const deleted = {
+        paymentIntents: 0,
+        deposits: 0,
+        gatewayOrders: 0,
+        pendingUtrs: 0,
+        total: 0
+      };
+      const keptSafe = {
+        deposits: 0,
+        paymentIntents: 0
+      };
+
+      // 1. Clean in-memory + disk payment_intents.json (unpaid/expired/pending QR codes)
+      const memIntentCleanup = cleanupUnverifiedPaymentIntents(cutoffMs);
+      deleted.paymentIntents += memIntentCleanup.deletedCount;
+      keptSafe.paymentIntents = memIntentCleanup.keptCount;
+      for (const k of memIntentCleanup.deletedKeys) {
+        deleteLocalDoc("payment_intents", k);
+      }
+
+      // 2. Clean in-memory serverCache.deposits & localDb deposits (strictly keep approved/completed/verified)
+      for (const [depKey, depEntry] of Array.from(serverCache.deposits.entries())) {
+        const item = depEntry?.data || depEntry;
+        const st = String(item?.status || "").toLowerCase().trim();
+        const isSafe = SAFE_STATUSES.has(st) || Boolean(item?.verifiedAt);
+        const recMs = parseRecordTimeMs(item);
+        if (!isSafe && (!recMs || recMs <= cutoffMs)) {
+          serverCache.deposits.delete(depKey);
+          deleteLocalDoc("deposits", depKey);
+          deleted.deposits++;
+        } else if (isSafe) {
+          keptSafe.deposits++;
+        }
+      }
+      for (const localDep of listLocalDocs("deposits", 5000)) {
+        const id = String(localDep?.id || "");
+        if (!id) continue;
+        const st = String(localDep?.status || "").toLowerCase().trim();
+        const isSafe = SAFE_STATUSES.has(st) || Boolean(localDep?.verifiedAt);
+        const recMs = parseRecordTimeMs(localDep);
+        if (!isSafe && (!recMs || recMs <= cutoffMs)) {
+          deleteLocalDoc("deposits", id);
+        }
+      }
+
+      // 3. Clean in-memory & localDb pending_user_utrs
+      for (const [utrKey, utrVal] of Array.from(serverCache.pending_user_utrs.entries())) {
+        const recMs = parseRecordTimeMs(utrVal);
+        if (!recMs || recMs <= cutoffMs) {
+          serverCache.pending_user_utrs.delete(utrKey);
+          deleteLocalDoc("pending_user_utrs", utrKey);
+          deleted.pendingUtrs++;
+        }
+      }
+      for (const localPending of listLocalDocs("pending_user_utrs", 5000)) {
+        const id = String(localPending?.id || localPending?.utr || "");
+        if (id) deleteLocalDoc("pending_user_utrs", id);
+      }
+
+      // 4. Clean localDb gateway_orders (keep paid/completed/approved)
+      for (const gw of listLocalDocs("gateway_orders", 5000)) {
+        const id = String(gw?.id || "");
+        if (!id) continue;
+        const st = String(gw?.status || "").toLowerCase().trim();
+        const isSafe = SAFE_STATUSES.has(st);
+        const recMs = parseRecordTimeMs(gw);
+        if (!isSafe && (!recMs || recMs <= cutoffMs)) {
+          deleteLocalDoc("gateway_orders", id);
+          deleted.gatewayOrders++;
+        }
+      }
+
+      // 5. Clean Turso Cloud SQLite Database (smm_deposits + smm_documents)
+      const client = getTursoClient();
+      if (client) {
+        const batchDeleteIds = async (sqlPrefix: string, ids: string[], extraArg?: string) => {
+          for (let i = 0; i < ids.length; i += 80) {
+            const chunk = ids.slice(i, i + 80);
+            const placeholders = chunk.map(() => "?").join(",");
+            await client.execute({
+              sql: `${sqlPrefix} (${placeholders});`,
+              args: extraArg ? [extraArg, ...chunk] : chunk
+            });
+          }
+        };
+
+        // 5a. Turso smm_deposits
+        try {
+          const depRows = await client.execute(`SELECT id, status, data, created_at FROM smm_deposits;`);
+          const depIdsToDelete: string[] = [];
+          let tursoKeptDeps = 0;
+          for (const row of depRows.rows) {
+            const rowId = String(row.id || "");
+            if (!rowId) continue;
+            let parsed: any = {};
+            try {
+              parsed = typeof row.data === "string" ? JSON.parse(row.data) : (row.data || {});
+            } catch {}
+            const st = String(row.status || parsed?.status || "").toLowerCase().trim();
+            const isSafe = SAFE_STATUSES.has(st) || Boolean(parsed?.verifiedAt);
+            const recMs = parseRecordTimeMs(parsed, row.created_at);
+            if (!isSafe && (!recMs || recMs <= cutoffMs)) {
+              depIdsToDelete.push(rowId);
+            } else if (isSafe) {
+              tursoKeptDeps++;
+            }
+          }
+          if (depIdsToDelete.length > 0) {
+            await batchDeleteIds(`DELETE FROM smm_deposits WHERE id IN`, depIdsToDelete);
+            for (const id of depIdsToDelete) {
+              serverCache.deposits.delete(id);
+              deleteLocalDoc("deposits", id);
+            }
+            deleted.deposits = Math.max(deleted.deposits, depIdsToDelete.length);
+          }
+          keptSafe.deposits = Math.max(keptSafe.deposits, tursoKeptDeps);
+        } catch (e: any) {
+          console.warn("[CLEANUP-TURSO-DEPOSITS-WARN]", e.message);
+        }
+
+        // 5b. Turso smm_documents for deposits, payment_intents, gateway_orders, pending_user_utrs
+        for (const colName of ["payment_intents", "deposits", "gateway_orders", "pending_user_utrs"] as const) {
+          try {
+            const docRows = await client.execute({
+              sql: `SELECT id, data, created_at FROM smm_documents WHERE collection = ?;`,
+              args: [colName]
+            });
+            const docIdsToDelete: string[] = [];
+            let tursoSafeIntents = 0;
+            for (const row of docRows.rows) {
+              const rowId = String(row.id || "");
+              if (!rowId) continue;
+              let parsed: any = {};
+              try {
+                parsed = typeof row.data === "string" ? JSON.parse(row.data) : (row.data || {});
+              } catch {}
+              const st = String(parsed?.status || "").toLowerCase().trim();
+              const recMs = parseRecordTimeMs(parsed, row.created_at);
+
+              if (colName === "payment_intents") {
+                const isSafe = st === "completed" || SAFE_STATUSES.has(st) || Boolean(parsed?.completedAt);
+                if (!isSafe && (!recMs || recMs <= cutoffMs)) {
+                  docIdsToDelete.push(rowId);
+                } else if (isSafe) {
+                  tursoSafeIntents++;
+                }
+              } else if (colName === "deposits" || colName === "gateway_orders") {
+                const isSafe = SAFE_STATUSES.has(st) || Boolean(parsed?.verifiedAt);
+                if (!isSafe && (!recMs || recMs <= cutoffMs)) {
+                  docIdsToDelete.push(rowId);
+                }
+              } else if (colName === "pending_user_utrs") {
+                if (!recMs || recMs <= cutoffMs) {
+                  docIdsToDelete.push(rowId);
+                }
+              }
+            }
+
+            if (docIdsToDelete.length > 0) {
+              await batchDeleteIds(`DELETE FROM smm_documents WHERE collection = ? AND id IN`, docIdsToDelete, colName);
+              for (const id of docIdsToDelete) {
+                deleteLocalDoc(colName, id);
+              }
+              if (colName === "payment_intents") {
+                // payment_intents stores 2 docs (intentId + orderRef) per QR; keep count accurate cleanly
+                deleted.paymentIntents = Math.max(deleted.paymentIntents, docIdsToDelete.length);
+              } else if (colName === "deposits") {
+                deleted.deposits = Math.max(deleted.deposits, docIdsToDelete.length);
+              } else if (colName === "gateway_orders") {
+                deleted.gatewayOrders = Math.max(deleted.gatewayOrders, docIdsToDelete.length);
+              } else if (colName === "pending_user_utrs") {
+                deleted.pendingUtrs = Math.max(deleted.pendingUtrs, docIdsToDelete.length);
+              }
+            }
+            if (colName === "payment_intents") {
+              keptSafe.paymentIntents = Math.max(keptSafe.paymentIntents, tursoSafeIntents);
+            }
+          } catch (colErr: any) {
+            console.warn(`[CLEANUP-TURSO-${colName.toUpperCase()}-WARN]`, colErr.message);
+          }
+        }
+      }
+
+      savePersistentCache();
+      deleted.total = deleted.paymentIntents + deleted.deposits + deleted.gatewayOrders + deleted.pendingUtrs;
+
+      console.log(`[ADMIN-CLEANUP-DEPOSITS] Purged ${deleted.total} unverified/unused records up to ${new Date(cutoffMs).toISOString()}. Kept safe: ${keptSafe.deposits} deposits, ${keptSafe.paymentIntents} completed QRs.`);
+
+      return res.json({
+        success: true,
+        cutoffAt: new Date(cutoffMs).toISOString(),
+        deleted,
+        keptSafe,
+        message: deleted.total > 0
+          ? `Cleaned ${deleted.total} unused/unverified records (${deleted.paymentIntents} QR entries, ${deleted.deposits} unverified deposits, ${deleted.gatewayOrders} unpaid gateway orders, ${deleted.pendingUtrs} pending UTRs). All ${keptSafe.deposits} successful deposits remain safe!`
+          : `Database is already clean! No unverified deposits or unpaid QR codes found (${keptSafe.deposits} successful deposits are safe).`
+      });
+    } catch (err: any) {
+      console.error("[ADMIN-CLEANUP-DEPOSITS-ERR]", err.message);
       return res.status(500).json({ success: false, error: err.message });
     }
   });

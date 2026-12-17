@@ -25,7 +25,8 @@ import {
   Radio,
   ArrowRight,
   ExternalLink,
-  QrCode
+  QrCode,
+  Trash2
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -153,6 +154,26 @@ export const TelegramBotTab: React.FC = () => {
   const [intentFilter, setIntentFilter] = useState<"all" | "pending" | "completed" | "expired">("all");
   const [approvingIntentId, setApprovingIntentId] = useState<string | null>(null);
   const [copiedIntentRef, setCopiedIntentRef] = useState<string | null>(null);
+  const [isCleaningUnverified, setIsCleaningUnverified] = useState(false);
+  const [showIntentCleanupConfirm, setShowIntentCleanupConfirm] = useState(false);
+
+  const handleCleanupUnverified = async () => {
+    setIsCleaningUnverified(true);
+    try {
+      const res = await axios.post("/api/admin/cleanup-unverified-deposits", {}, { timeout: 15000 });
+      if (res.data?.success) {
+        toast.success(res.data.message || "Unused QR & unverified deposits deleted safely!");
+        setShowIntentCleanupConfirm(false);
+        await Promise.all([fetchIntents(), fetchAlerts(), fetchConfig()]);
+      } else {
+        toast.error(res.data?.error || "Cleanup failed");
+      }
+    } catch (err: any) {
+      toast.error(extractErrorMessage(err));
+    } finally {
+      setIsCleaningUnverified(false);
+    }
+  };
 
   const fetchIntents = async () => {
     setLoadingIntents(true);
@@ -1474,7 +1495,18 @@ export const TelegramBotTab: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setShowIntentCleanupConfirm(true)}
+                disabled={isCleaningUnverified}
+                className="h-9 rounded-xl text-xs font-bold shadow-xs"
+              >
+                <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+                {isCleaningUnverified ? "Cleaning..." : "Clean Unused QR & Deposits"}
+              </Button>
+
               <Button
                 variant="outline"
                 size="sm"
@@ -1487,6 +1519,48 @@ export const TelegramBotTab: React.FC = () => {
               </Button>
             </div>
           </div>
+
+          {showIntentCleanupConfirm && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+              <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-100 space-y-4">
+                <div className="flex items-center gap-2.5 text-rose-600">
+                  <div className="w-10 h-10 rounded-2xl bg-rose-50 flex items-center justify-center shrink-0">
+                    <Trash2 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-gray-900">Clean Unused QR & Unverified Deposits?</h3>
+                    <p className="text-xs text-gray-500">Database space free karne ke liye cleanup</p>
+                  </div>
+                </div>
+                <p className="text-xs text-gray-600 leading-relaxed">
+                  Abhi tak jitne bhi <b>unpaid / expired QR codes</b> aur <b>unverified / cancelled deposits</b> database mein bane hain, woh sab delete ho jayenge.
+                </p>
+                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs font-semibold text-emerald-800">
+                  ✓ Sabhi successful / completed QR payments aur approved deposits 100% SAFE rahenge!
+                </div>
+                <div className="flex justify-end gap-2 pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowIntentCleanupConfirm(false)}
+                    disabled={isCleaningUnverified}
+                    className="rounded-xl text-xs font-bold"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    onClick={handleCleanupUnverified}
+                    disabled={isCleaningUnverified}
+                    className="rounded-xl text-xs font-bold"
+                  >
+                    {isCleaningUnverified ? "Deleting..." : "Yes, Delete Unverified"}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Quick Metrics Bar */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4">
