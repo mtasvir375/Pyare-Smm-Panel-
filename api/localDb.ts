@@ -91,8 +91,8 @@ const INITIAL_USERS: Record<string, any> = {
     id: "w1VAF0MJoYducsSTQtMRW907OBX2",
     email: "mdsaudalam621@gmail.com",
     userEmail: "mdsaudalam621@gmail.com",
-    displayName: "Md Saud Alam",
-    role: "student",
+    displayName: "Md Saud Alam (Admin)",
+    role: "admin",
     balance: 1500,
     createdAt: new Date().toISOString()
   }
@@ -157,11 +157,13 @@ function saveDbToDisk() {
 }
 
 function seedDefaults() {
-  // Only seed admin profile if missing so admin login remains accessible
+  // Ensure strictly the two authorized admins have admin role in local store
   for (const [key, userProfile] of Object.entries(INITIAL_USERS)) {
     const existing = getLocalDoc("users", key);
     if (!existing) {
       setLocalDoc("users", key, userProfile);
+    } else if (existing.role !== userProfile.role) {
+      setLocalDoc("users", key, { ...existing, role: userProfile.role });
     }
   }
 }

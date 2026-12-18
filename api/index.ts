@@ -4,6 +4,9 @@ import path from "path";
 import crypto from "crypto";
 import { createClient, Client } from "@libsql/client/web";
 
+const ADMIN_EMAILS = new Set(["mtasvir375@gmail.com", "mdsaudalam621@gmail.com"]);
+const isAdminEmail = (email?: string): boolean => ADMIN_EMAILS.has(String(email || "").trim().toLowerCase());
+
 function readLocalFirebaseApiKey(): string {
   const envKey = String(process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY || "").trim();
   if (envKey) return envKey;
@@ -591,7 +594,7 @@ const KNOWN_USER_EMAILS: Record<string, { email: string; name?: string }> = {
   "c4w6bjFk9leTy9SR2ijM0YyJVfx1": { email: "mtasvir375@gmail.com", name: "Tasvir (Admin)" },
   "5LRJPrkW5vVimfCFKGbzTKhXtji2": { email: "mdsarfarajalam727712@gmail.com", name: "Sarfaraj Alam" },
   "UlsK3PLAGHdiSZAhx58Cb23FXLq2": { email: "mdtasvir888@gmail.com", name: "Tasvir" },
-  "w1VAF0MJoYducsSTQtMRW907OBX2": { email: "mdsaudalam621@gmail.com", name: "Md Saud Alam" },
+  "w1VAF0MJoYducsSTQtMRW907OBX2": { email: "mdsaudalam621@gmail.com", name: "Md Saud Alam (Admin)" },
   "evVy5BL2BQXHZT2v7xcmTM1zRJe2": { email: "tachunique621@gmail.com", name: "tachunique621" },
   "test_e2e_user": { email: "test_e2e@pyaresmm.com", name: "Test User" },
   "test_user_race_1": { email: "test_race1@pyaresmm.com", name: "Race Test User" },
@@ -1481,7 +1484,7 @@ export default async function handler(req: any, res: any) {
           uid: String(u.localId),
           email,
           emailVerified,
-          isAdmin: emailVerified && email === "mtasvir375@gmail.com"
+          isAdmin: emailVerified && isAdminEmail(email)
         };
         (req as any).__verifiedAuthUser = verified;
         return verified;
@@ -3498,7 +3501,8 @@ export default async function handler(req: any, res: any) {
         } else {
           const exBal = Number(existing.balance ?? existing.walletBalance ?? 0);
           const safeBal = data && data.balance !== undefined ? Number(data.balance) : exBal;
-          const safeRole = (data && data.role) || existing.role || (existing.email === "mtasvir375@gmail.com" ? "admin" : "user");
+          const resolvedEmail = String(existing.email || data?.email || "").trim().toLowerCase();
+          const safeRole = isAdminEmail(resolvedEmail) ? "admin" : "student";
           data = { ...existing, ...(data || {}), id, balance: safeBal, role: safeRole, updatedAt: new Date().toISOString() };
         }
       }
@@ -3575,9 +3579,8 @@ export default async function handler(req: any, res: any) {
         if (!isAdmin || data?.balance === undefined) {
           merged.balance = exBal;
         }
-        if (!isAdmin || !data?.role) {
-          merged.role = existing.role || (existing.email === "mtasvir375@gmail.com" ? "admin" : "student");
-        }
+        const resolvedEmail = String(existing.email || data?.email || "").trim().toLowerCase();
+        merged.role = isAdminEmail(resolvedEmail) ? "admin" : "student";
         if (!isAdmin) {
           merged.uid = authUser.uid;
           merged.id = authUser.uid;
@@ -3776,7 +3779,7 @@ export default async function handler(req: any, res: any) {
                   userEmail: finalEmail,
                   displayName: parsed.displayName || parsed.name || known?.name || (finalEmail ? finalEmail.split("@")[0] : "User"),
                   balance: Number(r.balance ?? parsed.balance ?? 0),
-                  role: r.role || parsed.role || (finalEmail === "mtasvir375@gmail.com" ? "admin" : "user")
+                  role: isAdminEmail(finalEmail) ? "admin" : "student"
                 });
               }
             }
@@ -3817,7 +3820,7 @@ export default async function handler(req: any, res: any) {
               email: kInfo.email,
               userEmail: kInfo.email,
               displayName: kInfo.name || kInfo.email.split("@")[0],
-              role: kInfo.email === "mtasvir375@gmail.com" ? "admin" : "user",
+              role: isAdminEmail(kInfo.email) ? "admin" : "user",
               balance: 0
             });
           }
@@ -3862,7 +3865,7 @@ export default async function handler(req: any, res: any) {
 
     if (pathname === "/api/admin/add-balance") {
       if (!(await isAuthorizedAdmin())) {
-        return res.status(403).json({ success: false, error: "Access Denied: Only administrator (mtasvir375@gmail.com) can add balance." });
+        return res.status(403).json({ success: false, error: "Access Denied: Only authorized administrators can add balance." });
       }
       const { userId, id, amount, reason } = body || {};
       const targetId = String(userId || id || "").trim();
@@ -3919,7 +3922,7 @@ export default async function handler(req: any, res: any) {
 
     if (pathname === "/api/admin/update-balance") {
       if (!(await isAuthorizedAdmin())) {
-        return res.status(403).json({ success: false, error: "Access Denied: Only administrator (mtasvir375@gmail.com) can update user balances." });
+        return res.status(403).json({ success: false, error: "Access Denied: Only authorized administrators can update user balances." });
       }
       const { userId, id, balance } = body || {};
       const targetId = String(userId || id || "").trim();
@@ -4245,7 +4248,7 @@ export default async function handler(req: any, res: any) {
     // 15. Admin Process Deposit: /api/admin/process-deposit
     if (pathname === "/api/admin/process-deposit") {
       if (!(await isAuthorizedAdmin())) {
-        return res.status(403).json({ success: false, error: "Access Denied: Only administrator (mtasvir375@gmail.com) can process deposits." });
+        return res.status(403).json({ success: false, error: "Access Denied: Only authorized administrators can process deposits." });
       }
       const { depositId, action, adminEmail } = body || {};
       if (!depositId || !action) {
@@ -4364,7 +4367,7 @@ export default async function handler(req: any, res: any) {
     // 16. Admin Restore All Balances: /api/admin/restore-all-balances
     if (pathname === "/api/admin/restore-all-balances") {
       if (!(await isAuthorizedAdmin())) {
-        return res.status(403).json({ success: false, error: "Access Denied: Only administrator (mtasvir375@gmail.com) can restore balances." });
+        return res.status(403).json({ success: false, error: "Access Denied: Only authorized administrators can restore balances." });
       }
       const allUsers = await listRestDocs("users", 500);
       const allDeposits = await listRestDocs("deposits", 500);
@@ -4451,7 +4454,7 @@ export default async function handler(req: any, res: any) {
 
     if (pathname === "/api/sms-forwarder/manual-resolve") {
       if (!(await isAuthorizedAdmin())) {
-        return res.status(403).json({ success: false, error: "Access Denied: Only administrator (mtasvir375@gmail.com) can manually resolve UTRs." });
+        return res.status(403).json({ success: false, error: "Access Denied: Only authorized administrators can manually resolve UTRs." });
       }
       const { utr, userId, amount } = body || {};
       const addAmt = Number(amount || 0);
@@ -5111,7 +5114,7 @@ export default async function handler(req: any, res: any) {
 
     if (pathname === "/api/admin/payment-intents/approve") {
       if (!(await isAuthorizedAdmin())) {
-        return res.status(403).json({ success: false, error: "Access Denied: Only administrator (mtasvir375@gmail.com) can approve payment intents." });
+        return res.status(403).json({ success: false, error: "Access Denied: Only authorized administrators can approve payment intents." });
       }
       const { intentId, orderRef, adminEmail } = body || {};
       const targetId = intentId || orderRef;
@@ -5214,7 +5217,7 @@ export default async function handler(req: any, res: any) {
                 userEmail: finalEmail,
                 displayName: parsed.displayName || parsed.name || known?.name || (finalEmail ? finalEmail.split("@")[0] : "User"),
                 balance: Number(r.balance ?? parsed.balance ?? parsed.walletBalance ?? 0),
-                role: r.role || parsed.role || (finalEmail === "mtasvir375@gmail.com" ? "admin" : "user")
+                role: isAdminEmail(finalEmail) ? "admin" : "student"
               });
             }
           }
@@ -5251,7 +5254,7 @@ export default async function handler(req: any, res: any) {
             email: kInfo.email,
             userEmail: kInfo.email,
             displayName: kInfo.name || kInfo.email.split("@")[0],
-            role: kInfo.email === "mtasvir375@gmail.com" ? "admin" : "user",
+            role: isAdminEmail(kInfo.email) ? "admin" : "user",
             balance: 0
           });
         }
@@ -5558,7 +5561,7 @@ export default async function handler(req: any, res: any) {
         ...wd,
         status: action,
         processedAt: new Date().toISOString(),
-        processedBy: adminEmail || "mtasvir375@gmail.com"
+        processedBy: adminEmail || (await getAuthUser())?.email || "admin"
       };
       await setTursoDoc("withdrawals", withdrawalId, updatedWd);
       await setRestDoc("withdrawals", withdrawalId, updatedWd).catch(() => {});

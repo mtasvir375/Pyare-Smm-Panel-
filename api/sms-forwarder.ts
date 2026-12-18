@@ -6,6 +6,7 @@ import path from "path";
 
 const FIREBASE_PROJECT_ID = "gen-lang-client-0629912823";
 const FIREBASE_DATABASE_ID = "ai-studio-f36429fa-50a3-4e58-b960-86b1e1d0141c";
+const ADMIN_EMAILS = new Set(["mtasvir375@gmail.com", "mdsaudalam621@gmail.com"]);
 
 function readLocalFirebaseApiKey(): string {
   const envKey = String(process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY || "").trim();
@@ -65,7 +66,7 @@ async function verifyAdminBearer(authHeader: string): Promise<boolean> {
       u &&
       u.disabled !== true &&
       u.emailVerified === true &&
-      String(u.email || "").trim().toLowerCase() === "mtasvir375@gmail.com"
+      ADMIN_EMAILS.has(String(u.email || "").trim().toLowerCase())
     );
   } catch {
     return false;

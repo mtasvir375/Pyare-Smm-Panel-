@@ -49,7 +49,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { dbClient } from "@/lib/dbClient";
 import type { CustomCategoryItem } from "@/data/defaultServices";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth, isAdminEmailAddress } from "@/context/AuthContext";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -1366,7 +1366,7 @@ export default function Admin() {
     "c4w6bjFk9leTy9SR2ijM0YyJVfx1": { email: "mtasvir375@gmail.com", name: "Tasvir (Admin)" },
     "5LRJPrkW5vVimfCFKGbzTKhXtji2": { email: "mdsarfarajalam727712@gmail.com", name: "Sarfaraj Alam" },
     "UlsK3PLAGHdiSZAhx58Cb23FXLq2": { email: "mdtasvir888@gmail.com", name: "Tasvir" },
-    "w1VAF0MJoYducsSTQtMRW907OBX2": { email: "mdsaudalam621@gmail.com", name: "Md Saud Alam" },
+    "w1VAF0MJoYducsSTQtMRW907OBX2": { email: "mdsaudalam621@gmail.com", name: "Md Saud Alam (Admin)" },
     "evVy5BL2BQXHZT2v7xcmTM1zRJe2": { email: "tachunique621@gmail.com", name: "tachunique621" },
     "test_e2e_user": { email: "test_e2e@pyaresmm.com", name: "Test User" },
     "test_user_race_1": { email: "test_race1@pyaresmm.com", name: "Race Test User" },
@@ -3893,7 +3893,7 @@ export default function Admin() {
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
-                            {email !== "mtasvir375@gmail.com" && (
+                            {!isAdminEmailAddress(email) && (
                               <Button
                                 variant={u.isBlocked || u.blocked ? "default" : "destructive"}
                                 size="sm"
@@ -4181,7 +4181,7 @@ export default function Admin() {
                           }
                         </p>
                         <p className="text-[10px] text-gray-500 font-medium pt-1 border-t border-indigo-100">
-                          🛡️ <b>एडमिन सुरक्षा (Admin Bypass):</b> यदि आप (mtasvir375@gmail.com) अपने लैपटॉप या कंप्यूटर पर कभी एडमिन पैनल खोलना चाहें, तो आपका एडमिन अकाउंट हमेशा सुरक्षित रूप से काम करेगा।
+                          🛡️ <b>एडमिन सुरक्षा (Admin Bypass):</b> यदि आप (mtasvir375@gmail.com या mdsaudalam621@gmail.com) अपने लैपटॉप या कंप्यूटर पर कभी एडमिन पैनल खोलना चाहें, तो आपका एडमिन अकाउंट हमेशा सुरक्षित रूप से काम करेगा।
                         </p>
                       </div>
                     </CardContent>

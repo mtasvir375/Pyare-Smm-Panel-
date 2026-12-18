@@ -10,6 +10,13 @@ import { toast } from 'sonner';
 import axios from 'axios';
 import { formatApiUrl } from '@/lib/apiConfig';
 
+export const ADMIN_EMAILS = ['mtasvir375@gmail.com', 'mdsaudalam621@gmail.com'] as const;
+
+export const isAdminEmailAddress = (email?: string | null): boolean => {
+  if (!email) return false;
+  return (ADMIN_EMAILS as readonly string[]).includes(email.trim().toLowerCase());
+};
+
 interface AuthContextType {
   user: FirebaseUser | null;
   userProfile: UserProfile | null;
@@ -53,7 +60,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           } catch (e) {}
         }
         if (profile) {
-          const isAdminEmail = (user.email || '').trim().toLowerCase() === 'mtasvir375@gmail.com';
+          const isAdminEmail = isAdminEmailAddress(user.email);
           profile.role = isAdminEmail ? 'admin' : 'student';
           setUserProfile(profile);
           try {
@@ -116,7 +123,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } catch (e) {}
 
         try {
-          const isAdminEmail = (firebaseUser.email || '').trim().toLowerCase() === 'mtasvir375@gmail.com';
+          const isAdminEmail = isAdminEmailAddress(firebaseUser.email);
           const refParam = typeof window !== 'undefined' ? localStorage.getItem("referred_by") : null;
           let seoSource: any = null;
           try {
@@ -270,6 +277,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           try {
             const profile = await dbClient.getUserProfile(auth.currentUser.uid);
             if (profile) {
+              profile.role = isAdminEmailAddress(auth.currentUser.email) ? 'admin' : 'student';
               setUserProfile(profile);
               localStorage.setItem(`user_profile_${auth.currentUser.uid}`, JSON.stringify(profile));
             }
@@ -320,12 +328,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   };
 
+  const hasAdminAccess = isAdminEmailAddress(user?.email);
+
   const value = {
     user,
     userProfile,
     loading,
-    isAdmin: user?.email === 'mtasvir375@gmail.com',
-    isPaymentAdmin: user?.email === 'mtasvir375@gmail.com',
+    isAdmin: hasAdminAccess,
+    isPaymentAdmin: hasAdminAccess,
     signOut,
     updateUserProfileLocal,
     refreshUserProfile

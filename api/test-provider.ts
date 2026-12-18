@@ -4,6 +4,8 @@ import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 
+const ADMIN_EMAILS = new Set(["mtasvir375@gmail.com", "mdsaudalam621@gmail.com"]);
+
 function readLocalFirebaseApiKey(): string {
   const envKey = String(process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY || "").trim();
   if (envKey) return envKey;
@@ -66,7 +68,7 @@ async function isAuthorizedAdminReq(req: any): Promise<boolean> {
       u &&
       u.disabled !== true &&
       u.emailVerified === true &&
-      String(u.email || "").trim().toLowerCase() === "mtasvir375@gmail.com"
+      ADMIN_EMAILS.has(String(u.email || "").trim().toLowerCase())
     );
   } catch {
     return false;

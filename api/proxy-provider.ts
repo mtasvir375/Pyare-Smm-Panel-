@@ -6,6 +6,7 @@ import path from "path";
 
 const FIREBASE_PROJECT_ID = "gen-lang-client-0629912823";
 const FIREBASE_DATABASE_ID = "ai-studio-f36429fa-50a3-4e58-b960-86b1e1d0141c";
+const ADMIN_EMAILS = new Set(["mtasvir375@gmail.com", "mdsaudalam621@gmail.com"]);
 
 function readLocalFirebaseApiKey(): string {
   const envKey = String(process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY || "").trim();
@@ -94,7 +95,7 @@ async function verifyFirebaseIdToken(req: any): Promise<{ uid: string; email: st
       uid: cached.uid,
       email: cached.email,
       emailVerified: cached.emailVerified,
-      isAdmin: cached.emailVerified === true && cached.email === "mtasvir375@gmail.com"
+      isAdmin: cached.emailVerified === true && ADMIN_EMAILS.has(cached.email)
     };
   }
 
@@ -113,7 +114,7 @@ async function verifyFirebaseIdToken(req: any): Promise<{ uid: string; email: st
       uid: String(u.localId),
       email,
       emailVerified,
-      isAdmin: emailVerified && email === "mtasvir375@gmail.com"
+      isAdmin: emailVerified && ADMIN_EMAILS.has(email)
     };
   } catch {
     return null;

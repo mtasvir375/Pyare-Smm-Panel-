@@ -47,7 +47,7 @@ import {
   DialogDescription,
   DialogFooter
 } from "@/components/ui/dialog";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth, isAdminEmailAddress } from "@/context/AuthContext";
 import { dbClient } from "@/lib/dbClient";
 import { formatApiUrl } from "@/lib/apiConfig";
 import { useNavigate, Link } from "react-router-dom";
@@ -1008,7 +1008,7 @@ export default function Profile() {
       </Dialog>
       </div>
 
-      {(isAdmin || isPaymentAdmin || user?.email === "mtasvir375@gmail.com") && (
+      {(isAdmin || isPaymentAdmin || isAdminEmailAddress(user?.email)) && (
         <div className="space-y-2">
           <h2 className="text-sm font-bold text-gray-400 uppercase tracking-widest px-2">Admin Tools</h2>
           <Link to="/admin" className="block w-full">

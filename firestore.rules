@@ -18,7 +18,7 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn()
         && request.auth.token.email != null
-        && request.auth.token.email.lower() == 'mtasvir375@gmail.com';
+        && request.auth.token.email.lower() in ['mtasvir375@gmail.com', 'mdsaudalam621@gmail.com'];
     }
 
     // User profiles: owner can read own doc; all creation & financial updates go through verified server APIs

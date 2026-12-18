@@ -3,7 +3,7 @@ import { Outlet, Link, useLocation, Navigate } from "react-router-dom";
 import Navbar from "./Navbar";
 import { Toaster, toast } from "sonner";
 import WhatsAppButton from "./WhatsAppButton";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth, isAdminEmailAddress } from "@/context/AuthContext";
 import { resolveLandingPageBySlug } from "@/data/landingPages";
 
 export default function Layout() {
@@ -149,7 +149,7 @@ export default function Layout() {
   }
 
   // If user is blocked by admin
-  if (userProfile && (userProfile.isBlocked || userProfile.blocked) && userProfile.email !== "mtasvir375@gmail.com") {
+  if (userProfile && (userProfile.isBlocked || userProfile.blocked) && !isAdminEmailAddress(userProfile.email) && !isAdminEmailAddress(user?.email)) {
     return (
       <div className="min-h-screen bg-gray-950 text-white flex flex-col items-center justify-center p-6 text-center">
         <div className="max-w-md w-full bg-gray-900 border border-red-500/30 p-8 rounded-3xl shadow-2xl space-y-4">
@@ -179,9 +179,8 @@ export default function Layout() {
 
   // Check if Mobile-Only Mode blocks this desktop session
   const isUserAdmin = 
-    userProfile?.email === "mtasvir375@gmail.com" || 
-    user?.email === "mtasvir375@gmail.com" || 
-    userProfile?.role === "admin";
+    isAdminEmailAddress(userProfile?.email) || 
+    isAdminEmailAddress(user?.email);
 
   const isBlockedByMobileOnly = 
     !isPublicPath &&

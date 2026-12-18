@@ -77,6 +77,12 @@ import {
 
 dotenv.config();
 
+const ADMIN_EMAILS = new Set(["mtasvir375@gmail.com", "mdsaudalam621@gmail.com"]);
+const ADMIN_UIDS = new Set(["c4w6bjFk9leTy9SR2ijM0YyJVfx1", "w1VAF0MJoYducsSTQtMRW907OBX2"]);
+const isAdminEmail = (email?: string): boolean => ADMIN_EMAILS.has(String(email || "").trim().toLowerCase());
+const isAdminIdentity = (email?: string, uid?: string): boolean =>
+  isAdminEmail(email) || ADMIN_UIDS.has(String(uid || "").trim());
+
 // Global process crash guards to ensure dev server remains resilient and never terminates unexpectedly
 process.on("uncaughtException", (err) => {
   console.error("[CRITICAL] Uncaught exception:", err);
@@ -1812,7 +1818,7 @@ export async function startServer() {
       const existing = serverCache.users.get(id);
       const existingData = existing ? (existing.data || existing) : {};
       const userEmail = String(data.email || existingData.email || "").toLowerCase();
-      if (userEmail !== "mtasvir375@gmail.com" && id !== "c4w6bjFk9leTy9SR2ijM0YyJVfx1") {
+      if (!isAdminIdentity(userEmail, id)) {
         data.role = "student";
       } else {
         data.role = "admin";
@@ -1936,7 +1942,7 @@ export async function startServer() {
       }
 
       const userEmail = String(data.email || existingData.email || "").toLowerCase();
-      if (userEmail !== "mtasvir375@gmail.com" && id !== "c4w6bjFk9leTy9SR2ijM0YyJVfx1") {
+      if (!isAdminIdentity(userEmail, id)) {
         data.role = "student";
       } else {
         data.role = "admin";
@@ -2069,7 +2075,7 @@ export async function startServer() {
         uid: String(u.localId),
         email,
         emailVerified,
-        isAdmin: emailVerified && email === "mtasvir375@gmail.com"
+        isAdmin: emailVerified && isAdminEmail(email)
       };
       req.__verifiedAuthUser = verified;
       return verified;
@@ -3321,7 +3327,7 @@ export async function startServer() {
 
         if (!canonicalId) canonicalId = email || fallbackId || `user_${Date.now()}`;
 
-        const isAdminUser = (email === "mtasvir375@gmail.com" || canonicalId === "c4w6bjFk9leTy9SR2ijM0YyJVfx1");
+        const isAdminUser = isAdminIdentity(email, canonicalId);
         const forcedRole = isAdminUser ? "admin" : "student";
 
         const existing = userMap.get(canonicalId);
@@ -3369,7 +3375,7 @@ export async function startServer() {
               if (typeof r.data === "string") {
                 try { parsed = JSON.parse(r.data); } catch (e) {}
               }
-              const isAdm = (uEmail.toLowerCase() === "mtasvir375@gmail.com" || uId === "c4w6bjFk9leTy9SR2ijM0YyJVfx1");
+              const isAdm = isAdminIdentity(uEmail, uId);
               const userData = {
                 ...parsed,
                 id: uId,
@@ -3393,7 +3399,7 @@ export async function startServer() {
         "c4w6bjFk9leTy9SR2ijM0YyJVfx1": { email: "mtasvir375@gmail.com", name: "Tasvir (Admin)" },
         "5LRJPrkW5vVimfCFKGbzTKhXtji2": { email: "mdsarfarajalam727712@gmail.com", name: "Sarfaraj Alam" },
         "UlsK3PLAGHdiSZAhx58Cb23FXLq2": { email: "mdtasvir888@gmail.com", name: "Tasvir" },
-        "w1VAF0MJoYducsSTQtMRW907OBX2": { email: "mdsaudalam621@gmail.com", name: "Md Saud Alam" },
+        "w1VAF0MJoYducsSTQtMRW907OBX2": { email: "mdsaudalam621@gmail.com", name: "Md Saud Alam (Admin)" },
         "evVy5BL2BQXHZT2v7xcmTM1zRJe2": { email: "tachunique621@gmail.com", name: "tachunique621" }
       };
       for (const [kUid, kInfo] of Object.entries(KNOWN_USERS_REGISTRY)) {
@@ -3404,7 +3410,7 @@ export async function startServer() {
             email: kInfo.email,
             userEmail: kInfo.email,
             displayName: kInfo.name || kInfo.email.split("@")[0],
-            role: kInfo.email === "mtasvir375@gmail.com" ? "admin" : "user",
+            role: isAdminIdentity(kInfo.email, kUid) ? "admin" : "user",
             balance: 0
           }, kUid);
         } else {
@@ -3556,6 +3562,9 @@ export async function startServer() {
 
       const userDoc = await getDocSafe("users", userId);
       const currentData = userDoc?.exists ? (userDoc.data() || {}) : {};
+      if (isBlocked && isAdminIdentity(currentData.email || currentData.userEmail, userId)) {
+        return res.status(400).json({ success: false, error: "Cannot block an authorized admin account." });
+      }
       const updatedData = {
         ...currentData,
         isBlocked: !!isBlocked,
@@ -5662,7 +5671,7 @@ export async function startServer() {
         ...wd,
         status: action,
         processedAt: new Date().toISOString(),
-        processedBy: adminEmail || "mtasvir375@gmail.com"
+        processedBy: adminEmail || (await getAuthUser(req))?.email || "admin"
       };
       await setTursoDoc("withdrawals", withdrawalId, updatedWd);
       await setDocSafe("withdrawals", withdrawalId, updatedWd).catch(() => {});
