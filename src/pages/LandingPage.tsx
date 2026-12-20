@@ -11,6 +11,7 @@ import {
   getTotalCategoryCounts,
   searchAllLandingPages
 } from "@/data/landingPages";
+import { applyDomainSeoVariant } from "@/lib/seoDomainVariant";
 import { toast } from "sonner";
 import { auth, googleProvider } from "@/lib/firebase";
 import { signInWithPopup } from "firebase/auth";
@@ -78,7 +79,9 @@ export default function LandingPage() {
   // Find landing page config based on slug + save zero-DB-cost attribution
   useEffect(() => {
     const found = slug ? resolveLandingPageBySlug(slug) : undefined;
-    const resolved = found ? generateLandingPageSEOContent(found) : generateLandingPageSEOContent(landingPages[0]);
+    const baseResolved = found ? generateLandingPageSEOContent(found) : generateLandingPageSEOContent(landingPages[0]);
+    const activeOrigin = typeof window !== "undefined" ? window.location.origin : "https://www.pyaresmmpanel.com";
+    const resolved = applyDomainSeoVariant(baseResolved, activeOrigin);
     setPageConfig(resolved);
     setDirCategory("Recommended");
     setDirLimit(25);

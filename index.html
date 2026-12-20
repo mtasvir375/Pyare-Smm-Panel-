@@ -69,6 +69,18 @@
           setMeta("property", "og:image", canonicalOrigin + "/favicon.png");
           setMeta("name", "twitter:url", fullUrl);
           setMeta("name", "twitter:image", canonicalOrigin + "/favicon.png");
+          if (host.indexOf("pyaresmmpanel.com") !== -1) {
+            var comTitle = "PyareSMMPanel.com | Wholesale SMM Reseller & Creator Panel";
+            var comDesc = "Official PyareSMMPanel.com portal for Indian creators, brands, and resellers. Wholesale Instagram, YouTube, Facebook & Telegram services with instant UPI QR.";
+            document.title = comTitle;
+            setMeta("name", "title", comTitle);
+            setMeta("name", "description", comDesc);
+            setMeta("property", "og:title", comTitle);
+            setMeta("property", "og:description", comDesc);
+            setMeta("property", "og:site_name", "PyareSMMPanel.com");
+            setMeta("name", "twitter:title", comTitle);
+            setMeta("name", "twitter:description", comDesc);
+          }
         } catch(e) {}
       })();
     </script>

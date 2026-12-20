@@ -3867,9 +3867,127 @@ export function getSeoPageBySlug(slug?: string) {
   return generateLandingPageSEOContent(found);
 }
 
-export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = "https://www.pyaresmmpanel.online"): string {
-  const page = getSeoPageBySlug(slug);
+function isDotComOrigin(origin?: string): boolean {
+  return String(origin || "").toLowerCase().includes("pyaresmmpanel.com");
+}
+
+function hashSlugForVariant(slug: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < slug.length; i++) {
+    h ^= slug.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+const COM_TITLE_SUFFIXES_SEO = [
+  "Wholesale Reseller Rates",
+  "Direct Creator Portal",
+  "Instant UPI Panel India",
+  "Bulk Agency Pricing",
+  "Fast Safe Growth Hub"
+];
+
+const COM_H1_ANGLES_SEO = [
+  (kw: string) => `${kw} — Direct Wholesale Order Guide (PyareSMMPanel.com)`,
+  (kw: string) => `Order ${kw} Fast at Reseller Rates on PyareSMMPanel.com`,
+  (kw: string) => `${kw} for Indian Creators & Agencies | PyareSMMPanel.com`,
+  (kw: string) => `Safe & Automated ${kw} with Instant UPI — PyareSMMPanel.com`,
+  (kw: string) => `Affordable ${kw} Package Details | PyareSMMPanel.com`
+];
+
+const COM_DESC_TEMPLATES_SEO = [
+  (kw: string, cat: string) =>
+    `Scale ${cat} faster with ${kw} on PyareSMMPanel.com. Direct reseller rates, password-free public link orders, and 24/7 Paytm/PhonePe UPI top-ups.`,
+  (kw: string, cat: string) =>
+    `Get reliable ${kw} for ${cat} creators and agencies. Transparent INR pricing, live status tracking, and auto-refund protection at PyareSMMPanel.com.`,
+  (kw: string, cat: string) =>
+    `Compare ${kw} packages on PyareSMMPanel.com — built for Indian ${cat} marketers who want quick start times, refill options, and instant UPI wallet credits.`,
+  (kw: string, cat: string) =>
+    `Start your ${kw} campaign in under a minute on PyareSMMPanel.com. Zero login password required, wholesale ${cat} pricing, and automatic QR verification.`
+];
+
+function applyDomainSeoVariantLocal<T extends Record<string, any>>(page: T, origin?: string): T {
+  if (!page || !isDotComOrigin(origin) || page.category === "Road Roller") {
+    return page;
+  }
+  const slug = String(page.slug || "");
+  const h = hashSlugForVariant(slug);
+  const kw = String(page.mainKeyword || "SMM Services").trim();
+  const secKw = String(page.secondaryKeyword || `${page.category || "Social Media"} growth`).trim();
+  const cat = String(page.category || "Social Media").trim();
+  const suffix = COM_TITLE_SUFFIXES_SEO[h % COM_TITLE_SUFFIXES_SEO.length];
+  const baseTitle = `${kw} | ${suffix}`;
+  const title = baseTitle.length <= 58 ? `${baseTitle} – PyareSMMPanel.com` : `${kw.slice(0, 38)} | PyareSMMPanel.com`;
+  const metaDesc = COM_DESC_TEMPLATES_SEO[h % COM_DESC_TEMPLATES_SEO.length](kw, cat).slice(0, 160);
+  const h1 = COM_H1_ANGLES_SEO[h % COM_H1_ANGLES_SEO.length](kw);
+  const introVariations = [
+    `PyareSMMPanel.com par ${kw} ab seedha wholesale creator aur reseller rate par uplabdh hai. Chahe aap ${cat} influencer hon ya agency client handle karte hon, bina password diye sirf public link se turant order lagayein.`,
+    `Looking to manage ${kw} with predictable INR pricing? PyareSMMPanel.com connects ${cat} marketers, brands, and resellers directly to automated fulfillment with live order tracking and instant UPI QR balance loading.`,
+    `Agar aap ${secKw} ke liye bharosemand .com portal dhoondh rahe hain, to PyareSMMPanel.com par ${kw} fastest start window, transparent minimum limits aur auto-refund safety ke saath milta hai.`
+  ];
+  const section1Variations = [
+    {
+      title: `How ${kw} Works on PyareSMMPanel.com`,
+      text: `Sabse pehle ${cat} category select karein, apna exact package choose karein, aur public profile ya post link paste karein. Quantity enter karte hi live INR charge dikh jata hai, aur order submit hote hi processing automatically queue ho jati hai.`
+    },
+    {
+      title: `Why Resellers & Creators Choose ${kw} Here`,
+      text: `PyareSMMPanel.com focuses on clean bulk workflows for ${secKw}: clear service descriptions, real-time status updates, automatic margin-aligned rates, and zero account password requests for every ${cat} order.`
+    },
+    {
+      title: `Pricing & Safety Checklist for ${kw}`,
+      text: `Order se pehle hamesha confirm karein ki aapka ${cat} account public mode mein ho. PyareSMMPanel.com par ${kw} ke saath cancellation auto-refund aur eligible services par refill button milta hai.`
+    }
+  ];
+  const section2Variations = [
+    {
+      title: `Instant UPI QR Deposits & Order Tracking`,
+      text: `Wallet top-up ke liye PhonePe, Paytm, Google Pay ya FamPay QR scan karein. Payment verify hote hi INR balance update ho jata hai aur aap Orders dashboard se har ${kw} order ki live progress track kar sakte hain.`
+    },
+    {
+      title: `Fast Fulfillment Tips for ${cat} Campaigns`,
+      text: `Best results ke liye ${kw} ko regular content posting ke saath pair karein aur duplicate pending orders avoid karein. PyareSMMPanel.com har ${cat} link ko securely process karta hai bina private credentials maange.`
+    }
+  ];
+  const s1 = section1Variations[h % section1Variations.length];
+  const s2 = section2Variations[(h >> 2) % section2Variations.length];
+  const faq = [
+    {
+      q: `PyareSMMPanel.com par ${kw} ka order kaise lagayein?`,
+      a: `Free login karein, UPI QR se INR balance add karein, ${cat} service chunein, apna public link aur quantity dalein, aur Place Order dabayein.`
+    },
+    {
+      q: `Kya ${kw} ke liye ${cat} password zaroori hai?`,
+      a: `Bilkul nahi. PyareSMMPanel.com sirf public link par kaam karta hai — kabhi bhi password ya OTP nahi manga jata.`
+    },
+    {
+      q: `Kya ${kw} order cancel hone par paisa wapas milta hai?`,
+      a: `Haan. Agar koi order server se cancel ya partial hota hai, to remaining amount automatically aapke wallet mein refund ho jata hai.`
+    },
+    {
+      q: `PyareSMMPanel.com ka kaunsa payment option sabse tez hai?`,
+      a: `24/7 UPI QR (PhonePe, Paytm, Google Pay aur FamPay) sabse fast hai — verify hote hi wallet balance turant update ho jata hai.`
+    }
+  ];
+  return {
+    ...page,
+    title,
+    metaDesc,
+    h1,
+    introText: introVariations[h % introVariations.length],
+    section1_title: s1.title,
+    section1_text: s1.text,
+    section2_title: s2.title,
+    section2_text: s2.text,
+    faq
+  };
+}
+
+export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = "https://www.pyaresmmpanel.com"): string {
   const cleanOrigin = origin.replace(/\/+$/, "");
+  const isDotCom = isDotComOrigin(cleanOrigin);
+  const page = applyDomainSeoVariantLocal(getSeoPageBySlug(slug), cleanOrigin);
   const canonicalUrl = `${cleanOrigin}/p/${page.slug}`;
   const titleEsc = escapeHtmlText(page.title);
   const titleAttr = escapeHtmlAttr(page.title);
@@ -3884,7 +4002,11 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
   html = html.replace(/<meta\s+name="title"\s+content="[^"]*"\s*\/?>/i, `<meta name="title" content="${titleAttr}" />`);
   html = html.replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${descAttr}" />`);
   html = html.replace(/<meta\s+name="keywords"\s+content="[^"]*"\s*\/?>/i, `<meta name="keywords" content="${kwAttr}" />`);
-  html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${urlAttr}" />`);
+  if (/<link\s+rel="canonical"[^>]*>/i.test(html)) {
+    html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${urlAttr}" />`);
+  } else {
+    html = html.replace(/<\/head>/i, `    <link rel="canonical" href="${urlAttr}" />\n  </head>`);
+  }
 
   html = html.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${urlAttr}" />`);
   html = html.replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${titleAttr}" />`);
@@ -4068,18 +4190,24 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
     : `
       <main id="seo-ssr-preview" style="max-width:860px;margin:0 auto;padding:32px 16px;font-family:system-ui,-apple-system,sans-serif;color:#111827;line-height:1.6;">
         <header>
-          <p style="font-size:12px;font-weight:700;color:#6366f1;text-transform:uppercase;letter-spacing:.06em;">Pyare SMM Panel — ${escapeHtmlText(page.category)} (Updated Dec 2026)</p>
+          <p style="font-size:12px;font-weight:700;color:${isDotCom ? "#059669" : "#6366f1"};text-transform:uppercase;letter-spacing:.06em;">${isDotCom ? "PyareSMMPanel.com — Wholesale Creator & Reseller Portal" : "Pyare SMM Panel"} — ${escapeHtmlText(page.category)}</p>
           <h1 style="font-size:32px;font-weight:800;margin:8px 0 12px;">${escapeHtmlText(page.h1)}</h1>
           <p style="font-size:16px;color:#374151;">${escapeHtmlText(page.introText)}</p>
-          <p style="margin-top:16px;"><a href="/courses" style="font-weight:700;color:#4f46e5;">Place Order Now</a> &middot; <a href="/login" style="font-weight:700;color:#4f46e5;">Create Free Account</a></p>
+          <p style="margin-top:16px;"><a href="/courses" style="font-weight:700;color:#4f46e5;">${isDotCom ? "Start Order on .com" : "Place Order Now"}</a> &middot; <a href="/services" style="font-weight:700;color:#4f46e5;">All Services</a> &middot; <a href="/login" style="font-weight:700;color:#4f46e5;">Create Free Account</a></p>
         </header>
         <section style="margin-top:20px;">
-          <h2>Key Highlights — ${escapeHtmlText(page.mainKeyword)}</h2>
+          <h2>${isDotCom ? `Why Order ${escapeHtmlText(page.mainKeyword)} on PyareSMMPanel.com` : `Key Highlights — ${escapeHtmlText(page.mainKeyword)}`}</h2>
           <ul>
-            <li><strong>Start Time:</strong> Instant 0–5 Minutes Automated Processing</li>
+            ${isDotCom
+              ? `<li><strong>Reseller Pricing:</strong> Direct INR wholesale rates tailored for creators &amp; agencies</li>
+            <li><strong>No Credentials:</strong> Only public ${escapeHtmlText(page.category)} links required — zero password asked</li>
+            <li><strong>Instant Wallet:</strong> Automated Paytm, PhonePe, Google Pay &amp; FamPay QR credit</li>
+            <li><strong>Protected Orders:</strong> Live tracking, refill support &amp; automatic cancel refunds</li>`
+              : `<li><strong>Start Time:</strong> Instant 0–5 Minutes Automated Processing</li>
             <li><strong>Safety:</strong> 100% Password-Free Public Link Ordering</li>
             <li><strong>Payments:</strong> 24/7 Paytm, PhonePe, Google Pay &amp; FamPay UPI QR</li>
-            <li><strong>Guarantee:</strong> 1-Click Refill Support &amp; Auto-Refund on Cancel</li>
+            <li><strong>Guarantee:</strong> 1-Click Refill Support &amp; Auto-Refund on Cancel</li>`
+            }
           </ul>
         </section>
         <section style="margin-top:28px;">
@@ -4141,9 +4269,11 @@ export function generateSitemapChunkXml(part: number, origin = "https://www.pyar
     );
   }
 
+  const isDotCom = isDotComOrigin(cleanOrigin);
   for (let idx = start; idx < end; idx++) {
     const info = getLandingPageSlugAndPriorityAt(idx);
     if (!info) continue;
+    if (isDotCom && info.slug.includes("road-roller")) continue;
     lines.push(
       `<url><loc>${escapeHtmlText(`${cleanOrigin}/p/${info.slug}`)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>${info.priority}</priority></url>`
     );

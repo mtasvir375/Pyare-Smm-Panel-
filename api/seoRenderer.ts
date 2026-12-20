@@ -7,6 +7,7 @@ import {
   TOTAL_LANDING_PAGES_COUNT,
   generateLandingPageSEOContent
 } from "../src/data/landingPages";
+import { applyDomainSeoVariant, isDotComOrigin } from "../src/lib/seoDomainVariant";
 
 function escapeHtmlAttr(value: string): string {
   return String(value || "")
@@ -39,8 +40,9 @@ export function resolveSeoOrigin(hostHeader?: string, protoHeader?: string): str
 }
 
 export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = "https://www.pyaresmmpanel.com"): string {
-  const page = getSeoPageBySlug(slug);
   const cleanOrigin = origin.replace(/\/+$/, "");
+  const isDotCom = isDotComOrigin(cleanOrigin);
+  const page = applyDomainSeoVariant(getSeoPageBySlug(slug), cleanOrigin);
   const canonicalUrl = `${cleanOrigin}/p/${page.slug}`;
   const titleEsc = escapeHtmlText(page.title);
   const titleAttr = escapeHtmlAttr(page.title);
@@ -247,18 +249,24 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
     : `
       <main id="seo-ssr-preview" style="max-width:860px;margin:0 auto;padding:32px 16px;font-family:system-ui,-apple-system,sans-serif;color:#111827;line-height:1.6;">
         <header>
-          <p style="font-size:12px;font-weight:700;color:#6366f1;text-transform:uppercase;letter-spacing:.06em;">Pyare SMM Panel — ${escapeHtmlText(page.category)} (Updated Dec 2026)</p>
+          <p style="font-size:12px;font-weight:700;color:${isDotCom ? "#059669" : "#6366f1"};text-transform:uppercase;letter-spacing:.06em;">${isDotCom ? "PyareSMMPanel.com — Wholesale Creator & Reseller Portal" : "Pyare SMM Panel"} — ${escapeHtmlText(page.category)}</p>
           <h1 style="font-size:32px;font-weight:800;margin:8px 0 12px;">${escapeHtmlText(page.h1)}</h1>
           <p style="font-size:16px;color:#374151;">${escapeHtmlText(page.introText)}</p>
-          <p style="margin-top:16px;"><a href="/courses" style="font-weight:700;color:#4f46e5;">Place Order Now</a> &middot; <a href="/login" style="font-weight:700;color:#4f46e5;">Create Free Account</a></p>
+          <p style="margin-top:16px;"><a href="/courses" style="font-weight:700;color:#4f46e5;">${isDotCom ? "Start Order on .com" : "Place Order Now"}</a> &middot; <a href="/services" style="font-weight:700;color:#4f46e5;">All Services</a> &middot; <a href="/login" style="font-weight:700;color:#4f46e5;">Create Free Account</a></p>
         </header>
         <section style="margin-top:20px;">
-          <h2>Key Highlights — ${escapeHtmlText(page.mainKeyword)}</h2>
+          <h2>${isDotCom ? `Why Order ${escapeHtmlText(page.mainKeyword)} on PyareSMMPanel.com` : `Key Highlights — ${escapeHtmlText(page.mainKeyword)}`}</h2>
           <ul>
-            <li><strong>Start Time:</strong> Instant 0–5 Minutes Automated Processing</li>
+            ${isDotCom
+              ? `<li><strong>Reseller Pricing:</strong> Direct INR wholesale rates tailored for creators &amp; agencies</li>
+            <li><strong>No Credentials:</strong> Only public ${escapeHtmlText(page.category)} links required — zero password asked</li>
+            <li><strong>Instant Wallet:</strong> Automated Paytm, PhonePe, Google Pay &amp; FamPay QR credit</li>
+            <li><strong>Protected Orders:</strong> Live tracking, refill support &amp; automatic cancel refunds</li>`
+              : `<li><strong>Start Time:</strong> Instant 0–5 Minutes Automated Processing</li>
             <li><strong>Safety:</strong> 100% Password-Free Public Link Ordering</li>
             <li><strong>Payments:</strong> 24/7 Paytm, PhonePe, Google Pay &amp; FamPay UPI QR</li>
-            <li><strong>Guarantee:</strong> 1-Click Refill Support &amp; Auto-Refund on Cancel</li>
+            <li><strong>Guarantee:</strong> 1-Click Refill Support &amp; Auto-Refund on Cancel</li>`
+            }
           </ul>
         </section>
         <section style="margin-top:28px;">
@@ -320,9 +328,11 @@ export function generateSitemapChunkXml(part: number, origin = "https://www.pyar
     );
   }
 
+  const isDotCom = isDotComOrigin(cleanOrigin);
   for (let idx = start; idx < end; idx++) {
     const info = getLandingPageSlugAndPriorityAt(idx);
     if (!info) continue;
+    if (isDotCom && info.slug.includes("road-roller")) continue;
     lines.push(
       `<url><loc>${escapeHtmlText(`${cleanOrigin}/p/${info.slug}`)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>${info.priority}</priority></url>`
     );
