@@ -8134,6 +8134,75 @@ export async function startServer() {
         throw qtyErr;
       }
 
+      // Live rate protection strictly for % Profit Margin services (Fixed Price services are 100% untouched)
+      if (!isComboCourse && c.pricingMode === "margin" && Number(c.marginPercent) > 0 && c.providerId && c.providerServiceId) {
+        try {
+          const creds = await resolveProviderApiCreds(String(c.providerId).trim(), token);
+          if (creds.apiUrl && creds.apiKey) {
+            const liveList = await fetchProviderServicesCached(String(c.providerId).trim(), creds.apiUrl, creds.apiKey, false, 4500);
+            const matchedLive = liveList.find((s: any) =>
+              String(s?.service ?? s?.id ?? s?.service_id ?? "").trim() === String(c.providerServiceId).trim()
+            );
+            const liveRate = Number(matchedLive?.rate ?? matchedLive?.price ?? 0);
+            if (Number.isFinite(liveRate) && liveRate > 0) {
+              const isPkgMargin = Boolean(c.isPackage || c.is_package || isFixedCourse);
+              const pkgQtyMargin = Number(c.packageQuantity || c.package_quantity || cleanQty || 1000);
+              const marginPct = Number(c.marginPercent);
+              if (isPkgMargin && pkgQtyMargin > 0) {
+                const storedPkgPrice = Number(c.packagePrice ?? c.package_price ?? 0);
+                const newPkgPrice = Math.max(1, Math.round(((liveRate * pkgQtyMargin) / 1000) * (marginPct / 100)));
+                if (newPkgPrice > storedPkgPrice) {
+                  const newRatePerK = Number(((newPkgPrice / pkgQtyMargin) * 1000).toFixed(4));
+                  const updatedCourse = {
+                    ...c,
+                    id: serviceId,
+                    providerRate: liveRate,
+                    packagePrice: newPkgPrice,
+                    price: newRatePerK,
+                    pricePerThousand: newRatePerK,
+                    updatedAt: new Date().toISOString()
+                  };
+                  await setTursoDoc("courses", serviceId, updatedCourse).catch(() => {});
+                  try { setLocalDoc("courses", serviceId, updatedCourse); } catch {}
+                  serverCache.courses.set(serviceId, { data: updatedCourse, time: Date.now() });
+                  serverCachedCourses = null;
+                  serverCachedCoursesTime = 0;
+                  savePersistentCache();
+                  const changedErr: any = new Error(`Service price updated to ₹${newPkgPrice} due to provider rate change. Please review and place order again.`);
+                  changedErr.statusCode = 409;
+                  throw changedErr;
+                }
+              } else {
+                const storedRatePerK = Number(c.pricePerThousand ?? c.price ?? c.rate ?? 0);
+                const newRatePerK = Math.max(1, Math.round(liveRate * (marginPct / 100)));
+                if (newRatePerK > storedRatePerK) {
+                  const updatedCourse = {
+                    ...c,
+                    id: serviceId,
+                    providerRate: liveRate,
+                    price: newRatePerK,
+                    pricePerThousand: newRatePerK,
+                    updatedAt: new Date().toISOString()
+                  };
+                  await setTursoDoc("courses", serviceId, updatedCourse).catch(() => {});
+                  try { setLocalDoc("courses", serviceId, updatedCourse); } catch {}
+                  serverCache.courses.set(serviceId, { data: updatedCourse, time: Date.now() });
+                  serverCachedCourses = null;
+                  serverCachedCoursesTime = 0;
+                  savePersistentCache();
+                  const changedErr: any = new Error(`Service price updated to ₹${newRatePerK}/1k due to provider rate change. Please review and place order again.`);
+                  changedErr.statusCode = 409;
+                  throw changedErr;
+                }
+              }
+            }
+          }
+        } catch (marginGuardErr: any) {
+          if (marginGuardErr?.statusCode === 409) throw marginGuardErr;
+          // Fail-open cleanly if provider services endpoint is temporarily slow/unreachable
+        }
+      }
+
       // Compute authoritative server-side price strictly from DB service config
       let orderAmount = 0;
       if (isComboCourse || isFixedCourse) {
@@ -9073,6 +9142,309 @@ export async function startServer() {
       }
     } catch (e: any) {
       res.status(500).json({ error: e.response?.data?.error || e.message || "Connection failed to provider API" });
+    }
+  });
+
+  // Shared zero-waste provider rate lookup & automatic % margin price sync helpers
+  const providerServicesMemCache = new Map<string, { list: any[]; time: number }>();
+  let isMarginSyncRunning = false;
+
+  const resolveProviderApiCreds = async (cleanPid: string, authHeader?: string): Promise<{ apiUrl: string; apiKey: string }> => {
+    let pUrl = "";
+    let pKey = "";
+    try {
+      const lDoc = getLocalDoc("providers", cleanPid);
+      if (lDoc) {
+        pUrl = String(lDoc.apiUrl || lDoc.api_url || lDoc.providerApiUrl || lDoc.url || "").trim();
+        pKey = String(lDoc.apiKey || lDoc.api_key || lDoc.providerApiKey || lDoc.key || "").trim();
+      }
+    } catch (e) {}
+    if ((!pUrl || !pKey) && serverCache.providers.has(cleanPid)) {
+      const d = serverCache.providers.get(cleanPid)?.data;
+      if (d) {
+        if (!pUrl) pUrl = String(d.apiUrl || d.api_url || d.providerApiUrl || d.url || "").trim();
+        if (!pKey) pKey = String(d.apiKey || d.api_key || d.providerApiKey || d.key || "").trim();
+      }
+    }
+    if (!pUrl || !pKey) {
+      try {
+        const tursoClient = getTursoClient();
+        if (tursoClient) {
+          const pRes = await tursoClient.execute({
+            sql: `SELECT api_url, api_key FROM smm_providers WHERE id = ? LIMIT 1;`,
+            args: [cleanPid]
+          });
+          if (pRes.rows.length > 0) {
+            if (!pUrl) pUrl = String(pRes.rows[0].api_url || "").trim();
+            if (!pKey) pKey = String(pRes.rows[0].api_key || "").trim();
+          }
+        }
+      } catch (e) {}
+    }
+    if (!pUrl || !pKey) {
+      try {
+        const pS = await getDocSafe("providers", cleanPid, authHeader, true);
+        if (pS.exists) {
+          const data = pS.data() || {};
+          if (!pUrl) pUrl = String(data.apiUrl || data.api_url || data.providerApiUrl || data.url || "").trim();
+          if (!pKey) pKey = String(data.apiKey || data.api_key || data.providerApiKey || data.key || "").trim();
+        }
+      } catch (e) {}
+    }
+    if (pUrl && !pUrl.startsWith("http")) pUrl = "https://" + pUrl;
+    return { apiUrl: pUrl, apiKey: pKey };
+  };
+
+  const fetchProviderServicesCached = async (
+    cleanPid: string,
+    pUrl: string,
+    pKey: string,
+    forceFresh = false,
+    timeoutMs = 20000
+  ): Promise<any[]> => {
+    const cacheKey = `${cleanPid}:${pUrl}`;
+    const cached = providerServicesMemCache.get(cacheKey);
+    if (!forceFresh && cached && (Date.now() - cached.time < 2 * 60 * 1000)) {
+      return cached.list;
+    }
+    const params = new URLSearchParams();
+    params.append("key", pKey);
+    params.append("action", "services");
+    const headers = {
+      "Content-Type": "application/x-www-form-urlencoded",
+      "Accept": "application/json, text/plain, */*",
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+    };
+    let response: any = null;
+    try {
+      response = await axios.post(pUrl, params.toString(), { headers, timeout: timeoutMs });
+    } catch (e: any) {
+      const sep = pUrl.includes("?") ? "&" : "?";
+      response = await axios.get(`${pUrl}${sep}${params.toString()}`, { headers, timeout: timeoutMs });
+    }
+    let raw = response?.data;
+    if (typeof raw === "string") {
+      try { raw = JSON.parse(raw); } catch (e) {}
+    }
+    let servicesList: any[] | null = null;
+    if (Array.isArray(raw)) servicesList = raw;
+    else if (raw && Array.isArray(raw.services)) servicesList = raw.services;
+    else if (raw && raw.error) {
+      throw new Error(typeof raw.error === "string" ? raw.error : JSON.stringify(raw.error));
+    } else {
+      throw new Error("Provider did not return a services list.");
+    }
+    providerServicesMemCache.set(cacheKey, { list: servicesList, time: Date.now() });
+    return servicesList;
+  };
+
+  const syncMarginServicesPrices = async (opts?: { force?: boolean; authHeader?: string }) => {
+    if (isMarginSyncRunning) {
+      return { success: true, skipped: true, checked: 0, updated: 0, message: "Sync already running." };
+    }
+    isMarginSyncRunning = true;
+    try {
+      // Zero Firestore reads: read from in-memory cache first, else single Turso query
+      let allCourses: any[] = [];
+      if (serverCache.courses.size > 0) {
+        allCourses = Array.from(serverCache.courses.entries()).map(([id, entry]) => ({ id, ...(entry?.data || entry) }));
+      } else {
+        const tursoClient = getTursoClient();
+        if (tursoClient) {
+          const rs = await tursoClient.execute(`SELECT id, data FROM smm_courses WHERE status != 'deleted';`);
+          for (const row of rs.rows || []) {
+            if (typeof row.data === "string") {
+              try {
+                allCourses.push({ id: String(row.id), ...JSON.parse(row.data) });
+              } catch {}
+            }
+          }
+        }
+      }
+
+      // Strictly touch ONLY % Profit Margin services (Fixed Price services are 100% untouched)
+      const marginServices = allCourses.filter((c) => {
+        if (!c || !c.id) return false;
+        const isCombo = Boolean(c.isCombo || c.is_combo || c.serviceType === "combo");
+        return !isCombo
+          && c.pricingMode === "margin"
+          && Number(c.marginPercent) > 0
+          && String(c.providerId || "").trim() !== ""
+          && String(c.providerServiceId || "").trim() !== "";
+      });
+
+      if (marginServices.length === 0) {
+        return { success: true, checked: 0, updated: 0, updates: [], message: "No % Margin services found." };
+      }
+
+      // Group by providerId so we make only ONE API call per provider
+      const grouped = new Map<string, any[]>();
+      for (const svc of marginServices) {
+        const pid = String(svc.providerId).trim();
+        if (!grouped.has(pid)) grouped.set(pid, []);
+        grouped.get(pid)!.push(svc);
+      }
+
+      const updates: Array<{ id: string; title: string; oldPrice: number; newPrice: number; providerRate: number }> = [];
+      let checked = 0;
+
+      for (const [pid, svcs] of grouped.entries()) {
+        const creds = await resolveProviderApiCreds(pid, opts?.authHeader);
+        if (!creds.apiUrl || !creds.apiKey) continue;
+
+        let liveList: any[] = [];
+        try {
+          liveList = await fetchProviderServicesCached(pid, creds.apiUrl, creds.apiKey, Boolean(opts?.force));
+        } catch (err: any) {
+          console.warn(`[MARGIN-SYNC] Provider ${pid} fetch failed:`, err?.message || err);
+          continue;
+        }
+
+        const liveById = new Map<string, any>();
+        for (const item of liveList) {
+          const sid = String(item?.service ?? item?.id ?? item?.service_id ?? "").trim();
+          if (sid) liveById.set(sid, item);
+        }
+
+        for (const svc of svcs) {
+          checked++;
+          const sid = String(svc.providerServiceId).trim();
+          const matched = liveById.get(sid);
+          if (!matched) continue;
+
+          const liveRate = Number(matched.rate ?? matched.price ?? 0);
+          if (!Number.isFinite(liveRate) || liveRate <= 0) continue;
+
+          const marginPct = Number(svc.marginPercent);
+          const isPkg = Boolean(svc.isPackage || svc.is_package);
+          const pkgQty = Number(svc.packageQuantity || svc.package_quantity || 1000);
+
+          let shouldWrite = false;
+          let updatedDoc: any = null;
+
+          if (isPkg && pkgQty > 0) {
+            const oldPkgPrice = Number(svc.packagePrice ?? svc.package_price ?? 0);
+            const newPkgPrice = Math.max(1, Math.round(((liveRate * pkgQty) / 1000) * (marginPct / 100)));
+            // Write ONLY when the rounded selling price actually changed (zero wasted DB writes!)
+            if (newPkgPrice !== oldPkgPrice) {
+              const newRatePerK = Number(((newPkgPrice / pkgQty) * 1000).toFixed(4));
+              updatedDoc = {
+                ...svc,
+                providerRate: liveRate,
+                packagePrice: newPkgPrice,
+                price: newRatePerK,
+                pricePerThousand: newRatePerK,
+                updatedAt: new Date().toISOString()
+              };
+              updates.push({ id: svc.id, title: svc.title || sid, oldPrice: oldPkgPrice, newPrice: newPkgPrice, providerRate: liveRate });
+              shouldWrite = true;
+            }
+          } else {
+            const oldPrice = Number(svc.pricePerThousand ?? svc.price ?? 0);
+            const newPrice = Math.max(1, Math.round(liveRate * (marginPct / 100)));
+            // Write ONLY when the rounded selling price actually changed (zero wasted DB writes!)
+            if (newPrice !== oldPrice) {
+              updatedDoc = {
+                ...svc,
+                providerRate: liveRate,
+                price: newPrice,
+                pricePerThousand: newPrice,
+                updatedAt: new Date().toISOString()
+              };
+              updates.push({ id: svc.id, title: svc.title || sid, oldPrice, newPrice, providerRate: liveRate });
+              shouldWrite = true;
+            }
+          }
+
+          if (shouldWrite && updatedDoc) {
+            await setTursoDoc("courses", svc.id, updatedDoc).catch(() => {});
+            try { setLocalDoc("courses", svc.id, updatedDoc); } catch {}
+            serverCache.courses.set(svc.id, { data: updatedDoc, time: Date.now() });
+          }
+        }
+      }
+
+      if (updates.length > 0) {
+        serverCachedCourses = null;
+        serverCachedCoursesTime = 0;
+        savePersistentCache();
+        console.log(`[MARGIN-SYNC] Updated ${updates.length}/${checked} margin service prices (0 Fixed services touched).`);
+      }
+
+      return {
+        success: true,
+        checked,
+        updated: updates.length,
+        updates,
+        message: updates.length > 0
+          ? `Updated ${updates.length} of ${checked} margin services (Fixed services untouched).`
+          : `Checked ${checked} margin services — all prices are already up to date (0 DB writes).`
+      };
+    } finally {
+      isMarginSyncRunning = false;
+    }
+  };
+
+  // Fetch single service live rate from Provider API (Admin ONLY)
+  app.post("/api/admin/provider-service-rate", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
+    try {
+      const { providerId, providerServiceId } = req.body || {};
+      const cleanPid = String(providerId || "").trim();
+      const cleanSid = String(providerServiceId || "").trim();
+      if (!cleanPid || !cleanSid) {
+        return res.status(400).json({ success: false, error: "Provider and Provider Service ID are required." });
+      }
+      const creds = await resolveProviderApiCreds(cleanPid, req.headers.authorization as string);
+      if (!creds.apiUrl || !creds.apiKey) {
+        return res.status(400).json({ success: false, error: "Selected provider URL or API Key not found." });
+      }
+      const servicesList = await fetchProviderServicesCached(cleanPid, creds.apiUrl, creds.apiKey, false);
+      const matched = servicesList.find((s: any) =>
+        String(s?.service ?? s?.id ?? s?.service_id ?? "").trim() === cleanSid
+      );
+      if (!matched) {
+        return res.status(404).json({
+          success: false,
+          error: `Service ID "${cleanSid}" not found on this provider.`
+        });
+      }
+      const parsedRate = Number(matched.rate ?? matched.price ?? 0);
+      if (!Number.isFinite(parsedRate) || parsedRate <= 0) {
+        return res.status(400).json({ success: false, error: "Invalid rate returned for this service ID." });
+      }
+      return res.json({
+        success: true,
+        service: {
+          id: cleanSid,
+          name: String(matched.name || matched.title || "").trim(),
+          rate: parsedRate,
+          min: Number(matched.min || 0),
+          max: Number(matched.max || 0),
+          category: String(matched.category || "").trim(),
+          type: String(matched.type || "").trim()
+        }
+      });
+    } catch (e: any) {
+      return res.status(500).json({
+        success: false,
+        error: e.response?.data?.error || e.message || "Failed to fetch live rate from provider."
+      });
+    }
+  });
+
+  // Manual 1-click sync of all % Profit Margin services (Admin ONLY, write-only-on-change)
+  app.post("/api/admin/sync-margin-prices", async (req, res) => {
+    if (!(await isAuthorizedAdmin(req))) {
+      return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
+    }
+    try {
+      const result = await syncMarginServicesPrices({ force: true, authHeader: req.headers.authorization as string });
+      return res.json(result);
+    } catch (e: any) {
+      return res.status(500).json({ success: false, error: e?.message || "Margin price sync failed." });
     }
   });
 
@@ -10103,6 +10475,14 @@ export async function startServer() {
       } catch (err: any) {
         console.warn("[TELEGRAM-INIT-WARN]", err.message);
       }
+
+      // Auto-sync % Profit Margin service prices every 30 minutes (zero DB writes unless price actually changed)
+      setTimeout(() => {
+        syncMarginServicesPrices({ force: true }).catch((e) => console.warn("[MARGIN-SYNC-BOOT-WARN]", e?.message));
+      }, 60 * 1000);
+      setInterval(() => {
+        syncMarginServicesPrices({ force: true }).catch((e) => console.warn("[MARGIN-SYNC-WARN]", e?.message));
+      }, 30 * 60 * 1000);
     });
   }
 }

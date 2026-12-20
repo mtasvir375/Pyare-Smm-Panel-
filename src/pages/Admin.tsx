@@ -177,10 +177,147 @@ export default function Admin() {
   const [newCoursePackagePrice, setNewCoursePackagePrice] = useState("");
   const [newCoursePackageQuantity, setNewCoursePackageQuantity] = useState("1000");
   const [newCourseServiceMode, setNewCourseServiceMode] = useState<"single" | "package" | "combo">("single");
+  const [newPricingMode, setNewPricingMode] = useState<"fixed" | "margin">("fixed");
+  const [newMarginPercent, setNewMarginPercent] = useState("200");
+  const [newProviderRate, setNewProviderRate] = useState("");
+  const [fetchingNewProviderRate, setFetchingNewProviderRate] = useState(false);
+  const [newFetchedServiceMeta, setNewFetchedServiceMeta] = useState<{ name?: string; min?: number; max?: number; rate?: number } | null>(null);
   const [newCourseComboItems, setNewCourseComboItems] = useState<Array<{ name: string; providerId: string; providerServiceId: string; quantity: string }>>([
     { name: "100,000 Views", providerId: "", providerServiceId: "", quantity: "100000" },
     { name: "5,000 Likes", providerId: "", providerServiceId: "", quantity: "5000" }
   ]);
+
+  const calculateMarginPrice = (
+    providerRate: string | number,
+    marginPercent: string | number,
+    packageQty?: string | number | null
+  ): { raw: number; rounded: number } | null => {
+    const rate = Number(providerRate);
+    const pct = Number(marginPercent);
+    if (!Number.isFinite(rate) || rate <= 0 || !Number.isFinite(pct) || pct <= 0) return null;
+    const qty = packageQty !== undefined && packageQty !== null && packageQty !== "" ? Number(packageQty) : 0;
+    const baseCost = qty > 0 ? (rate * qty) / 1000 : rate;
+    const raw = baseCost * (pct / 100);
+    return { raw, rounded: Math.max(1, Math.round(raw)) };
+  };
+
+  const MARGIN_PRESETS = ["120", "150", "200", "250", "300"];
+
+  const fetchLiveProviderServiceRate = async (
+    providerId: string,
+    providerServiceId: string,
+    target: "new" | "edit"
+  ) => {
+    if (!providerId || !providerServiceId.trim()) {
+      toast.error("Please select a Provider and enter Provider Service ID first.");
+      return;
+    }
+    if (target === "new") setFetchingNewProviderRate(true);
+    else setFetchingEditProviderRate(true);
+    try {
+      const res = await axios.post(
+        formatApiUrl("/api/admin/provider-service-rate"),
+        { providerId, providerServiceId: providerServiceId.trim() },
+        { timeout: 20000 }
+      );
+      if (res.data?.success && res.data?.service) {
+        const svc = res.data.service;
+        const rateStr = String(svc.rate);
+        if (target === "new") {
+          setNewProviderRate(rateStr);
+          setNewFetchedServiceMeta({ name: svc.name, min: svc.min, max: svc.max, rate: svc.rate });
+          const calc = calculateMarginPrice(
+            rateStr,
+            newMarginPercent,
+            newCourseServiceMode === "package" ? newCoursePackageQuantity : null
+          );
+          if (calc) {
+            if (newCourseServiceMode === "package") setNewCoursePackagePrice(String(calc.rounded));
+            else setNewCoursePrice(String(calc.rounded));
+          }
+        } else {
+          setEditProviderRate(rateStr);
+          setEditFetchedServiceMeta({ name: svc.name, min: svc.min, max: svc.max, rate: svc.rate });
+          const calc = calculateMarginPrice(
+            rateStr,
+            editMarginPercent,
+            editServiceMode === "package" ? editPackageQuantity : null
+          );
+          if (calc) {
+            if (editServiceMode === "package") setEditPackagePrice(String(calc.rounded));
+            else setEditPrice(String(calc.rounded));
+          }
+        }
+        toast.success(`Live rate fetched: ₹${svc.rate}/1k${svc.name ? ` (${svc.name.slice(0, 35)})` : ""}`);
+      } else {
+        toast.error(res.data?.error || "Could not fetch rate from provider.");
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || err?.message || "Failed to fetch live rate.");
+    } finally {
+      if (target === "new") setFetchingNewProviderRate(false);
+      else setFetchingEditProviderRate(false);
+    }
+  };
+
+  const [syncingMarginPrices, setSyncingMarginPrices] = useState(false);
+
+  const handleSyncMarginPrices = async () => {
+    if (syncingMarginPrices) return;
+    setSyncingMarginPrices(true);
+    try {
+      const res = await axios.post(
+        formatApiUrl("/api/admin/sync-margin-prices"),
+        {},
+        { timeout: 30000 }
+      );
+      if (res.data?.success) {
+        const msg = res.data.message || `Synced ${res.data.updated || 0} margin service(s).`;
+        if (Array.isArray(res.data.errors) && res.data.errors.length > 0) {
+          toast.warning(`${msg} (${res.data.errors.length} provider warning)`);
+        } else {
+          toast.success(msg);
+        }
+        if ((res.data.updated || 0) > 0) {
+          try { localStorage.removeItem("cached_courses"); } catch {}
+          const updateMap = new Map<string, any>();
+          if (Array.isArray(res.data.updates)) {
+            for (const u of res.data.updates) {
+              if (u?.id) updateMap.set(String(u.id), u);
+            }
+          }
+          setCourses(prev => prev.map(c => {
+            const u = updateMap.get(String(c.id));
+            if (!u) return c;
+            const isPkg = Boolean(c.isPackage || c.is_package || c.isFixedPackage);
+            const pkgQty = Math.max(1, Number(c.packageQuantity || c.package_quantity || c.minLimit || 1000));
+            if (isPkg) {
+              const newRatePerK = Number(((Number(u.newPrice) / pkgQty) * 1000).toFixed(4));
+              return {
+                ...c,
+                providerRate: u.newProviderRate,
+                packagePrice: u.newPrice,
+                price: c.isFixedPackage ? u.newPrice : newRatePerK,
+                pricePerThousand: c.isFixedPackage ? u.newPrice : newRatePerK
+              };
+            }
+            return {
+              ...c,
+              providerRate: u.newProviderRate,
+              price: u.newPrice,
+              pricePerThousand: u.newPrice
+            };
+          }));
+        }
+      } else {
+        toast.error(res.data?.error || "Failed to sync margin prices.");
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || err?.message || "Failed to sync margin prices.");
+    } finally {
+      setSyncingMarginPrices(false);
+    }
+  };
   const [qrUrl, setQrUrl] = useState("");
   const [upiId, setUpiId] = useState("");
   const [merchantName, setMerchantName] = useState("");
@@ -1879,6 +2016,10 @@ export default function Admin() {
   const handleCreateCourse = async () => {
     const isCombo = newCourseServiceMode === "combo";
     const isPkg = newCourseServiceMode === "package" || isCombo;
+    const isMargin = !isCombo && newPricingMode === "margin";
+    const marginCalc = isMargin
+      ? calculateMarginPrice(newProviderRate, newMarginPercent, isPkg ? newCoursePackageQuantity : null)
+      : null;
 
     if (isCombo) {
       if (!newCourseTitle || !newCoursePackagePrice || newCourseComboItems.length === 0) {
@@ -1891,23 +2032,33 @@ export default function Admin() {
         return;
       }
     } else if (isPkg) {
-      if (!newCourseTitle || !newCoursePackagePrice || !newCoursePackageQuantity || !newCourseProviderServiceId || !newCourseProviderId) {
+      if (isMargin) {
+        if (!newCourseTitle || !newCoursePackageQuantity || !newCourseProviderServiceId || !newCourseProviderId || !marginCalc) {
+          toast.error("Please fill in Title, Quantity, Provider, Service ID, Provider Rate & % Margin");
+          return;
+        }
+      } else if (!newCourseTitle || !newCoursePackagePrice || !newCoursePackageQuantity || !newCourseProviderServiceId || !newCourseProviderId) {
         toast.error("Please fill in all package fields (including Price, Quantity, Provider and Service ID)");
         return;
       }
     } else {
-      if (!newCourseTitle || !newCoursePrice || !newCourseMinLimit || !newCourseProviderServiceId || !newCourseProviderId) {
+      if (isMargin) {
+        if (!newCourseTitle || !newCourseMinLimit || !newCourseProviderServiceId || !newCourseProviderId || !marginCalc) {
+          toast.error("Please fill in Title, Min Limit, Provider, Service ID, Provider Rate & % Margin");
+          return;
+        }
+      } else if (!newCourseTitle || !newCoursePrice || !newCourseMinLimit || !newCourseProviderServiceId || !newCourseProviderId) {
         toast.error("Please fill in all fields (including Price, Min Limit, Provider and Service ID)");
         return;
       }
     }
 
     try {
-      const pkgPrice = Number(newCoursePackagePrice);
+      const pkgPrice = isMargin && isPkg && marginCalc ? marginCalc.rounded : Number(newCoursePackagePrice);
       const pkgQty = isCombo ? 1 : Number(newCoursePackageQuantity);
-      const computedPricePerThousand = isPkg 
-        ? Number(((pkgPrice / pkgQty) * 1000).toFixed(4)) 
-        : Number(newCoursePrice);
+      const computedPricePerThousand = isPkg
+        ? Number(((pkgPrice / pkgQty) * 1000).toFixed(4))
+        : (isMargin && marginCalc ? marginCalc.rounded : Math.round(Number(newCoursePrice) * 100) / 100);
 
       const formattedComboItems = isCombo ? newCourseComboItems.map(i => ({
         name: i.name || "Combo Component",
@@ -1919,7 +2070,11 @@ export default function Admin() {
       const addedCourse = await dbClient.addDoc("courses", {
         title: newCourseTitle,
         category: newCourseCategory,
+        price: computedPricePerThousand,
         pricePerThousand: computedPricePerThousand,
+        pricingMode: isMargin ? "margin" : "fixed",
+        marginPercent: isMargin ? Number(newMarginPercent) : null,
+        providerRate: isMargin ? Number(newProviderRate) : null,
         minLimit: isPkg ? pkgQty : Number(newCourseMinLimit),
         serviceType: isCombo ? "combo" : newCourseType,
         providerId: isCombo ? (formattedComboItems[0]?.providerId || newCourseProviderId || "global") : newCourseProviderId,
@@ -1930,7 +2085,7 @@ export default function Admin() {
         description: isCombo 
           ? `Combo Offer: ${formattedComboItems.map(i => `${i.name} (${i.quantity})`).join(" + ")}`
           : isPkg 
-          ? `Offer Price: ₹${newCoursePackagePrice} for ${newCoursePackageQuantity} fixed quantity` 
+          ? `Offer Price: ₹${pkgPrice} for ${newCoursePackageQuantity} fixed quantity` 
           : `High quality ${newCourseType} service`,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -1966,6 +2121,10 @@ export default function Admin() {
       setNewCoursePackagePrice("");
       setNewCoursePackageQuantity("1000");
       setNewCourseServiceMode("single");
+      setNewPricingMode("fixed");
+      setNewMarginPercent("200");
+      setNewProviderRate("");
+      setNewFetchedServiceMeta(null);
     } catch (error: any) {
       toast.error(`Error adding course: ${error.message}`);
     }
@@ -1984,6 +2143,11 @@ export default function Admin() {
   const [editPackagePrice, setEditPackagePrice] = useState("");
   const [editPackageQuantity, setEditPackageQuantity] = useState("");
   const [editServiceMode, setEditServiceMode] = useState<"single" | "package" | "combo">("single");
+  const [editPricingMode, setEditPricingMode] = useState<"fixed" | "margin">("fixed");
+  const [editMarginPercent, setEditMarginPercent] = useState("200");
+  const [editProviderRate, setEditProviderRate] = useState("");
+  const [fetchingEditProviderRate, setFetchingEditProviderRate] = useState(false);
+  const [editFetchedServiceMeta, setEditFetchedServiceMeta] = useState<{ name?: string; min?: number; max?: number; rate?: number } | null>(null);
   const [editComboItems, setEditComboItems] = useState<Array<{ name: string; providerId: string; providerServiceId: string; quantity: string }>>([]);
   const [editIconUrl, setEditIconUrl] = useState<string | null>(null);
   const [uploadingEditIcon, setUploadingEditIcon] = useState(false);
@@ -2022,6 +2186,10 @@ export default function Admin() {
     setEditIsPackage(isPkg);
     setEditPackagePrice(course.packagePrice ? String(course.packagePrice) : (course.package_price ? String(course.package_price) : ""));
     setEditPackageQuantity(course.packageQuantity ? String(course.packageQuantity) : (course.package_quantity ? String(course.package_quantity) : ""));
+    setEditPricingMode(!isCombo && course.pricingMode === "margin" ? "margin" : "fixed");
+    setEditMarginPercent(course.marginPercent ? String(course.marginPercent) : "200");
+    setEditProviderRate(course.providerRate ? String(course.providerRate) : "");
+    setEditFetchedServiceMeta(null);
     
     if (course.comboItems || course.combo_items) {
       const items = course.comboItems || course.combo_items;
@@ -2041,12 +2209,22 @@ export default function Admin() {
     try {
       const isCombo = editServiceMode === "combo";
       const isPkg = editServiceMode === "package" || isCombo;
-      const pkgPrice = Number(editPackagePrice);
+      const isMargin = !isCombo && editPricingMode === "margin";
+      const marginCalc = isMargin
+        ? calculateMarginPrice(editProviderRate, editMarginPercent, isPkg ? editPackageQuantity : null)
+        : null;
+
+      if (isMargin && !marginCalc) {
+        toast.error("Please enter a valid Provider Rate and % Margin (or click Fetch Rate).");
+        return;
+      }
+
+      const pkgPrice = isMargin && isPkg && marginCalc ? marginCalc.rounded : Number(editPackagePrice);
       const pkgQty = isCombo ? 1 : Number(editPackageQuantity);
 
-      const computedPricePerThousand = isPkg 
-        ? Number(((pkgPrice / pkgQty) * 1000).toFixed(4)) 
-        : Number(editPrice);
+      const computedPricePerThousand = isPkg
+        ? Number(((pkgPrice / pkgQty) * 1000).toFixed(4))
+        : (isMargin && marginCalc ? marginCalc.rounded : Number(editPrice));
 
       const formattedComboItems = isCombo ? editComboItems.map(i => ({
         name: i.name || "Combo Component",
@@ -2060,6 +2238,9 @@ export default function Admin() {
         title: editTitle,
         price: computedPricePerThousand,
         pricePerThousand: computedPricePerThousand,
+        pricingMode: isMargin ? "margin" : "fixed",
+        marginPercent: isMargin ? Number(editMarginPercent) : null,
+        providerRate: isMargin ? Number(editProviderRate) : null,
         minLimit: isPkg ? pkgQty : Number(editMinLimit),
         providerId: isCombo ? (formattedComboItems[0]?.providerId || editProviderId || "global") : editProviderId,
         providerServiceId: isCombo ? (formattedComboItems[0]?.providerServiceId || "combo") : editServiceId,
@@ -2253,6 +2434,15 @@ export default function Admin() {
                   <RefreshCw className={cn("w-3 h-3", isRefreshing && "animate-spin")} />
                   Search
                 </Button>
+                <Button
+                  className="w-full sm:w-auto h-9 px-3 rounded-xl text-xs flex items-center gap-1 bg-emerald-600 text-white hover:bg-emerald-700 border-none shadow-sm whitespace-nowrap"
+                  onClick={handleSyncMarginPrices}
+                  disabled={syncingMarginPrices}
+                  title="Auto-update only % Profit Margin services from live provider rates (Fixed Price services untouched)"
+                >
+                  <RefreshCw className={cn("w-3 h-3", syncingMarginPrices && "animate-spin")} />
+                  {syncingMarginPrices ? "Syncing..." : "Sync Margins"}
+                </Button>
               </div>
             </div>
             <div className="space-y-3">
@@ -2278,8 +2468,13 @@ export default function Admin() {
                                 Package
                               </Badge>
                             )}
+                            {course.pricingMode === "margin" && course.marginPercent && (
+                              <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-none text-[9px] h-4 px-1.5 font-bold">
+                                {course.marginPercent}% Margin
+                              </Badge>
+                            )}
                           </h3>
-                          <div className="flex items-center gap-3 mt-0.5">
+                          <div className="flex items-center gap-3 mt-0.5 flex-wrap">
                             <span className="text-xs text-gray-500 font-medium">{course.category || 'Other'}</span>
                             <span className="text-xs text-gray-500 font-medium">•</span>
                             {(course.isPackage || course.is_package) ? (
@@ -2643,16 +2838,134 @@ export default function Admin() {
                   </div>
                 ) : newCourseServiceMode === "package" ? (
                   <>
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Package Special Price (INR)</label>
-                      <Input 
-                        placeholder="e.g. 45" 
-                        className="bg-white/10 border-white/20 text-white"
-                        type="number"
-                        value={newCoursePackagePrice}
-                        onChange={(e) => setNewCoursePackagePrice(e.target.value)}
-                      />
+                    <div className="md:col-span-2 space-y-2">
+                      <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Pricing Mode</label>
+                      <div className="grid grid-cols-2 gap-2 p-1 bg-white/5 rounded-xl border border-white/10">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (newPricingMode === "margin") {
+                              const calc = calculateMarginPrice(newProviderRate, newMarginPercent, newCoursePackageQuantity);
+                              if (calc) setNewCoursePackagePrice(String(calc.rounded));
+                            }
+                            setNewPricingMode("fixed");
+                          }}
+                          className={`py-2 text-xs font-semibold rounded-lg transition-all ${newPricingMode === "fixed" ? "bg-primary text-white shadow" : "text-gray-400 hover:text-white"}`}
+                        >
+                          Fixed Price
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setNewPricingMode("margin")}
+                          className={`py-2 text-xs font-semibold rounded-lg transition-all ${newPricingMode === "margin" ? "bg-emerald-600 text-white shadow" : "text-gray-400 hover:text-white"}`}
+                        >
+                          % Profit Margin
+                        </button>
+                      </div>
                     </div>
+
+                    {newPricingMode === "margin" ? (
+                      <div className="md:col-span-2 space-y-3 p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-500/30">
+                        <div className="grid gap-3 md:grid-cols-2">
+                          <div className="space-y-1.5">
+                            <label className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Provider Rate / 1000 (INR)</label>
+                            <div className="flex gap-2">
+                              <Input
+                                placeholder="e.g. 30"
+                                className="bg-white/10 border-white/20 text-white flex-1"
+                                type="number"
+                                step="any"
+                                value={newProviderRate}
+                                onChange={(e) => {
+                                  const v = e.target.value;
+                                  setNewProviderRate(v);
+                                  const calc = calculateMarginPrice(v, newMarginPercent, newCoursePackageQuantity);
+                                  if (calc) setNewCoursePackagePrice(String(calc.rounded));
+                                }}
+                              />
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={fetchingNewProviderRate}
+                                onClick={() => fetchLiveProviderServiceRate(newCourseProviderId, newCourseProviderServiceId, "new")}
+                                className="bg-emerald-600/20 border-emerald-400/40 text-emerald-200 hover:bg-emerald-600/40 hover:text-white shrink-0 h-10 px-3 text-xs font-bold"
+                              >
+                                <RefreshCw className={cn("w-3.5 h-3.5 mr-1", fetchingNewProviderRate && "animate-spin")} />
+                                {fetchingNewProviderRate ? "..." : "Fetch"}
+                              </Button>
+                            </div>
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Margin % (200 = Double / 2x)</label>
+                            <Input
+                              placeholder="e.g. 200"
+                              className="bg-white/10 border-white/20 text-white"
+                              type="number"
+                              value={newMarginPercent}
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                setNewMarginPercent(v);
+                                const calc = calculateMarginPrice(newProviderRate, v, newCoursePackageQuantity);
+                                if (calc) setNewCoursePackagePrice(String(calc.rounded));
+                              }}
+                            />
+                            <div className="flex flex-wrap gap-1.5 pt-0.5">
+                              {MARGIN_PRESETS.map((p) => (
+                                <button
+                                  key={p}
+                                  type="button"
+                                  onClick={() => {
+                                    setNewMarginPercent(p);
+                                    const calc = calculateMarginPrice(newProviderRate, p, newCoursePackageQuantity);
+                                    if (calc) setNewCoursePackagePrice(String(calc.rounded));
+                                  }}
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-all ${newMarginPercent === p ? "bg-emerald-500 text-white border-emerald-400" : "bg-white/5 text-gray-300 border-white/15 hover:bg-white/15"}`}
+                                >
+                                  {p}%
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                        {newFetchedServiceMeta && (
+                          <p className="text-[11px] text-emerald-200/80">
+                            {newFetchedServiceMeta.name ? `${newFetchedServiceMeta.name} • ` : ""}
+                            Provider Rate: ₹{newFetchedServiceMeta.rate}/1k
+                            {newFetchedServiceMeta.min ? ` • Min: ${newFetchedServiceMeta.min}` : ""}
+                            {newFetchedServiceMeta.max ? ` • Max: ${newFetchedServiceMeta.max}` : ""}
+                          </p>
+                        )}
+                        {(() => {
+                          const calc = calculateMarginPrice(newProviderRate, newMarginPercent, newCoursePackageQuantity);
+                          return calc ? (
+                            <div className="flex items-center justify-between gap-2 bg-gray-950/60 border border-emerald-500/30 rounded-lg px-3 py-2">
+                              <span className="text-xs text-gray-300">
+                                Cost ₹{((Number(newProviderRate) * Number(newCoursePackageQuantity || 0)) / 1000).toFixed(2)} × {newMarginPercent}% = ₹{calc.raw.toFixed(2)}
+                              </span>
+                              <span className="text-sm font-extrabold text-emerald-400 whitespace-nowrap">
+                                Final: ₹{calc.rounded}
+                              </span>
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-gray-400">
+                              Select Provider & Service ID below, then tap Fetch (or type Provider Rate manually). Final price is always a whole number (e.g. 30, 60).
+                            </p>
+                          );
+                        })()}
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Package Special Price (INR)</label>
+                        <Input 
+                          placeholder="e.g. 45" 
+                          className="bg-white/10 border-white/20 text-white"
+                          type="number"
+                          value={newCoursePackagePrice}
+                          onChange={(e) => setNewCoursePackagePrice(e.target.value)}
+                        />
+                      </div>
+                    )}
                     <div className="space-y-2">
                       <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Package Quantity (Fixed)</label>
                       <Input 
@@ -2660,22 +2973,147 @@ export default function Admin() {
                         className="bg-white/10 border-white/20 text-white"
                         type="number"
                         value={newCoursePackageQuantity}
-                        onChange={(e) => setNewCoursePackageQuantity(e.target.value)}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setNewCoursePackageQuantity(v);
+                          if (newPricingMode === "margin") {
+                            const calc = calculateMarginPrice(newProviderRate, newMarginPercent, v);
+                            if (calc) setNewCoursePackagePrice(String(calc.rounded));
+                          }
+                        }}
                       />
                     </div>
                   </>
                 ) : (
                   <>
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Price per 1000 (INR)</label>
-                      <Input 
-                        placeholder="e.g. 50" 
-                        className="bg-white/10 border-white/20 text-white"
-                        type="number"
-                        value={newCoursePrice}
-                        onChange={(e) => setNewCoursePrice(e.target.value)}
-                      />
+                    <div className="md:col-span-2 space-y-2">
+                      <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Pricing Mode</label>
+                      <div className="grid grid-cols-2 gap-2 p-1 bg-white/5 rounded-xl border border-white/10">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (newPricingMode === "margin") {
+                              const calc = calculateMarginPrice(newProviderRate, newMarginPercent);
+                              if (calc) setNewCoursePrice(String(calc.rounded));
+                            }
+                            setNewPricingMode("fixed");
+                          }}
+                          className={`py-2 text-xs font-semibold rounded-lg transition-all ${newPricingMode === "fixed" ? "bg-primary text-white shadow" : "text-gray-400 hover:text-white"}`}
+                        >
+                          Fixed Price
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setNewPricingMode("margin")}
+                          className={`py-2 text-xs font-semibold rounded-lg transition-all ${newPricingMode === "margin" ? "bg-emerald-600 text-white shadow" : "text-gray-400 hover:text-white"}`}
+                        >
+                          % Profit Margin
+                        </button>
+                      </div>
                     </div>
+
+                    {newPricingMode === "margin" ? (
+                      <div className="md:col-span-2 space-y-3 p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-500/30">
+                        <div className="grid gap-3 md:grid-cols-2">
+                          <div className="space-y-1.5">
+                            <label className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Provider Rate / 1000 (INR)</label>
+                            <div className="flex gap-2">
+                              <Input
+                                placeholder="e.g. 30"
+                                className="bg-white/10 border-white/20 text-white flex-1"
+                                type="number"
+                                step="any"
+                                value={newProviderRate}
+                                onChange={(e) => {
+                                  const v = e.target.value;
+                                  setNewProviderRate(v);
+                                  const calc = calculateMarginPrice(v, newMarginPercent);
+                                  if (calc) setNewCoursePrice(String(calc.rounded));
+                                }}
+                              />
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={fetchingNewProviderRate}
+                                onClick={() => fetchLiveProviderServiceRate(newCourseProviderId, newCourseProviderServiceId, "new")}
+                                className="bg-emerald-600/20 border-emerald-400/40 text-emerald-200 hover:bg-emerald-600/40 hover:text-white shrink-0 h-10 px-3 text-xs font-bold"
+                              >
+                                <RefreshCw className={cn("w-3.5 h-3.5 mr-1", fetchingNewProviderRate && "animate-spin")} />
+                                {fetchingNewProviderRate ? "..." : "Fetch"}
+                              </Button>
+                            </div>
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Margin % (200 = Double / 2x)</label>
+                            <Input
+                              placeholder="e.g. 200"
+                              className="bg-white/10 border-white/20 text-white"
+                              type="number"
+                              value={newMarginPercent}
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                setNewMarginPercent(v);
+                                const calc = calculateMarginPrice(newProviderRate, v);
+                                if (calc) setNewCoursePrice(String(calc.rounded));
+                              }}
+                            />
+                            <div className="flex flex-wrap gap-1.5 pt-0.5">
+                              {MARGIN_PRESETS.map((p) => (
+                                <button
+                                  key={p}
+                                  type="button"
+                                  onClick={() => {
+                                    setNewMarginPercent(p);
+                                    const calc = calculateMarginPrice(newProviderRate, p);
+                                    if (calc) setNewCoursePrice(String(calc.rounded));
+                                  }}
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-all ${newMarginPercent === p ? "bg-emerald-500 text-white border-emerald-400" : "bg-white/5 text-gray-300 border-white/15 hover:bg-white/15"}`}
+                                >
+                                  {p}%
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                        {newFetchedServiceMeta && (
+                          <p className="text-[11px] text-emerald-200/80">
+                            {newFetchedServiceMeta.name ? `${newFetchedServiceMeta.name} • ` : ""}
+                            Provider Rate: ₹{newFetchedServiceMeta.rate}/1k
+                            {newFetchedServiceMeta.min ? ` • Min: ${newFetchedServiceMeta.min}` : ""}
+                            {newFetchedServiceMeta.max ? ` • Max: ${newFetchedServiceMeta.max}` : ""}
+                          </p>
+                        )}
+                        {(() => {
+                          const calc = calculateMarginPrice(newProviderRate, newMarginPercent);
+                          return calc ? (
+                            <div className="flex items-center justify-between gap-2 bg-gray-950/60 border border-emerald-500/30 rounded-lg px-3 py-2">
+                              <span className="text-xs text-gray-300">
+                                ₹{Number(newProviderRate)} × {newMarginPercent}% = ₹{calc.raw.toFixed(2)}
+                              </span>
+                              <span className="text-sm font-extrabold text-emerald-400 whitespace-nowrap">
+                                Final: ₹{calc.rounded}/1k
+                              </span>
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-gray-400">
+                              Select Provider & Service ID below, then tap Fetch (or type Provider Rate manually). Final price is always a whole number (e.g. 30, 60).
+                            </p>
+                          );
+                        })()}
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Price per 1000 (INR)</label>
+                        <Input 
+                          placeholder="e.g. 50" 
+                          className="bg-white/10 border-white/20 text-white"
+                          type="number"
+                          value={newCoursePrice}
+                          onChange={(e) => setNewCoursePrice(e.target.value)}
+                        />
+                      </div>
+                    )}
                     <div className="space-y-2">
                       <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Minimum Limit</label>
                       <Input 
@@ -5821,16 +6259,134 @@ export default function Admin() {
               </div>
             ) : editServiceMode === "package" ? (
               <>
-                <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Package Special Price (INR)</label>
-                  <Input 
-                    className="rounded-xl"
-                    placeholder="e.g. 45"
-                    type="number"
-                    value={editPackagePrice}
-                    onChange={(e) => setEditPackagePrice(e.target.value)}
-                  />
+                <div className="md:col-span-2 space-y-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Pricing Mode</label>
+                  <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl border border-gray-200">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (editPricingMode === "margin") {
+                          const calc = calculateMarginPrice(editProviderRate, editMarginPercent, editPackageQuantity);
+                          if (calc) setEditPackagePrice(String(calc.rounded));
+                        }
+                        setEditPricingMode("fixed");
+                      }}
+                      className={`py-2 text-xs font-semibold rounded-lg transition-all ${editPricingMode === "fixed" ? "bg-primary text-white shadow" : "text-gray-600 hover:text-gray-900"}`}
+                    >
+                      Fixed Price
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditPricingMode("margin")}
+                      className={`py-2 text-xs font-semibold rounded-lg transition-all ${editPricingMode === "margin" ? "bg-emerald-600 text-white shadow" : "text-gray-600 hover:text-gray-900"}`}
+                    >
+                      % Profit Margin
+                    </button>
+                  </div>
                 </div>
+
+                {editPricingMode === "margin" ? (
+                  <div className="md:col-span-2 space-y-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Provider Rate / 1000 (INR)</label>
+                        <div className="flex gap-2">
+                          <Input
+                            className="rounded-xl bg-white flex-1"
+                            placeholder="e.g. 30"
+                            type="number"
+                            step="any"
+                            value={editProviderRate}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              setEditProviderRate(v);
+                              const calc = calculateMarginPrice(v, editMarginPercent, editPackageQuantity);
+                              if (calc) setEditPackagePrice(String(calc.rounded));
+                            }}
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={fetchingEditProviderRate}
+                            onClick={() => fetchLiveProviderServiceRate(editProviderId, editServiceId, "edit")}
+                            className="border-emerald-300 text-emerald-700 hover:bg-emerald-100 shrink-0 h-10 px-3 text-xs font-bold rounded-xl"
+                          >
+                            <RefreshCw className={cn("w-3.5 h-3.5 mr-1", fetchingEditProviderRate && "animate-spin")} />
+                            {fetchingEditProviderRate ? "..." : "Fetch"}
+                          </Button>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Margin % (200 = Double / 2x)</label>
+                        <Input
+                          className="rounded-xl bg-white"
+                          placeholder="e.g. 200"
+                          type="number"
+                          value={editMarginPercent}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setEditMarginPercent(v);
+                            const calc = calculateMarginPrice(editProviderRate, v, editPackageQuantity);
+                            if (calc) setEditPackagePrice(String(calc.rounded));
+                          }}
+                        />
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          {MARGIN_PRESETS.map((p) => (
+                            <button
+                              key={p}
+                              type="button"
+                              onClick={() => {
+                                setEditMarginPercent(p);
+                                const calc = calculateMarginPrice(editProviderRate, p, editPackageQuantity);
+                                if (calc) setEditPackagePrice(String(calc.rounded));
+                              }}
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-all ${editMarginPercent === p ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-100"}`}
+                            >
+                              {p}%
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                    {editFetchedServiceMeta && (
+                      <p className="text-[11px] text-emerald-800">
+                        {editFetchedServiceMeta.name ? `${editFetchedServiceMeta.name} • ` : ""}
+                        Provider Rate: ₹{editFetchedServiceMeta.rate}/1k
+                        {editFetchedServiceMeta.min ? ` • Min: ${editFetchedServiceMeta.min}` : ""}
+                        {editFetchedServiceMeta.max ? ` • Max: ${editFetchedServiceMeta.max}` : ""}
+                      </p>
+                    )}
+                    {(() => {
+                      const calc = calculateMarginPrice(editProviderRate, editMarginPercent, editPackageQuantity);
+                      return calc ? (
+                        <div className="flex items-center justify-between gap-2 bg-white border border-emerald-200 rounded-lg px-3 py-2">
+                          <span className="text-xs text-gray-600">
+                            Cost ₹{((Number(editProviderRate) * Number(editPackageQuantity || 0)) / 1000).toFixed(2)} × {editMarginPercent}% = ₹{calc.raw.toFixed(2)}
+                          </span>
+                          <span className="text-sm font-extrabold text-emerald-700 whitespace-nowrap">
+                            Final: ₹{calc.rounded}
+                          </span>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-emerald-700/80">
+                          Click Fetch to pull live rate from provider (or type Provider Rate manually). Final price is always rounded to a whole number.
+                        </p>
+                      );
+                    })()}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Package Special Price (INR)</label>
+                    <Input 
+                      className="rounded-xl"
+                      placeholder="e.g. 45"
+                      type="number"
+                      value={editPackagePrice}
+                      onChange={(e) => setEditPackagePrice(e.target.value)}
+                    />
+                  </div>
+                )}
                 <div className="space-y-2">
                   <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Package Quantity (Fixed)</label>
                   <Input 
@@ -5838,21 +6394,146 @@ export default function Admin() {
                     placeholder="e.g. 100000"
                     type="number"
                     value={editPackageQuantity}
-                    onChange={(e) => setEditPackageQuantity(e.target.value)}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setEditPackageQuantity(v);
+                      if (editPricingMode === "margin") {
+                        const calc = calculateMarginPrice(editProviderRate, editMarginPercent, v);
+                        if (calc) setEditPackagePrice(String(calc.rounded));
+                      }
+                    }}
                   />
                 </div>
               </>
             ) : (
               <>
-                <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Price per 1000 (INR)</label>
-                  <Input 
-                    className="rounded-xl"
-                    type="number"
-                    value={editPrice}
-                    onChange={(e) => setEditPrice(e.target.value)}
-                  />
+                <div className="md:col-span-2 space-y-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Pricing Mode</label>
+                  <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl border border-gray-200">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (editPricingMode === "margin") {
+                          const calc = calculateMarginPrice(editProviderRate, editMarginPercent);
+                          if (calc) setEditPrice(String(calc.rounded));
+                        }
+                        setEditPricingMode("fixed");
+                      }}
+                      className={`py-2 text-xs font-semibold rounded-lg transition-all ${editPricingMode === "fixed" ? "bg-primary text-white shadow" : "text-gray-600 hover:text-gray-900"}`}
+                    >
+                      Fixed Price
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditPricingMode("margin")}
+                      className={`py-2 text-xs font-semibold rounded-lg transition-all ${editPricingMode === "margin" ? "bg-emerald-600 text-white shadow" : "text-gray-600 hover:text-gray-900"}`}
+                    >
+                      % Profit Margin
+                    </button>
+                  </div>
                 </div>
+
+                {editPricingMode === "margin" ? (
+                  <div className="md:col-span-2 space-y-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Provider Rate / 1000 (INR)</label>
+                        <div className="flex gap-2">
+                          <Input
+                            className="rounded-xl bg-white flex-1"
+                            placeholder="e.g. 30"
+                            type="number"
+                            step="any"
+                            value={editProviderRate}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              setEditProviderRate(v);
+                              const calc = calculateMarginPrice(v, editMarginPercent);
+                              if (calc) setEditPrice(String(calc.rounded));
+                            }}
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={fetchingEditProviderRate}
+                            onClick={() => fetchLiveProviderServiceRate(editProviderId, editServiceId, "edit")}
+                            className="border-emerald-300 text-emerald-700 hover:bg-emerald-100 shrink-0 h-10 px-3 text-xs font-bold rounded-xl"
+                          >
+                            <RefreshCw className={cn("w-3.5 h-3.5 mr-1", fetchingEditProviderRate && "animate-spin")} />
+                            {fetchingEditProviderRate ? "..." : "Fetch"}
+                          </Button>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Margin % (200 = Double / 2x)</label>
+                        <Input
+                          className="rounded-xl bg-white"
+                          placeholder="e.g. 200"
+                          type="number"
+                          value={editMarginPercent}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setEditMarginPercent(v);
+                            const calc = calculateMarginPrice(editProviderRate, v);
+                            if (calc) setEditPrice(String(calc.rounded));
+                          }}
+                        />
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          {MARGIN_PRESETS.map((p) => (
+                            <button
+                              key={p}
+                              type="button"
+                              onClick={() => {
+                                setEditMarginPercent(p);
+                                const calc = calculateMarginPrice(editProviderRate, p);
+                                if (calc) setEditPrice(String(calc.rounded));
+                              }}
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-all ${editMarginPercent === p ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-100"}`}
+                            >
+                              {p}%
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                    {editFetchedServiceMeta && (
+                      <p className="text-[11px] text-emerald-800">
+                        {editFetchedServiceMeta.name ? `${editFetchedServiceMeta.name} • ` : ""}
+                        Provider Rate: ₹{editFetchedServiceMeta.rate}/1k
+                        {editFetchedServiceMeta.min ? ` • Min: ${editFetchedServiceMeta.min}` : ""}
+                        {editFetchedServiceMeta.max ? ` • Max: ${editFetchedServiceMeta.max}` : ""}
+                      </p>
+                    )}
+                    {(() => {
+                      const calc = calculateMarginPrice(editProviderRate, editMarginPercent);
+                      return calc ? (
+                        <div className="flex items-center justify-between gap-2 bg-white border border-emerald-200 rounded-lg px-3 py-2">
+                          <span className="text-xs text-gray-600">
+                            ₹{Number(editProviderRate)} × {editMarginPercent}% = ₹{calc.raw.toFixed(2)}
+                          </span>
+                          <span className="text-sm font-extrabold text-emerald-700 whitespace-nowrap">
+                            Final: ₹{calc.rounded}/1k
+                          </span>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-emerald-700/80">
+                          Click Fetch to pull live rate from provider (or type Provider Rate manually). Final price is always rounded to a whole number.
+                        </p>
+                      );
+                    })()}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Price per 1000 (INR)</label>
+                    <Input 
+                      className="rounded-xl"
+                      type="number"
+                      value={editPrice}
+                      onChange={(e) => setEditPrice(e.target.value)}
+                    />
+                  </div>
+                )}
                 <div className="space-y-2">
                   <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Minimum Limit</label>
                   <Input 
