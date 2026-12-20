@@ -5,13 +5,14 @@ import {
   resolveLandingPageBySlug,
   generateLandingPageSEOContent,
   TOTAL_SMM_PAGES_COUNT,
+  TOTAL_BASE_PAGES_COUNT,
   TOTAL_LANDING_PAGES_COUNT,
   getLandingPageAt,
   getLandingPageIndexBySlug,
   getTotalCategoryCounts,
   searchAllLandingPages
 } from "@/data/landingPages";
-import { applyDomainSeoVariant } from "@/lib/seoDomainVariant";
+import { applyDomainSeoVariant, isDotComOrigin } from "@/lib/seoDomainVariant";
 import { toast } from "sonner";
 import { auth, googleProvider } from "@/lib/firebase";
 import { signInWithPopup } from "firebase/auth";
@@ -804,8 +805,10 @@ export default function LandingPage() {
               recMap.set(lp.slug, lp);
             };
             landingPages.slice(0, 8).forEach(addRec);
+            const isDotComSite = typeof window !== "undefined" && isDotComOrigin(window.location.origin);
+            const poolSize = isDotComSite ? TOTAL_BASE_PAGES_COUNT : TOTAL_LANDING_PAGES_COUNT;
             [7, 43, 353, 1999, 10015, 12505, 22515, 32515, 45005, 62003, 78007, 92009].forEach((step) => {
-              addRec(getLandingPageAt((curIdx + step) % TOTAL_LANDING_PAGES_COUNT));
+              addRec(getLandingPageAt((curIdx + step) % poolSize));
             });
             searchAllLandingPages("", pageConfig.category, 25).forEach(addRec);
             const recList = Array.from(recMap.values());

@@ -10368,13 +10368,14 @@ export async function startServer() {
   });
 
   app.get("/sitemap-:part.xml", (req, res) => {
+    const origin = resolveRequestSeoOrigin(req);
     const part = parseInt(String(req.params.part || ""), 10);
-    if (!Number.isFinite(part) || part < 1 || part > getSitemapPartCount()) {
+    if (!Number.isFinite(part) || part < 1 || part > getSitemapPartCount(origin)) {
       return res.status(404).send("Sitemap part not found");
     }
     res.header("Content-Type", "application/xml; charset=utf-8");
     res.header("Cache-Control", "public, max-age=3600");
-    return res.send(generateSitemapChunkXml(part, resolveRequestSeoOrigin(req)));
+    return res.send(generateSitemapChunkXml(part, origin));
   });
 
   // Explicit Dynamic Multi-Domain Robots.txt Handler

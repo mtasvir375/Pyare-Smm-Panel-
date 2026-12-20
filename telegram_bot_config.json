@@ -11,5 +11,7 @@
   "mode": "webhook",
   "instantQrEnabled": true,
   "manualQrEnabled": false,
-  "webhookUrl": "https://www.pyaresmmpanel.online/api/telegram-webhook"
+  "webhookUrl": "https://www.pyaresmmpanel.online/api/telegram-webhook",
+  "webhookSecret": "817169bbb573e8c5c7b8b3695f091880f6ab5d73f7c6c467",
+  "lastError": "Unauthorized"
 }
