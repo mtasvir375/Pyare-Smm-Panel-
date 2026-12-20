@@ -9,7 +9,7 @@ import { dbClient } from "@/lib/dbClient";
 import { getFestivalConfig } from "@/lib/festivalConfig";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/context/AuthContext";
-import { useSearchParams, useNavigate } from "react-router-dom";
+import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import axios from "axios";
 import { formatApiUrl } from "@/lib/apiConfig";
 import {
@@ -1192,6 +1192,11 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
           ) : (
             <p className="text-center text-gray-400 italic py-8">Select a service to see details</p>
           )}
+          <div className="pt-1 text-center">
+            <Link to="/services" className="text-xs font-semibold text-primary hover:underline">
+              Explore All Services &amp; Guides →
+            </Link>
+          </div>
         </div>
       )}
 

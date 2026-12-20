@@ -221,19 +221,20 @@ export default function Layout() {
             </p>
             <div className="bg-white p-2.5 rounded-xl inline-block shadow-md">
               <img
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent("https://pyaresmmpanel.online")}`}
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(typeof window !== "undefined" ? window.location.origin : "https://www.pyaresmmpanel.com")}`}
                 alt="Scan to open on smartphone"
                 className="w-32 h-32 rounded-lg mx-auto"
               />
             </div>
             <div className="flex items-center justify-center gap-2 pt-1">
               <code className="text-xs font-mono font-bold text-indigo-400 bg-slate-900/80 px-3 py-1.5 rounded-lg border border-slate-700">
-                pyaresmmpanel.online
+                {typeof window !== "undefined" ? window.location.hostname : "pyaresmmpanel.com"}
               </code>
               <button
                 type="button"
                 onClick={() => {
-                  navigator.clipboard.writeText("https://pyaresmmpanel.online");
+                  const currentUrl = typeof window !== "undefined" ? window.location.origin : "https://www.pyaresmmpanel.com";
+                  navigator.clipboard.writeText(currentUrl);
                   toast.success("Website URL copied! Open in your mobile browser.");
                 }}
                 className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition shadow-xs"

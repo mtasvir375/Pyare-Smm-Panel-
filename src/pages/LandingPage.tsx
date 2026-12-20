@@ -112,8 +112,12 @@ export default function LandingPage() {
   useEffect(() => {
     if (!pageConfig) return;
 
-    const origin = typeof window !== "undefined" ? window.location.origin : "https://www.pyaresmmpanel.online";
-    const canonicalOrigin = origin.includes("pyaresmmpanel.online") ? "https://www.pyaresmmpanel.online" : origin;
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://www.pyaresmmpanel.com";
+    const canonicalOrigin = origin.includes("pyaresmmpanel.com")
+      ? "https://www.pyaresmmpanel.com"
+      : origin.includes("pyaresmmpanel.online")
+        ? "https://www.pyaresmmpanel.online"
+        : origin;
     const pageUrl = `${canonicalOrigin}/p/${pageConfig.slug}`;
 
     // Update Title

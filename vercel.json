@@ -16,6 +16,9 @@
     { "source": "/api/sms-forwarder", "destination": "/api/sms-forwarder" },
     { "source": "/api/seo", "destination": "/api/seo" },
     { "source": "/api/(.*)", "destination": "/api?endpoint=$1" },
+    { "source": "/robots.txt", "destination": "/api/seo?robots=1" },
+    { "source": "/sitemap.xml", "destination": "/api/seo?sitemap=index" },
+    { "source": "/sitemap-:part.xml", "destination": "/api/seo?sitemap=:part" },
     { "source": "/p/:slug", "destination": "/api/seo?slug=:slug" },
     { "source": "/((?!api/|__).*)", "destination": "/index.html" }
   ]

@@ -29,7 +29,16 @@ export function getSeoPageBySlug(slug?: string) {
   return generateLandingPageSEOContent(found);
 }
 
-export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = "https://www.pyaresmmpanel.online"): string {
+export function resolveSeoOrigin(hostHeader?: string, protoHeader?: string): string {
+  const host = String(hostHeader || "").split(",")[0].trim().toLowerCase();
+  const proto = String(protoHeader || "https").split(",")[0].trim().toLowerCase() || "https";
+  if (host.includes("pyaresmmpanel.com")) return "https://www.pyaresmmpanel.com";
+  if (host.includes("pyaresmmpanel.online")) return "https://www.pyaresmmpanel.online";
+  if (host) return `${proto}://${host}`;
+  return "https://www.pyaresmmpanel.com";
+}
+
+export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = "https://www.pyaresmmpanel.com"): string {
   const page = getSeoPageBySlug(slug);
   const cleanOrigin = origin.replace(/\/+$/, "");
   const canonicalUrl = `${cleanOrigin}/p/${page.slug}`;
@@ -46,7 +55,11 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
   html = html.replace(/<meta\s+name="title"\s+content="[^"]*"\s*\/?>/i, `<meta name="title" content="${titleAttr}" />`);
   html = html.replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${descAttr}" />`);
   html = html.replace(/<meta\s+name="keywords"\s+content="[^"]*"\s*\/?>/i, `<meta name="keywords" content="${kwAttr}" />`);
-  html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${urlAttr}" />`);
+  if (/<link\s+rel="canonical"[^>]*>/i.test(html)) {
+    html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${urlAttr}" />`);
+  } else {
+    html = html.replace(/<\/head>/i, `    <link rel="canonical" href="${urlAttr}" />\n  </head>`);
+  }
 
   html = html.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${urlAttr}" />`);
   html = html.replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${titleAttr}" />`);
@@ -117,7 +130,11 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
         "provider": {
           "@type": "Organization",
           "name": "Pyare SMM Panel",
-          "url": `${cleanOrigin}/`
+          "url": `${cleanOrigin}/`,
+          "sameAs": [
+            "https://www.pyaresmmpanel.com/",
+            "https://www.pyaresmmpanel.online/"
+          ]
         },
         "areaServed": {
           "@type": "Country",
@@ -270,9 +287,9 @@ export function getSitemapPartCount(): number {
   return Math.ceil(TOTAL_LANDING_PAGES_COUNT / SITEMAP_CHUNK_SIZE);
 }
 
-export function generateSitemapIndexXml(origin = "https://www.pyaresmmpanel.online"): string {
+export function generateSitemapIndexXml(origin = "https://www.pyaresmmpanel.com"): string {
   const cleanOrigin = origin.replace(/\/+$/, "");
-  const today = "2026-12-14";
+  const today = "2026-12-20";
   const parts = getSitemapPartCount();
   const entries: string[] = [];
   for (let i = 1; i <= parts; i++) {
@@ -281,9 +298,9 @@ export function generateSitemapIndexXml(origin = "https://www.pyaresmmpanel.onli
   return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join("\n")}\n</sitemapindex>\n`;
 }
 
-export function generateSitemapChunkXml(part: number, origin = "https://www.pyaresmmpanel.online"): string {
+export function generateSitemapChunkXml(part: number, origin = "https://www.pyaresmmpanel.com"): string {
   const cleanOrigin = origin.replace(/\/+$/, "");
-  const today = "2026-12-14";
+  const today = "2026-12-20";
   const partsCount = getSitemapPartCount();
   const safePart = Math.max(1, Math.min(partsCount, Math.floor(part || 1)));
   const start = (safePart - 1) * SITEMAP_CHUNK_SIZE;
@@ -297,6 +314,7 @@ export function generateSitemapChunkXml(part: number, origin = "https://www.pyar
   if (safePart === 1) {
     lines.push(
       `<url><loc>${escapeHtmlText(`${cleanOrigin}/`)}</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
+      `<url><loc>${escapeHtmlText(`${cleanOrigin}/services`)}</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.95</priority></url>`,
       `<url><loc>${escapeHtmlText(`${cleanOrigin}/login`)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
       `<url><loc>${escapeHtmlText(`${cleanOrigin}/courses`)}</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>`
     );
@@ -314,6 +332,6 @@ export function generateSitemapChunkXml(part: number, origin = "https://www.pyar
   return lines.join("\n") + "\n";
 }
 
-export function generateDynamicSitemapXml(origin = "https://www.pyaresmmpanel.online"): string {
+export function generateDynamicSitemapXml(origin = "https://www.pyaresmmpanel.com"): string {
   return generateSitemapIndexXml(origin);
 }

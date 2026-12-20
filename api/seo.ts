@@ -1199,6 +1199,79 @@ export interface LandingPageConfig {
 }
 
 const BASE_LANDING_PAGES: LandingPageConfig[] = [
+  // 6 NEW FLAGSHIP BRAND & .COM SEARCH RANKING PAGES
+  {
+    slug: "pyaresmmpanel-com-official",
+    title: "PyareSMMPanel.com | Official Pyare SMM Panel India",
+    metaDesc: "Visit pyaresmmpanel.com — the official Pyare SMM Panel India for wholesale Instagram followers, reel views, YouTube subscribers, and Telegram members with UPI.",
+    keywords: ["pyaresmmpanel.com", "pyare smm panel", "pyare smm panel official", "pyaresmmpanel", "smm panel india"],
+    h1: "PyareSMMPanel.com — Official Pyare SMM Panel Website",
+    mainKeyword: "PyareSMMPanel.com",
+    secondaryKeyword: "Pyare SMM Panel official",
+    focusTopic: "official pyaresmmpanel.com portal with 24/7 instant UPI deposits and automated delivery",
+    category: "Instagram",
+    introText: "Welcome to pyaresmmpanel.com, the official website of Pyare SMM Panel India. Place instant orders for Instagram followers, Reels views, YouTube watch time, Facebook page growth, and Telegram members with fast Paytm, PhonePe, and GPay UPI QR auto-deposits."
+  },
+  {
+    slug: "pyare-smm-panel-official",
+    title: "Pyare SMM Panel Official | Cheapest Indian SMM Website",
+    metaDesc: "Pyare SMM Panel Official portal on pyaresmmpanel.com. Get non-drop Instagram followers, YouTube monetization services, and instant UPI auto wallet top-up.",
+    keywords: ["pyare smm panel official", "pyare smm", "pyare smm login", "pyaresmmpanel com", "best smm panel india"],
+    h1: "Pyare SMM Panel Official — #1 Wholesale Panel for India",
+    mainKeyword: "Pyare SMM Panel Official",
+    secondaryKeyword: "Pyare SMM login & services",
+    focusTopic: "verified direct SMM reseller panel serving creators, influencers, and agencies across India",
+    category: "Instagram",
+    introText: "Pyare SMM Panel Official gives creators and resellers direct wholesale rates starting from ₹1 per 1,000. Enjoy password-free ordering, live status tracking, 1-click refill protection, and automatic refunds on canceled orders."
+  },
+  {
+    slug: "smm-panel-com-india",
+    title: "SMM Panel India .com | Cheapest Wholesale SMM Services",
+    metaDesc: "Looking for the best Indian SMM panel on .com? PyareSMMPanel.com offers fast Instagram followers, reel views, YouTube views, and WhatsApp channel growth.",
+    keywords: ["smm panel india com", "best smm panel com", "indian smm panel website", "cheapest smm panel india", "pyaresmmpanel.com"],
+    h1: "Best Indian SMM Panel (.com) — Fast & Automated Growth",
+    mainKeyword: "Indian SMM Panel .com",
+    secondaryKeyword: "wholesale SMM services India",
+    focusTopic: "fast, affordable Indian social media growth with instant automated UPI wallet balance",
+    category: "Resellers",
+    introText: "PyareSMMPanel.com delivers high-retention social media marketing services across India with real-time API automation, instant start times, and zero hidden charges."
+  },
+  {
+    slug: "smm-panel-upi-qr-india",
+    title: "SMM Panel with UPI QR | Instant PhonePe, Paytm & GPay",
+    metaDesc: "Add funds in seconds with instant UPI QR verification. Order Instagram followers, likes, YouTube subscribers & Telegram members on PyareSMMPanel.com.",
+    keywords: ["smm panel upi qr", "paytm smm panel india", "phonepe smm panel", "fampay smm panel", "auto add funds smm panel"],
+    h1: "SMM Panel with Instant 24/7 UPI QR Auto-Deposit",
+    mainKeyword: "SMM Panel UPI QR",
+    secondaryKeyword: "PhonePe, Paytm & FamPay SMM panel",
+    focusTopic: "automatic zero-wait UPI wallet credits supporting Paytm, PhonePe, Google Pay, and FamPay",
+    category: "Instagram",
+    introText: "No manual ticket waiting required. Pyare SMM Panel supports instant 24/7 UPI QR deposits so your wallet updates automatically and your social media orders start in seconds."
+  },
+  {
+    slug: "instagram-growth-panel-india",
+    title: "Instagram Growth Panel India | Followers, Likes & Reels",
+    metaDesc: "Boost Instagram followers, real Indian likes, story views & viral Reels views safely without password. Starting at ₹1/1k on PyareSMMPanel.com.",
+    keywords: ["instagram growth panel india", "buy reels views india", "indian instagram followers cheap", "non drop instagram panel"],
+    h1: "Instagram Growth Panel India — Safe & Password-Free",
+    mainKeyword: "Instagram Growth Panel India",
+    secondaryKeyword: "non-drop followers & Reels views",
+    focusTopic: "safe Instagram credibility growth using only public profile and post links",
+    category: "Instagram",
+    introText: "Scale your Instagram profile, Reels reach, and creator brand credibility with wholesale packages on PyareSMMPanel.com. Zero password needed — just paste your public link and start."
+  },
+  {
+    slug: "youtube-monetization-smm-panel",
+    title: "YouTube Monetization SMM Panel | Subs & Watch Time",
+    metaDesc: "Reach 1,000 subscribers and 4,000 watch hours faster with high-retention YouTube SMM services on PyareSMMPanel.com. Safe delivery & 24/7 UPI support.",
+    keywords: ["youtube monetization smm panel", "4000 hours watch time panel", "buy youtube subscribers india", "youtube shorts views panel"],
+    h1: "YouTube Monetization & Watch Time SMM Panel India",
+    mainKeyword: "YouTube Monetization Panel",
+    secondaryKeyword: "YouTube subscribers & 4000 hours watch time",
+    focusTopic: "high-retention YouTube views, Shorts boost, and non-drop subscriber packages for Indian creators",
+    category: "YouTube",
+    introText: "Accelerate your YouTube channel milestones safely with high-retention video views, Shorts boosts, and non-drop subscriber packages backed by transparent live tracking on PyareSMMPanel.com."
+  },
   // 10 FLAGSHIP HIGH-VOLUME GOOGLE SEARCH KEYWORD PAGES
   {
     slug: "smm-panel-india",
@@ -4035,9 +4108,9 @@ export function getSitemapPartCount(): number {
   return Math.ceil(TOTAL_LANDING_PAGES_COUNT / SITEMAP_CHUNK_SIZE);
 }
 
-export function generateSitemapIndexXml(origin = "https://www.pyaresmmpanel.online"): string {
+export function generateSitemapIndexXml(origin = "https://www.pyaresmmpanel.com"): string {
   const cleanOrigin = origin.replace(/\/+$/, "");
-  const today = "2026-12-14";
+  const today = "2026-12-20";
   const parts = getSitemapPartCount();
   const entries: string[] = [];
   for (let i = 1; i <= parts; i++) {
@@ -4046,9 +4119,9 @@ export function generateSitemapIndexXml(origin = "https://www.pyaresmmpanel.onli
   return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join("\n")}\n</sitemapindex>\n`;
 }
 
-export function generateSitemapChunkXml(part: number, origin = "https://www.pyaresmmpanel.online"): string {
+export function generateSitemapChunkXml(part: number, origin = "https://www.pyaresmmpanel.com"): string {
   const cleanOrigin = origin.replace(/\/+$/, "");
-  const today = "2026-12-14";
+  const today = "2026-12-20";
   const partsCount = getSitemapPartCount();
   const safePart = Math.max(1, Math.min(partsCount, Math.floor(part || 1)));
   const start = (safePart - 1) * SITEMAP_CHUNK_SIZE;
@@ -4062,6 +4135,7 @@ export function generateSitemapChunkXml(part: number, origin = "https://www.pyar
   if (safePart === 1) {
     lines.push(
       `<url><loc>${escapeHtmlText(`${cleanOrigin}/`)}</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
+      `<url><loc>${escapeHtmlText(`${cleanOrigin}/services`)}</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.95</priority></url>`,
       `<url><loc>${escapeHtmlText(`${cleanOrigin}/login`)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
       `<url><loc>${escapeHtmlText(`${cleanOrigin}/courses`)}</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>`
     );
@@ -4079,17 +4153,26 @@ export function generateSitemapChunkXml(part: number, origin = "https://www.pyar
   return lines.join("\n") + "\n";
 }
 
-export function generateDynamicSitemapXml(origin = "https://www.pyaresmmpanel.online"): string {
+export function generateDynamicSitemapXml(origin = "https://www.pyaresmmpanel.com"): string {
   return generateSitemapIndexXml(origin);
 }
-
-
 
 export default async function handler(req: any, res: any) {
   try {
     const proto = String(req.headers?.["x-forwarded-proto"] || "https").split(",")[0].trim() || "https";
-    const host = String(req.headers?.["x-forwarded-host"] || req.headers?.host || "www.pyaresmmpanel.online").split(",")[0].trim();
-    const requestOrigin = host.includes("pyaresmmpanel.online") ? "https://www.pyaresmmpanel.online" : `${proto}://${host}`;
+    const host = String(req.headers?.["x-forwarded-host"] || req.headers?.host || "www.pyaresmmpanel.com").split(",")[0].trim().toLowerCase();
+    const requestOrigin = host.includes("pyaresmmpanel.com")
+      ? "https://www.pyaresmmpanel.com"
+      : host.includes("pyaresmmpanel.online")
+        ? "https://www.pyaresmmpanel.online"
+        : `${proto}://${host}`;
+
+    const robotsParam = req.query?.robots;
+    if (robotsParam) {
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
+      return res.status(200).send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api\n\nSitemap: ${requestOrigin}/sitemap.xml\n`);
+    }
 
     const sitemapParam = req.query?.sitemap;
     if (sitemapParam) {
@@ -4153,7 +4236,7 @@ export default async function handler(req: any, res: any) {
     }
 
     if (!baseHtml) {
-      baseHtml = `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="robots" content="index, follow" /><title>Pyare SMM Panel</title><meta name="title" content="Pyare SMM Panel" /><meta name="description" content="" /><meta name="keywords" content="" /><link rel="canonical" href="https://www.pyaresmmpanel.online/" /><meta property="og:type" content="website" /><meta property="og:url" content="https://www.pyaresmmpanel.online/" /><meta property="og:title" content="Pyare SMM Panel" /><meta property="og:description" content="" /><meta property="og:image" content="https://www.pyaresmmpanel.online/favicon.png" /><meta name="twitter:url" content="https://www.pyaresmmpanel.online/" /><meta name="twitter:title" content="Pyare SMM Panel" /><meta name="twitter:description" content="" /><meta name="twitter:image" content="https://www.pyaresmmpanel.online/favicon.png" /></head><body><div id="root"></div></body></html>`;
+      baseHtml = `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="robots" content="index, follow" /><title>Pyare SMM Panel</title><meta name="title" content="Pyare SMM Panel" /><meta name="description" content="" /><meta name="keywords" content="" /><link rel="canonical" href="${requestOrigin}/" /><meta property="og:type" content="website" /><meta property="og:url" content="${requestOrigin}/" /><meta property="og:title" content="Pyare SMM Panel" /><meta property="og:description" content="" /><meta property="og:image" content="${requestOrigin}/favicon.png" /><meta name="twitter:url" content="${requestOrigin}/" /><meta name="twitter:title" content="Pyare SMM Panel" /><meta name="twitter:description" content="" /><meta name="twitter:image" content="${requestOrigin}/favicon.png" /></head><body><div id="root"></div></body></html>`;
     }
 
     const renderedHtml = renderLandingPageHtml(baseHtml, slug, requestOrigin);

@@ -10352,20 +10352,19 @@ export async function startServer() {
     }
   });
 
-  // Explicit Sitemap Index & Split Chunk Handlers for Google Search Console and SEO Crawlers
+  const resolveRequestSeoOrigin = (req: any) => {
+    const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().toLowerCase();
+    const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "https").split(",")[0].trim().toLowerCase() || "https";
+    if (host.includes("pyaresmmpanel.com")) return "https://www.pyaresmmpanel.com";
+    if (host.includes("pyaresmmpanel.online")) return "https://www.pyaresmmpanel.online";
+    return host ? `${proto}://${host}` : "https://www.pyaresmmpanel.com";
+  };
+
+  // Explicit Dynamic Multi-Domain Sitemap Index & Split Chunk Handlers
   app.get("/sitemap.xml", (req, res) => {
-    const pathsToTry = [
-      path.join(process.cwd(), "dist", "sitemap.xml"),
-      path.join(process.cwd(), "public", "sitemap.xml"),
-    ];
-    for (const p of pathsToTry) {
-      if (fs.existsSync(p)) {
-        res.header("Content-Type", "application/xml; charset=utf-8");
-        return res.sendFile(p);
-      }
-    }
     res.header("Content-Type", "application/xml; charset=utf-8");
-    return res.send(generateSitemapIndexXml("https://www.pyaresmmpanel.online"));
+    res.header("Cache-Control", "public, max-age=3600");
+    return res.send(generateSitemapIndexXml(resolveRequestSeoOrigin(req)));
   });
 
   app.get("/sitemap-:part.xml", (req, res) => {
@@ -10373,34 +10372,17 @@ export async function startServer() {
     if (!Number.isFinite(part) || part < 1 || part > getSitemapPartCount()) {
       return res.status(404).send("Sitemap part not found");
     }
-    const filename = `sitemap-${part}.xml`;
-    const pathsToTry = [
-      path.join(process.cwd(), "dist", filename),
-      path.join(process.cwd(), "public", filename),
-    ];
-    for (const p of pathsToTry) {
-      if (fs.existsSync(p)) {
-        res.header("Content-Type", "application/xml; charset=utf-8");
-        return res.sendFile(p);
-      }
-    }
     res.header("Content-Type", "application/xml; charset=utf-8");
-    return res.send(generateSitemapChunkXml(part, "https://www.pyaresmmpanel.online"));
+    res.header("Cache-Control", "public, max-age=3600");
+    return res.send(generateSitemapChunkXml(part, resolveRequestSeoOrigin(req)));
   });
 
-  // Explicit Robots.txt Handler
+  // Explicit Dynamic Multi-Domain Robots.txt Handler
   app.get("/robots.txt", (req, res) => {
-    const pathsToTry = [
-      path.join(process.cwd(), "dist", "robots.txt"),
-      path.join(process.cwd(), "public", "robots.txt"),
-    ];
-    for (const p of pathsToTry) {
-      if (fs.existsSync(p)) {
-        res.header("Content-Type", "text/plain; charset=utf-8");
-        return res.sendFile(p);
-      }
-    }
-    res.status(404).send("Robots.txt not found");
+    const origin = resolveRequestSeoOrigin(req);
+    res.header("Content-Type", "text/plain; charset=utf-8");
+    res.header("Cache-Control", "public, max-age=3600");
+    return res.send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api\n\nSitemap: ${origin}/sitemap.xml\n`);
   });
 
   // Vite middleware for development vs static serve for production
@@ -10415,10 +10397,7 @@ export async function startServer() {
         const indexPath = path.join(process.cwd(), "index.html");
         const rawHtml = fs.readFileSync(indexPath, "utf-8");
         const transformed = await vite.transformIndexHtml(req.originalUrl, rawHtml);
-        const host = String(req.headers["x-forwarded-host"] || req.headers.host || "www.pyaresmmpanel.online");
-        const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "https");
-        const origin = host.includes("pyaresmmpanel.online") ? "https://www.pyaresmmpanel.online" : `${proto}://${host}`;
-        const seoHtml = renderLandingPageHtml(transformed, req.params.slug, origin);
+        const seoHtml = renderLandingPageHtml(transformed, req.params.slug, resolveRequestSeoOrigin(req));
         res.status(200).set({ "Content-Type": "text/html; charset=utf-8" }).end(seoHtml);
       } catch (e) {
         next(e);
@@ -10433,10 +10412,7 @@ export async function startServer() {
     app.get("/p/:slug", (req, res) => {
       try {
         const rawHtml = fs.readFileSync(distIndexPath, "utf-8");
-        const host = String(req.headers["x-forwarded-host"] || req.headers.host || "www.pyaresmmpanel.online");
-        const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "https");
-        const origin = host.includes("pyaresmmpanel.online") ? "https://www.pyaresmmpanel.online" : `${proto}://${host}`;
-        const seoHtml = renderLandingPageHtml(rawHtml, req.params.slug, origin);
+        const seoHtml = renderLandingPageHtml(rawHtml, req.params.slug, resolveRequestSeoOrigin(req));
         res.status(200).set({ "Content-Type": "text/html; charset=utf-8" }).end(seoHtml);
       } catch (e) {
         res.sendFile(distIndexPath);

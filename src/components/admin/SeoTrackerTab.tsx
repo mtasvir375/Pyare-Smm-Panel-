@@ -31,12 +31,13 @@ interface SeoTrackerTabProps {
 export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
-  const [copiedSitemap, setCopiedSitemap] = useState(false);
+  const [copiedSitemapDomain, setCopiedSitemapDomain] = useState<string | null>(null);
   const [seoSignups, setSeoSignups] = useState<any[]>([]);
   const [loadingSignups, setLoadingSignups] = useState(false);
   const [hasLoadedSignups, setHasLoadedSignups] = useState(false);
 
-  const sitemapUrl = "https://www.pyaresmmpanel.online/sitemap.xml";
+  const sitemapComUrl = "https://www.pyaresmmpanel.com/sitemap.xml";
+  const sitemapOnlineUrl = "https://www.pyaresmmpanel.online/sitemap.xml";
   const searchConsoleUrl = "https://search.google.com/search-console";
 
   const categoryCounts = useMemo(() => {
@@ -47,12 +48,12 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
     return searchAllLandingPages(searchTerm, categoryFilter, 40);
   }, [searchTerm, categoryFilter]);
 
-  const handleCopySitemap = async () => {
+  const handleCopySitemap = async (url: string, key: string) => {
     try {
-      await navigator.clipboard.writeText(sitemapUrl);
-      setCopiedSitemap(true);
-      toast.success("Sitemap URL copied!");
-      setTimeout(() => setCopiedSitemap(false), 2000);
+      await navigator.clipboard.writeText(url);
+      setCopiedSitemapDomain(key);
+      toast.success(`Sitemap URL copied (${key})!`);
+      setTimeout(() => setCopiedSitemapDomain(null), 2000);
     } catch {
       toast.error("Copy failed");
     }
@@ -145,21 +146,33 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-white p-3 rounded-xl border border-emerald-100">
-            <div className="flex-1 text-xs font-mono text-gray-700 truncate">{sitemapUrl}</div>
-            <div className="flex gap-2">
-              <Button type="button" size="sm" variant="outline" onClick={handleCopySitemap} className="rounded-lg gap-1.5 text-xs">
-                {copiedSitemap ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                {copiedSitemap ? "Copied" : "Copy Sitemap"}
-              </Button>
-              <a href={sitemapUrl} target="_blank" rel="noreferrer">
-                <Button type="button" size="sm" variant="outline" className="rounded-lg gap-1.5 text-xs">
-                  <ExternalLink className="w-3.5 h-3.5" /> Open XML
-                </Button>
-              </a>
+          <div className="space-y-2">
+            {[
+              { key: ".com", label: "NEW (.com)", url: sitemapComUrl },
+              { key: ".online", label: "OLD (.online)", url: sitemapOnlineUrl }
+            ].map((item) => (
+              <div key={item.key} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-white p-3 rounded-xl border border-emerald-100">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <Badge variant="outline" className="text-[10px] shrink-0 font-bold border-emerald-300 text-emerald-800">{item.label}</Badge>
+                  <div className="flex-1 text-xs font-mono text-gray-700 truncate">{item.url}</div>
+                </div>
+                <div className="flex gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={() => handleCopySitemap(item.url, item.key)} className="rounded-lg gap-1.5 text-xs">
+                    {copiedSitemapDomain === item.key ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedSitemapDomain === item.key ? "Copied" : "Copy"}
+                  </Button>
+                  <a href={item.url} target="_blank" rel="noreferrer">
+                    <Button type="button" size="sm" variant="outline" className="rounded-lg gap-1.5 text-xs">
+                      <ExternalLink className="w-3.5 h-3.5" /> Open XML
+                    </Button>
+                  </a>
+                </div>
+              </div>
+            ))}
+            <div className="flex justify-end">
               <a href={searchConsoleUrl} target="_blank" rel="noreferrer">
                 <Button type="button" size="sm" className="rounded-lg gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
-                  <BarChart3 className="w-3.5 h-3.5" /> Google Search Console
+                  <BarChart3 className="w-3.5 h-3.5" /> Open Google Search Console
                 </Button>
               </a>
             </div>
@@ -168,7 +181,7 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-700">
             <div className="bg-white p-3 rounded-xl border border-gray-100 space-y-1">
               <p className="font-bold text-slate-900">1. Google Search me check karne ka shortcut:</p>
-              <p className="text-gray-600">Google par jaakar search karein: <span className="font-mono bg-gray-100 px-1.5 py-0.5 rounded">site:pyaresmmpanel.online/p/</span> — isse turant dikh jayega Google ne kitne pages index kar liye hain.</p>
+              <p className="text-gray-600">Google par search karein: <span className="font-mono bg-gray-100 px-1.5 py-0.5 rounded">site:pyaresmmpanel.com</span> ya <span className="font-mono bg-gray-100 px-1.5 py-0.5 rounded">site:pyaresmmpanel.online</span></p>
             </div>
             <div className="bg-white p-3 rounded-xl border border-gray-100 space-y-1">
               <p className="font-bold text-slate-900">2. Search Console &rarr; Pages &amp; Performance:</p>

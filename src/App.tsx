@@ -14,6 +14,7 @@ import Profile from "./pages/Profile";
 import Admin from "./pages/Admin";
 import Login from "./pages/Login";
 import LandingPage from "./pages/LandingPage";
+import SeoDirectory from "./pages/SeoDirectory";
 import { auth } from "@/lib/firebase";
 
 import { getApiBaseUrl, STABLE_CLOUD_RUN_BACKEND } from "./lib/apiConfig";
@@ -81,6 +82,7 @@ export default function App() {
           <Route path="profile" element={<Profile />} />
           <Route path="admin" element={<Admin />} />
           <Route path="login" element={<Login />} />
+          <Route path="services" element={<SeoDirectory />} />
           <Route path="p/:slug" element={<LandingPage />} />
         </Route>
       </Routes>
