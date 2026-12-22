@@ -2955,7 +2955,7 @@ export default async function handler(req: any, res: any) {
           tChatId = tChatId || process.env.TELEGRAM_AUTHORIZED_CHAT_ID || "-1004483507103";
 
           if (tBotToken && tChatId) {
-            axios.post(`https://api.telegram.org/bot${tBotToken}/sendMessage`, {
+            await axios.post(`https://api.telegram.org/bot${tBotToken}/sendMessage`, {
               chat_id: tChatId,
               text: `📱 <b>[New Deposit QR Generated]</b>\n` +
                     `👤 <b>User:</b> ${userEmail || userId}\n` +
@@ -2963,7 +2963,7 @@ export default async function handler(req: any, res: any) {
                     `🔢 <b>Unique 12-Digit Code:</b> <code>${orderRef}</code>\n` +
                     `⏳ <b>Status:</b> Waiting for user payment... (30m validity)`,
               parse_mode: "HTML"
-            }).catch(() => {});
+            }, { timeout: 5000 }).catch(() => {});
           }
         } catch (tErr) {}
 
