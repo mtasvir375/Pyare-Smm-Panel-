@@ -1568,7 +1568,7 @@ export async function startTelegramPolling(): Promise<{ success: boolean; messag
     return { success: false, message: msg };
   }
 
-  const customWebhookUrl = "https://www.pyaresmmpanel.online/api/telegram-webhook";
+  const customWebhookUrl = "https://www.pyaresmmpanel.com/api/telegram-webhook";
 
   // Check if active webhook on Telegram already matches custom domain AND has our secret_token synced
   try {
@@ -1577,7 +1577,7 @@ export async function startTelegramPolling(): Promise<{ success: boolean; messag
     const existingUrl = whData?.result?.url || "";
     const hasRecentWebhookErr = Boolean(whData?.result?.last_error_message);
     const hasSecretSynced = Boolean(process.env.TELEGRAM_WEBHOOK_SECRET || memoryConfig.webhookSecret);
-    if (whData?.ok && existingUrl.includes("pyaresmmpanel.online") && hasSecretSynced && !hasRecentWebhookErr) {
+    if (whData?.ok && existingUrl.includes("pyaresmmpanel.com") && hasSecretSynced && !hasRecentWebhookErr) {
       console.log(`[TELEGRAM-SERVICE] Active custom domain webhook detected (${existingUrl}). Preserving webhook.`);
       saveTelegramConfig({ mode: "webhook", webhookUrl: existingUrl, enabled: true, lastError: undefined });
       return { success: true, message: `Webhook is active for ${existingUrl}. Telegram pushes updates directly.` };
