@@ -6,6 +6,10 @@
     "api/*.ts": {
       "maxDuration": 60,
       "memory": 1024
+    },
+    "api/seo.ts": {
+      "maxDuration": 15,
+      "memory": 256
     }
   },
   "rewrites": [

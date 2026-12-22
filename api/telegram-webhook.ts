@@ -440,7 +440,7 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({
       ok: true,
       status: "Telegram Webhook Active",
-      domain: "pyaresmmpanel.online"
+      domain: "pyaresmmpanel.com"
     });
   }
 
@@ -479,7 +479,7 @@ export default async function handler(req: any, res: any) {
           token,
           incomingChatId,
           `🤖 <b>Pyare SMM Panel Payment Bot is Active!</b>\n\n` +
-          `✅ <b>Status:</b> Connected & Listening on custom domain (pyaresmmpanel.online)\n` +
+          `✅ <b>Status:</b> Connected & Listening on custom domain (pyaresmmpanel.com)\n` +
           `Chat ID: <code>${incomingChatId}</code>\n\n` +
           `<i>Forward any UPI or Indian Bank SMS here. The 12-digit UTR and amount will be captured and credited to the user's wallet automatically!</i>`
         );

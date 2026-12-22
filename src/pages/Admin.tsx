@@ -5478,7 +5478,7 @@ export default function Admin() {
                             <span className="text-[10px] font-bold text-gray-500 uppercase">Live Domain Webhook (Recommended)</span>
                             <div className="flex items-center gap-2 bg-indigo-50/50 p-2.5 rounded-xl border border-indigo-200">
                               <code className="text-xs font-mono font-bold text-indigo-700 select-all flex-1 break-all">
-                                https://www.pyaresmmpanel.online/api/sms-webhook
+                                https://www.pyaresmmpanel.com/api/sms-webhook
                               </code>
                               <Button
                                 type="button"
@@ -5486,7 +5486,7 @@ export default function Admin() {
                                 size="sm"
                                 className="h-7 px-2.5 text-[11px] font-bold bg-white border-indigo-200 hover:bg-indigo-50 text-indigo-700 shrink-0 shadow-sm"
                                 onClick={() => {
-                                  navigator.clipboard.writeText("https://www.pyaresmmpanel.online/api/sms-webhook");
+                                  navigator.clipboard.writeText("https://www.pyaresmmpanel.com/api/sms-webhook");
                                   toast.success("Live Domain Webhook URL copied!");
                                 }}
                               >
@@ -5497,7 +5497,7 @@ export default function Admin() {
                           </div>
 
                           {/* Current Origin Webhook URL */}
-                          {window.location.origin !== "https://www.pyaresmmpanel.online" && (
+                          {window.location.origin !== "https://www.pyaresmmpanel.com" && (
                             <div className="space-y-1 pt-1 border-t border-gray-100">
                               <span className="text-[10px] font-bold text-gray-500 uppercase">Current Environment URL</span>
                               <div className="flex items-center gap-2 bg-gray-50 p-2 rounded-xl border border-gray-200">

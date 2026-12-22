@@ -7,17 +7,8 @@ import {
   getVirtual50kCategoryCounts,
   searchVirtual50k
 } from "./landingPages50k";
-import {
-  ONLINE_50K_COUNT,
-  getOnline50kBySlug,
-  getOnline50kIndexBySlug,
-  getOnline50kAt,
-  getOnline50kSlugAndPriorityAt,
-  getOnline50kCategoryCounts,
-  searchOnline50k
-} from "./landingPagesOnline50k";
 
-export { ONLINE_50K_COUNT };
+export const ONLINE_SITEMAP_CAP = 21000;
 
 export interface LandingPageConfig {
   slug: string;
@@ -2167,14 +2158,14 @@ export const landingPagesIndexBySlug: Map<string, number> = new Map(
 );
 
 export const TOTAL_BASE_PAGES_COUNT = landingPages.length + VIRTUAL_50K_COUNT;
-export const TOTAL_LANDING_PAGES_COUNT = TOTAL_BASE_PAGES_COUNT + ONLINE_50K_COUNT;
+export const TOTAL_LANDING_PAGES_COUNT = TOTAL_BASE_PAGES_COUNT;
 export const TOTAL_SMM_PAGES_COUNT =
-  landingPages.filter((lp) => lp.category !== "Road Roller").length + VIRTUAL_50K_COUNT + ONLINE_50K_COUNT;
+  landingPages.filter((lp) => lp.category !== "Road Roller").length + VIRTUAL_50K_COUNT;
 
 export function resolveLandingPageBySlug(slug?: string): LandingPageConfig | undefined {
   const clean = String(slug || "").trim().replace(/^\/+|\/+$/g, "");
   if (!clean) return undefined;
-  return landingPagesBySlug.get(clean) || getVirtual50kBySlug(clean) || getOnline50kBySlug(clean) || undefined;
+  return landingPagesBySlug.get(clean) || getVirtual50kBySlug(clean) || undefined;
 }
 
 export function getLandingPageIndexBySlug(slug?: string): number {
@@ -2183,16 +2174,14 @@ export function getLandingPageIndexBySlug(slug?: string): number {
   const baseIdx = landingPagesIndexBySlug.get(clean);
   if (baseIdx !== undefined) return baseIdx;
   const vIdx = getVirtual50kIndexBySlug(clean);
-  if (vIdx >= 0) return landingPages.length + vIdx;
-  const oIdx = getOnline50kIndexBySlug(clean);
-  return oIdx >= 0 ? TOTAL_BASE_PAGES_COUNT + oIdx : 0;
+  return vIdx >= 0 ? landingPages.length + vIdx : 0;
 }
 
 export function getLandingPageAt(index: number): LandingPageConfig | undefined {
   if (index < 0) return undefined;
   if (index < landingPages.length) return landingPages[index];
   if (index < TOTAL_BASE_PAGES_COUNT) return getVirtual50kAt(index - landingPages.length) || undefined;
-  return getOnline50kAt(index - TOTAL_BASE_PAGES_COUNT) || undefined;
+  return undefined;
 }
 
 export function getLandingPageSlugAndPriorityAt(
@@ -2215,18 +2204,13 @@ export function getLandingPageSlugAndPriorityAt(
     const v = getVirtual50kSlugAndPriorityAt(index - landingPages.length);
     return v ? { slug: v.slug, priority: v.priority, isRoadRoller: false } : null;
   }
-  const o = getOnline50kSlugAndPriorityAt(index - TOTAL_BASE_PAGES_COUNT);
-  return o ? { slug: o.slug, priority: o.priority, isRoadRoller: false } : null;
+  return null;
 }
 
 let _cachedTotalCategoryCounts: Record<string, number> | null = null;
 export function getTotalCategoryCounts(): Record<string, number> {
   if (_cachedTotalCategoryCounts) return _cachedTotalCategoryCounts;
   const counts = getVirtual50kCategoryCounts();
-  const onlineCounts = getOnline50kCategoryCounts();
-  for (const key of Object.keys(onlineCounts)) {
-    counts[key] = (counts[key] || 0) + onlineCounts[key];
-  }
   for (const lp of landingPages) {
     if (lp.category in counts) {
       counts[lp.category]++;
@@ -2277,13 +2261,6 @@ export function searchAllLandingPages(
   if (results.length < limit) {
     const extra = searchVirtual50k(query, categoryFilter, limit - results.length, 0);
     for (const item of extra) {
-      results.push(item);
-    }
-  }
-
-  if (results.length < limit) {
-    const onlineExtra = searchOnline50k(query, categoryFilter, limit - results.length);
-    for (const item of onlineExtra) {
       results.push(item);
     }
   }

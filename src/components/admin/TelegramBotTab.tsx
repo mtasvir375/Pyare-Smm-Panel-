@@ -550,7 +550,7 @@ export const TelegramBotTab: React.FC = () => {
     try {
       const res = await axios.post("/api/admin/telegram-config", {
         action: "set_webhook",
-        webhookUrl: "https://www.pyaresmmpanel.online/api/telegram-webhook",
+        webhookUrl: "https://www.pyaresmmpanel.com/api/telegram-webhook",
         ...(botToken.trim() ? { botToken: botToken.replace(/\s+/g, "").trim() } : {}),
         ...(chatId.trim() && !chatId.includes("***") ? { chatId: chatId.trim() } : {})
       }, { timeout: 8000 });

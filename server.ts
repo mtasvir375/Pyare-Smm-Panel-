@@ -10363,7 +10363,7 @@ export async function startServer() {
   // Explicit Dynamic Multi-Domain Sitemap Index & Split Chunk Handlers
   app.get("/sitemap.xml", (req, res) => {
     res.header("Content-Type", "application/xml; charset=utf-8");
-    res.header("Cache-Control", "public, max-age=3600");
+    res.header("Cache-Control", "public, max-age=3600, s-maxage=604800, stale-while-revalidate=86400");
     return res.send(generateSitemapIndexXml(resolveRequestSeoOrigin(req)));
   });
 
@@ -10371,19 +10371,63 @@ export async function startServer() {
     const origin = resolveRequestSeoOrigin(req);
     const part = parseInt(String(req.params.part || ""), 10);
     if (!Number.isFinite(part) || part < 1 || part > getSitemapPartCount(origin)) {
+      res.header("Cache-Control", "public, max-age=3600, s-maxage=86400");
       return res.status(404).send("Sitemap part not found");
     }
     res.header("Content-Type", "application/xml; charset=utf-8");
-    res.header("Cache-Control", "public, max-age=3600");
+    res.header("Cache-Control", "public, max-age=3600, s-maxage=604800, stale-while-revalidate=86400");
     return res.send(generateSitemapChunkXml(part, origin));
   });
 
   // Explicit Dynamic Multi-Domain Robots.txt Handler
   app.get("/robots.txt", (req, res) => {
     const origin = resolveRequestSeoOrigin(req);
+    const robotsTxt = [
+      "User-agent: Bytespider",
+      "User-agent: GPTBot",
+      "User-agent: ChatGPT-User",
+      "User-agent: ClaudeBot",
+      "User-agent: anthropic-ai",
+      "User-agent: CCBot",
+      "User-agent: PerplexityBot",
+      "User-agent: Amazonbot",
+      "User-agent: AhrefsBot",
+      "User-agent: SemrushBot",
+      "User-agent: MJ12bot",
+      "User-agent: DotBot",
+      "User-agent: BLEXBot",
+      "User-agent: DataForSeoBot",
+      "User-agent: PetalBot",
+      "User-agent: meta-externalagent",
+      "User-agent: YandexBot",
+      "User-agent: Scrapy",
+      "Disallow: /",
+      "",
+      "User-agent: Googlebot",
+      "User-agent: Google-InspectionTool",
+      "User-agent: Bingbot",
+      "User-agent: DuckDuckBot",
+      "User-agent: Applebot",
+      "User-agent: WhatsApp",
+      "User-agent: TelegramBot",
+      "User-agent: facebookexternalhit",
+      "User-agent: Twitterbot",
+      "Allow: /",
+      "Disallow: /admin",
+      "Disallow: /api",
+      "",
+      "User-agent: *",
+      "Allow: /",
+      "Disallow: /admin",
+      "Disallow: /api",
+      "Crawl-delay: 5",
+      "",
+      `Sitemap: ${origin}/sitemap.xml`,
+      ""
+    ].join("\n");
     res.header("Content-Type", "text/plain; charset=utf-8");
-    res.header("Cache-Control", "public, max-age=3600");
-    return res.send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api\n\nSitemap: ${origin}/sitemap.xml\n`);
+    res.header("Cache-Control", "public, max-age=3600, s-maxage=604800, stale-while-revalidate=86400");
+    return res.send(robotsTxt);
   });
 
   // Vite middleware for development vs static serve for production
@@ -10438,11 +10482,11 @@ export async function startServer() {
       } catch (e: any) {
         console.error("[SQLITE-INIT-ERR]", e.message);
       }
-      // Auto-start Telegram bot webhook for custom domain (pyaresmmpanel.online) on startup after hydrating config from Turso
+      // Auto-start Telegram bot webhook for permanent custom domain (pyaresmmpanel.com) on startup after hydrating config from Turso
       try {
         await initTelegramBotService();
         if (getTelegramConfig().botToken) {
-          const customDomainWebhook = "https://www.pyaresmmpanel.online/api/telegram-webhook";
+          const customDomainWebhook = "https://www.pyaresmmpanel.com/api/telegram-webhook";
           setTelegramWebhook(customDomainWebhook).then((res) => {
             console.log("[TELEGRAM-BOOT-WEBHOOK]", res.message);
           }).catch((e) => {

@@ -4,6 +4,7 @@ import {
   getLandingPageIndexBySlug,
   getLandingPageAt,
   getLandingPageSlugAndPriorityAt,
+  ONLINE_SITEMAP_CAP,
   TOTAL_BASE_PAGES_COUNT,
   TOTAL_LANDING_PAGES_COUNT,
   generateLandingPageSEOContent
@@ -201,10 +202,10 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
     landingPages.filter((lp) => lp.category === "Road Roller").forEach(addRel);
   } else {
     landingPages.slice(0, 6).forEach(addRel);
-    const poolSize = isDotCom ? TOTAL_BASE_PAGES_COUNT : TOTAL_LANDING_PAGES_COUNT;
+    const poolSize = isDotCom ? TOTAL_BASE_PAGES_COUNT : Math.min(ONLINE_SITEMAP_CAP, TOTAL_BASE_PAGES_COUNT);
     const strides = isDotCom
       ? [1, 2, 3, 7, 17, 73, 353, 1499, 5003, 12503, 22507, 37511, 49999, 61001, 75007, 89999]
-      : [1, 2, 3, 7, 17, 73, 353, 1499, 5003, 12503, 25013, 49999, 75007, 100003, 118511, 139999];
+      : [1, 2, 3, 7, 17, 73, 353, 1499, 3001, 5003, 7993, 10007, 12503, 15013, 17519, 19997];
     for (const step of strides) {
       addRel(getLandingPageAt((currentIndex + step) % poolSize));
     }
@@ -296,13 +297,16 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
 export const SITEMAP_CHUNK_SIZE = 21000;
 
 export function getSitemapPartCount(origin?: string): number {
-  const count = origin && !isDotComOrigin(origin) ? TOTAL_LANDING_PAGES_COUNT : TOTAL_BASE_PAGES_COUNT;
+  const count =
+    origin && !isDotComOrigin(origin)
+      ? Math.min(ONLINE_SITEMAP_CAP, TOTAL_LANDING_PAGES_COUNT)
+      : TOTAL_BASE_PAGES_COUNT;
   return Math.ceil(count / SITEMAP_CHUNK_SIZE);
 }
 
 export function generateSitemapIndexXml(origin = "https://www.pyaresmmpanel.com"): string {
   const cleanOrigin = origin.replace(/\/+$/, "");
-  const today = "2026-12-20";
+  const today = "2026-12-22";
   const parts = getSitemapPartCount(cleanOrigin);
   const entries: string[] = [];
   for (let i = 1; i <= parts; i++) {
@@ -313,9 +317,11 @@ export function generateSitemapIndexXml(origin = "https://www.pyaresmmpanel.com"
 
 export function generateSitemapChunkXml(part: number, origin = "https://www.pyaresmmpanel.com"): string {
   const cleanOrigin = origin.replace(/\/+$/, "");
-  const today = "2026-12-20";
+  const today = "2026-12-22";
   const isDotCom = isDotComOrigin(cleanOrigin);
-  const totalCount = isDotCom ? TOTAL_BASE_PAGES_COUNT : TOTAL_LANDING_PAGES_COUNT;
+  const totalCount = isDotCom
+    ? TOTAL_BASE_PAGES_COUNT
+    : Math.min(ONLINE_SITEMAP_CAP, TOTAL_LANDING_PAGES_COUNT);
   const partsCount = getSitemapPartCount(cleanOrigin);
   const safePart = Math.max(1, Math.min(partsCount, Math.floor(part || 1)));
   const start = (safePart - 1) * SITEMAP_CHUNK_SIZE;

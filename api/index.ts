@@ -2718,7 +2718,7 @@ export default async function handler(req: any, res: any) {
 
         const tokToUse = String(updated.botToken || process.env.TELEGRAM_BOT_TOKEN || "").trim();
         if (tokToUse && (body.action === "set_webhook" || (body.botToken && body.botToken.length >= 35))) {
-          const webhookUrl = body.webhookUrl || "https://www.pyaresmmpanel.online/api/telegram-webhook";
+          const webhookUrl = body.webhookUrl || "https://www.pyaresmmpanel.com/api/telegram-webhook";
           try {
             await axios.post(`https://api.telegram.org/bot${tokToUse}/setWebhook`, {
               url: webhookUrl,

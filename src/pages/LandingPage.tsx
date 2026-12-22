@@ -6,7 +6,7 @@ import {
   generateLandingPageSEOContent,
   TOTAL_SMM_PAGES_COUNT,
   TOTAL_BASE_PAGES_COUNT,
-  TOTAL_LANDING_PAGES_COUNT,
+  ONLINE_SITEMAP_CAP,
   getLandingPageAt,
   getLandingPageIndexBySlug,
   getTotalCategoryCounts,
@@ -806,8 +806,13 @@ export default function LandingPage() {
             };
             landingPages.slice(0, 8).forEach(addRec);
             const isDotComSite = typeof window !== "undefined" && isDotComOrigin(window.location.origin);
-            const poolSize = isDotComSite ? TOTAL_BASE_PAGES_COUNT : TOTAL_LANDING_PAGES_COUNT;
-            [7, 43, 353, 1999, 10015, 12505, 22515, 32515, 45005, 62003, 78007, 92009].forEach((step) => {
+            const poolSize = isDotComSite
+              ? TOTAL_BASE_PAGES_COUNT
+              : Math.min(ONLINE_SITEMAP_CAP, TOTAL_BASE_PAGES_COUNT);
+            const steps = isDotComSite
+              ? [7, 43, 353, 1999, 10015, 12505, 22515, 32515, 45005, 62003, 78007, 92009]
+              : [7, 43, 353, 1999, 3511, 5003, 7993, 10007, 12503, 15013, 17519, 19997];
+            steps.forEach((step) => {
               addRec(getLandingPageAt((curIdx + step) % poolSize));
             });
             searchAllLandingPages("", pageConfig.category, 25).forEach(addRec);
