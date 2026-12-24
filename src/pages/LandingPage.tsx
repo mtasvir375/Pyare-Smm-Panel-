@@ -45,6 +45,7 @@ export default function LandingPage() {
   const { user, loading: authLoading } = useAuth();
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [pageConfig, setPageConfig] = useState<any>(null);
+  const [removedOnOnline, setRemovedOnOnline] = useState(false);
   // Interactive Pricing Simulator (Strictly Client-side, no DB reads/writes!)
   const [simQuantity, setSimQuantity] = useState(1000);
   const [dirCategory, setDirCategory] = useState<string>("Recommended");
@@ -79,9 +80,25 @@ export default function LandingPage() {
 
   // Find landing page config based on slug + save zero-DB-cost attribution
   useEffect(() => {
-    const found = slug ? resolveLandingPageBySlug(slug) : undefined;
-    const baseResolved = found ? generateLandingPageSEOContent(found) : generateLandingPageSEOContent(landingPages[0]);
     const activeOrigin = typeof window !== "undefined" ? window.location.origin : "https://www.pyaresmmpanel.com";
+    const isOnlineHost =
+      !isDotComOrigin(activeOrigin) && activeOrigin.toLowerCase().includes("pyaresmmpanel.online");
+    const found = slug ? resolveLandingPageBySlug(slug) : undefined;
+    if (isOnlineHost && slug && (!found || getLandingPageIndexBySlug(found.slug) >= ONLINE_SITEMAP_CAP)) {
+      setRemovedOnOnline(true);
+      setPageConfig(null);
+      document.title = "Page Removed";
+      let robots = document.querySelector('meta[name="robots"]');
+      if (!robots) {
+        robots = document.createElement("meta");
+        robots.setAttribute("name", "robots");
+        document.head.appendChild(robots);
+      }
+      robots.setAttribute("content", "noindex, nofollow");
+      return;
+    }
+    setRemovedOnOnline(false);
+    const baseResolved = found ? generateLandingPageSEOContent(found) : generateLandingPageSEOContent(landingPages[0]);
     const resolved = applyDomainSeoVariant(baseResolved, activeOrigin);
     setPageConfig(resolved);
     setDirCategory("Recommended");
@@ -249,6 +266,20 @@ export default function LandingPage() {
       if (s) s.remove();
     };
   }, [pageConfig]);
+
+  if (removedOnOnline) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4 space-y-4">
+        <h1 className="text-2xl font-bold text-slate-900">410 — Page Removed</h1>
+        <p className="text-sm text-gray-600 max-w-md">
+          This page has been permanently removed from pyaresmmpanel.online.
+        </p>
+        <Link to="/" className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
+          Go to Homepage
+        </Link>
+      </div>
+    );
+  }
 
   if (!pageConfig) {
     return (
@@ -811,7 +842,7 @@ export default function LandingPage() {
               : Math.min(ONLINE_SITEMAP_CAP, TOTAL_BASE_PAGES_COUNT);
             const steps = isDotComSite
               ? [7, 43, 353, 1999, 10015, 12505, 22515, 32515, 45005, 62003, 78007, 92009]
-              : [7, 43, 353, 1999, 3511, 5003, 7993, 10007, 12503, 15013, 17519, 19997];
+              : [7, 43, 353, 787, 1499, 2503, 3511, 4999, 6101, 7499, 8713, 9973];
             steps.forEach((step) => {
               addRec(getLandingPageAt((curIdx + step) % poolSize));
             });

@@ -349,7 +349,7 @@ async function handleSeoRoute(
       : "public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800"
   );
 
-  if (edgeCache && response.status === 200 && request.method === "GET") {
+  if (edgeCache && (response.status === 200 || response.status === 410) && request.method === "GET") {
     ctx.waitUntil(edgeCache.put(cacheKey, response.clone()).catch(() => {}));
   }
 

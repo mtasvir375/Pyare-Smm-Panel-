@@ -3331,7 +3331,7 @@ export const landingPagesIndexBySlug: Map<string, number> = new Map(
   landingPages.map((lp, idx) => [lp.slug, idx])
 );
 
-export const ONLINE_SITEMAP_CAP = 21000;
+export const ONLINE_SITEMAP_CAP = 10000;
 export const TOTAL_BASE_PAGES_COUNT = landingPages.length + VIRTUAL_50K_COUNT;
 export const TOTAL_LANDING_PAGES_COUNT = TOTAL_BASE_PAGES_COUNT;
 export const TOTAL_SMM_PAGES_COUNT =
@@ -3990,6 +3990,33 @@ function applyDomainSeoVariantLocal<T extends Record<string, any>>(page: T, orig
   };
 }
 
+export function isRemovedOnlineSlug(slug?: string, origin?: string): boolean {
+  const cleanOrigin = String(origin || "").toLowerCase();
+  if (isDotComOrigin(cleanOrigin) || !cleanOrigin.includes("pyaresmmpanel.online")) {
+    return false;
+  }
+  const clean = String(slug || "").trim().replace(/^\/+|\/+$/g, "");
+  if (!clean) return false;
+  const found = resolveLandingPageBySlug(clean);
+  if (!found) return true;
+  return getLandingPageIndexBySlug(found.slug) >= ONLINE_SITEMAP_CAP;
+}
+
+export function renderRemovedOnlinePageHtml(baseHtml: string): string {
+  let html = baseHtml;
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>Page Removed</title>`);
+  if (/<meta\s+name="robots"[^>]*>/i.test(html)) {
+    html = html.replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, `<meta name="robots" content="noindex, nofollow" />`);
+  } else {
+    html = html.replace(/<\/head>/i, `    <meta name="robots" content="noindex, nofollow" />\n  </head>`);
+  }
+  html = html.replace(
+    /<div\s+id="root"\s*><\/div>/i,
+    `<div id="root"><main style="max-width:640px;margin:80px auto;padding:24px;text-align:center;font-family:system-ui,-apple-system,sans-serif;color:#111827;"><h1>410 — Page Removed</h1><p>This page has been permanently removed from pyaresmmpanel.online.</p><p><a href="/" style="color:#4f46e5;font-weight:700;">Go to Homepage</a></p></main></div>`
+  );
+  return html;
+}
+
 export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = "https://www.pyaresmmpanel.com"): string {
   const cleanOrigin = origin.replace(/\/+$/, "");
   const isDotCom = isDotComOrigin(cleanOrigin);
@@ -4150,7 +4177,7 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
     const poolSize = isDotCom ? TOTAL_BASE_PAGES_COUNT : Math.min(ONLINE_SITEMAP_CAP, TOTAL_BASE_PAGES_COUNT);
     const strides = isDotCom
       ? [1, 2, 3, 7, 17, 73, 353, 1499, 5003, 12503, 22507, 37511, 49999, 61001, 75007, 89999]
-      : [1, 2, 3, 7, 17, 73, 353, 1499, 3001, 5003, 7993, 10007, 12503, 15013, 17519, 19997];
+      : [1, 2, 3, 7, 17, 73, 353, 787, 1499, 2503, 3511, 4999, 6101, 7499, 8713, 9973];
     for (const step of strides) {
       addRel(getLandingPageAt((currentIndex + step) % poolSize));
     }
@@ -4443,6 +4470,14 @@ export default async function handler(req: any, res: any) {
 
     if (!baseHtml) {
       baseHtml = `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="robots" content="index, follow" /><title>Pyare SMM Panel</title><meta name="title" content="Pyare SMM Panel" /><meta name="description" content="" /><meta name="keywords" content="" /><link rel="canonical" href="${requestOrigin}/" /><meta property="og:type" content="website" /><meta property="og:url" content="${requestOrigin}/" /><meta property="og:title" content="Pyare SMM Panel" /><meta property="og:description" content="" /><meta property="og:image" content="${requestOrigin}/favicon.png" /><meta name="twitter:url" content="${requestOrigin}/" /><meta name="twitter:title" content="Pyare SMM Panel" /><meta name="twitter:description" content="" /><meta name="twitter:image" content="${requestOrigin}/favicon.png" /></head><body><div id="root"></div></body></html>`;
+    }
+
+    if (isRemovedOnlineSlug(slug, requestOrigin)) {
+      const removedHtml = renderRemovedOnlinePageHtml(baseHtml);
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("X-Robots-Tag", "noindex, nofollow");
+      res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=86400");
+      return res.status(410).send(removedHtml);
     }
 
     const renderedHtml = renderLandingPageHtml(baseHtml, slug, requestOrigin);

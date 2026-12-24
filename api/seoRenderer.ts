@@ -41,6 +41,33 @@ export function resolveSeoOrigin(hostHeader?: string, protoHeader?: string): str
   return "https://www.pyaresmmpanel.com";
 }
 
+export function isRemovedOnlineSlug(slug?: string, origin?: string): boolean {
+  const cleanOrigin = String(origin || "").toLowerCase();
+  if (isDotComOrigin(cleanOrigin) || !cleanOrigin.includes("pyaresmmpanel.online")) {
+    return false;
+  }
+  const clean = String(slug || "").trim().replace(/^\/+|\/+$/g, "");
+  if (!clean) return false;
+  const found = resolveLandingPageBySlug(clean);
+  if (!found) return true;
+  return getLandingPageIndexBySlug(found.slug) >= ONLINE_SITEMAP_CAP;
+}
+
+export function renderRemovedOnlinePageHtml(baseHtml: string): string {
+  let html = baseHtml;
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>Page Removed</title>`);
+  if (/<meta\s+name="robots"[^>]*>/i.test(html)) {
+    html = html.replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, `<meta name="robots" content="noindex, nofollow" />`);
+  } else {
+    html = html.replace(/<\/head>/i, `    <meta name="robots" content="noindex, nofollow" />\n  </head>`);
+  }
+  html = html.replace(
+    /<div\s+id="root"\s*><\/div>/i,
+    `<div id="root"><main style="max-width:640px;margin:80px auto;padding:24px;text-align:center;font-family:system-ui,-apple-system,sans-serif;color:#111827;"><h1>410 — Page Removed</h1><p>This page has been permanently removed from pyaresmmpanel.online.</p><p><a href="/" style="color:#4f46e5;font-weight:700;">Go to Homepage</a></p></main></div>`
+  );
+  return html;
+}
+
 export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = "https://www.pyaresmmpanel.com"): string {
   const cleanOrigin = origin.replace(/\/+$/, "");
   const isDotCom = isDotComOrigin(cleanOrigin);
@@ -136,8 +163,7 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
           "name": "Pyare SMM Panel",
           "url": `${cleanOrigin}/`,
           "sameAs": [
-            "https://www.pyaresmmpanel.com/",
-            "https://www.pyaresmmpanel.online/"
+            "https://www.pyaresmmpanel.com/"
           ]
         },
         "areaServed": {
@@ -205,7 +231,7 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
     const poolSize = isDotCom ? TOTAL_BASE_PAGES_COUNT : Math.min(ONLINE_SITEMAP_CAP, TOTAL_BASE_PAGES_COUNT);
     const strides = isDotCom
       ? [1, 2, 3, 7, 17, 73, 353, 1499, 5003, 12503, 22507, 37511, 49999, 61001, 75007, 89999]
-      : [1, 2, 3, 7, 17, 73, 353, 1499, 3001, 5003, 7993, 10007, 12503, 15013, 17519, 19997];
+      : [1, 2, 3, 7, 17, 73, 353, 787, 1499, 2503, 3511, 4999, 6101, 7499, 8713, 9973];
     for (const step of strides) {
       addRel(getLandingPageAt((currentIndex + step) % poolSize));
     }

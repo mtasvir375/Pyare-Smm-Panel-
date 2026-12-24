@@ -37,7 +37,6 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
   const [hasLoadedSignups, setHasLoadedSignups] = useState(false);
 
   const sitemapComUrl = "https://www.pyaresmmpanel.com/sitemap.xml";
-  const sitemapOnlineUrl = "https://www.pyaresmmpanel.online/sitemap.xml";
   const searchConsoleUrl = "https://search.google.com/search-console";
 
   const categoryCounts = useMemo(() => {
@@ -148,8 +147,7 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
         <CardContent className="space-y-4">
           <div className="space-y-2">
             {[
-              { key: ".com", label: "NEW (.com)", url: sitemapComUrl },
-              { key: ".online", label: "OLD (.online)", url: sitemapOnlineUrl }
+              { key: ".com", label: "PERMANENT (.com)", url: sitemapComUrl }
             ].map((item) => (
               <div key={item.key} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-white p-3 rounded-xl border border-emerald-100">
                 <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -181,7 +179,7 @@ export function SeoTrackerTab({ adminEmail }: SeoTrackerTabProps) {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-700">
             <div className="bg-white p-3 rounded-xl border border-gray-100 space-y-1">
               <p className="font-bold text-slate-900">1. Google Search me check karne ka shortcut:</p>
-              <p className="text-gray-600">Google par search karein: <span className="font-mono bg-gray-100 px-1.5 py-0.5 rounded">site:pyaresmmpanel.com</span> ya <span className="font-mono bg-gray-100 px-1.5 py-0.5 rounded">site:pyaresmmpanel.online</span></p>
+              <p className="text-gray-600">Google par search karein: <span className="font-mono bg-gray-100 px-1.5 py-0.5 rounded">site:pyaresmmpanel.com</span></p>
             </div>
             <div className="bg-white p-3 rounded-xl border border-gray-100 space-y-1">
               <p className="font-bold text-slate-900">2. Search Console &rarr; Pages &amp; Performance:</p>

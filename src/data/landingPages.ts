@@ -8,7 +8,7 @@ import {
   searchVirtual50k
 } from "./landingPages50k";
 
-export const ONLINE_SITEMAP_CAP = 21000;
+export const ONLINE_SITEMAP_CAP = 10000;
 
 export interface LandingPageConfig {
   slug: string;

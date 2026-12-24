@@ -40,6 +40,8 @@ import {
 import { migrateAllFromFirebase } from "./api/migrateFromFirebase";
 import {
   renderLandingPageHtml,
+  isRemovedOnlineSlug,
+  renderRemovedOnlinePageHtml,
   generateDynamicSitemapXml,
   generateSitemapIndexXml,
   generateSitemapChunkXml,
@@ -6516,7 +6518,7 @@ export async function startServer() {
 
       const merchantTransactionId = `TXN_${userId}_${Date.now()}_${crypto.randomInt(100000, 999999)}`;
       
-      const baseOrigin = String(process.env.APP_URL || "https://www.pyaresmmpanel.online").replace(/\/+$/, "");
+      const baseOrigin = String(process.env.APP_URL || "https://www.pyaresmmpanel.com").replace(/\/+$/, "");
 
       await setDocSafe("gateway_orders", merchantTransactionId, {
         id: merchantTransactionId,
@@ -6749,7 +6751,7 @@ export async function startServer() {
       const env = s.paytmEnv || "sandbox";
 
       const orderId = `PAYTM_${userId}_${Date.now()}_${crypto.randomInt(100000, 999999)}`;
-      const baseOrigin = String(process.env.APP_URL || "https://www.pyaresmmpanel.online").replace(/\/+$/, "");
+      const baseOrigin = String(process.env.APP_URL || "https://www.pyaresmmpanel.com").replace(/\/+$/, "");
 
       await setDocSafe("gateway_orders", orderId, {
         id: orderId,
@@ -7397,7 +7399,7 @@ export async function startServer() {
       if (qrAutoProvider === "upigateway" && qrAutoApiKey) {
         const createUrl = "https://api.upigateway.com/api/v1/create_order";
         const client_txn_id = `DEP_${userId}_${Date.now()}`.slice(0, 30);
-        const baseOrigin = String(process.env.APP_URL || "https://www.pyaresmmpanel.online").replace(/\/+$/, "");
+        const baseOrigin = String(process.env.APP_URL || "https://www.pyaresmmpanel.com").replace(/\/+$/, "");
 
         await setDocSafe("gateway_orders", client_txn_id, {
           id: client_txn_id,
@@ -10442,7 +10444,12 @@ export async function startServer() {
         const indexPath = path.join(process.cwd(), "index.html");
         const rawHtml = fs.readFileSync(indexPath, "utf-8");
         const transformed = await vite.transformIndexHtml(req.originalUrl, rawHtml);
-        const seoHtml = renderLandingPageHtml(transformed, req.params.slug, resolveRequestSeoOrigin(req));
+        const reqOrigin = resolveRequestSeoOrigin(req);
+        if (isRemovedOnlineSlug(req.params.slug, reqOrigin)) {
+          const removedHtml = renderRemovedOnlinePageHtml(transformed);
+          return res.status(410).set({ "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex, nofollow" }).end(removedHtml);
+        }
+        const seoHtml = renderLandingPageHtml(transformed, req.params.slug, reqOrigin);
         res.status(200).set({ "Content-Type": "text/html; charset=utf-8" }).end(seoHtml);
       } catch (e) {
         next(e);
@@ -10457,7 +10464,12 @@ export async function startServer() {
     app.get("/p/:slug", (req, res) => {
       try {
         const rawHtml = fs.readFileSync(distIndexPath, "utf-8");
-        const seoHtml = renderLandingPageHtml(rawHtml, req.params.slug, resolveRequestSeoOrigin(req));
+        const reqOrigin = resolveRequestSeoOrigin(req);
+        if (isRemovedOnlineSlug(req.params.slug, reqOrigin)) {
+          const removedHtml = renderRemovedOnlinePageHtml(rawHtml);
+          return res.status(410).set({ "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex, nofollow" }).end(removedHtml);
+        }
+        const seoHtml = renderLandingPageHtml(rawHtml, req.params.slug, reqOrigin);
         res.status(200).set({ "Content-Type": "text/html; charset=utf-8" }).end(seoHtml);
       } catch (e) {
         res.sendFile(distIndexPath);

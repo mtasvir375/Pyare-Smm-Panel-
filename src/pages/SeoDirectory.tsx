@@ -74,7 +74,7 @@ const FLAGSHIP_GUIDES = [
 const FAQS = [
   {
     q: "Is pyaresmmpanel.com an official Pyare SMM Panel website?",
-    a: "Yes. Both pyaresmmpanel.com and pyaresmmpanel.online are official Pyare SMM Panel domains connected to the same secure system and instant UPI payment verification."
+    a: "Yes. pyaresmmpanel.com is the permanent official Pyare SMM Panel domain with secure ordering and instant UPI payment verification."
   },
   {
     q: "Do I need to share my Instagram or YouTube password?",
