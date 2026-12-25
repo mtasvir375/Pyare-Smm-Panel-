@@ -492,6 +492,8 @@ export default async function handler(req: any, res: any) {
       text.includes("Pyare SMM Panel Payment Bot") ||
       text.includes("Payment Alert Captured on Website") ||
       text.includes("Payment Verified & Credited") ||
+      text.includes("Payment Auto-Verified & Credited") ||
+      text.includes("New Wallet Balance:") ||
       text.includes("[New Deposit QR Generated]") ||
       text.includes("Payment Verified Instantly")
     ) {
@@ -524,6 +526,38 @@ export default async function handler(req: any, res: any) {
 
       const alertDataJson = JSON.stringify(alertRecord);
       const client = getTurso();
+
+      // Guard: Never overwrite an already-claimed UTR back to "available"
+      let alreadyClaimedAlert = false;
+      if (client) {
+        try {
+          const cCheck = await client.execute({
+            sql: `SELECT id FROM smm_documents WHERE collection = 'claimed_payments' AND id = ? LIMIT 1;`,
+            args: [cleanUtr]
+          });
+          if (cCheck.rows.length > 0) alreadyClaimedAlert = true;
+          if (!alreadyClaimedAlert) {
+            const aCheck = await client.execute({
+              sql: `SELECT data FROM smm_documents WHERE collection = 'bank_alerts' AND id = ? LIMIT 1;`,
+              args: [cleanUtr]
+            });
+            if (aCheck.rows.length > 0 && typeof aCheck.rows[0].data === "string") {
+              const existingAlert = JSON.parse(aCheck.rows[0].data);
+              if (existingAlert?.isUsed === true || existingAlert?.status === "claimed") {
+                alreadyClaimedAlert = true;
+              }
+            }
+          }
+        } catch {}
+      }
+      if (!alreadyClaimedAlert) {
+        const fsClaim = await getRestDoc("claimed_payments", cleanUtr).catch(() => null);
+        if (fsClaim && fsClaim.credited) alreadyClaimedAlert = true;
+      }
+      if (alreadyClaimedAlert) {
+        console.log(`[TG-WEBHOOK-SKIP-CLAIMED] UTR ${cleanUtr} already claimed — preserving claimed state.`);
+        return res.status(200).json({ ok: true, reason: "Already claimed" });
+      }
 
       // 1. Persist alert in BOTH Turso and Firestore (guarantees both databases have it)
       if (client) {

@@ -2754,6 +2754,17 @@ export default async function handler(req: any, res: any) {
         }
 
         const text = String(msg?.text || msg?.caption || "").trim();
+        if (
+          text.includes("Pyare SMM Panel Payment Bot") ||
+          text.includes("Payment Alert Captured on Website") ||
+          text.includes("Payment Verified & Credited") ||
+          text.includes("Payment Auto-Verified & Credited") ||
+          text.includes("New Wallet Balance:") ||
+          text.includes("[New Deposit QR Generated]") ||
+          text.includes("Payment Verified Instantly")
+        ) {
+          return res.status(200).json({ ok: true });
+        }
         const parsed = parseBankSms(text);
 
         if (parsed.isValid && parsed.utr && parsed.amount > 0) {
@@ -2763,6 +2774,14 @@ export default async function handler(req: any, res: any) {
 
           const client = getTursoClient();
           if (client && cleanUtr && amount > 0) {
+            const cCheck = await client.execute({
+              sql: `SELECT id FROM smm_documents WHERE collection = 'claimed_payments' AND id = ? LIMIT 1;`,
+              args: [cleanUtr]
+            }).catch(() => ({ rows: [] as any[] }));
+            if (cCheck.rows.length > 0) {
+              return res.status(200).json({ ok: true, reason: "Already claimed" });
+            }
+
             const nowIso = new Date().toISOString();
             const alertData = JSON.stringify({
               id: `alert_${cleanUtr}_${Date.now()}`,
