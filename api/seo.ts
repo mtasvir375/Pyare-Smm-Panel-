@@ -1,7 +1,15 @@
 import fs from "fs";
 import path from "path";
+import {
+  VIRTUAL_CTR_10K_COUNT,
+  getCtr10kBySlug,
+  getCtr10kIndexBySlug,
+  getCtr10kAt,
+  getCtr10kSlugAndPriorityAt,
+  getCtr10kCategoryCounts
+} from "../src/data/landingPagesCtr10k";
 
-// Self-contained Vercel Serverless Function for all 100,012 SEO landing pages
+// Self-contained Serverless Function for all 110,012 SEO landing pages
 export interface VirtualLandingPageConfig {
   slug: string;
   title: string;
@@ -14,6 +22,7 @@ export interface VirtualLandingPageConfig {
   category: string;
   introText: string;
   isHinglish?: boolean;
+  preserveTitle?: boolean;
 }
 
 interface SvcSpec {
@@ -3332,15 +3341,23 @@ export const landingPagesIndexBySlug: Map<string, number> = new Map(
 );
 
 export const ONLINE_SITEMAP_CAP = 10000;
-export const TOTAL_BASE_PAGES_COUNT = landingPages.length + VIRTUAL_50K_COUNT;
+const BASE_PLUS_50K_COUNT = landingPages.length + VIRTUAL_50K_COUNT;
+export const TOTAL_BASE_PAGES_COUNT = BASE_PLUS_50K_COUNT + VIRTUAL_CTR_10K_COUNT;
 export const TOTAL_LANDING_PAGES_COUNT = TOTAL_BASE_PAGES_COUNT;
 export const TOTAL_SMM_PAGES_COUNT =
-  landingPages.filter((lp) => lp.category !== "Road Roller").length + VIRTUAL_50K_COUNT;
+  landingPages.filter((lp) => lp.category !== "Road Roller").length +
+  VIRTUAL_50K_COUNT +
+  VIRTUAL_CTR_10K_COUNT;
 
 export function resolveLandingPageBySlug(slug?: string): LandingPageConfig | undefined {
   const clean = String(slug || "").trim().replace(/^\/+|\/+$/g, "");
   if (!clean) return undefined;
-  return landingPagesBySlug.get(clean) || getVirtual50kBySlug(clean) || undefined;
+  return (
+    landingPagesBySlug.get(clean) ||
+    getVirtual50kBySlug(clean) ||
+    getCtr10kBySlug(clean) ||
+    undefined
+  );
 }
 
 export function getLandingPageIndexBySlug(slug?: string): number {
@@ -3349,13 +3366,16 @@ export function getLandingPageIndexBySlug(slug?: string): number {
   const baseIdx = landingPagesIndexBySlug.get(clean);
   if (baseIdx !== undefined) return baseIdx;
   const vIdx = getVirtual50kIndexBySlug(clean);
-  return vIdx >= 0 ? landingPages.length + vIdx : 0;
+  if (vIdx >= 0) return landingPages.length + vIdx;
+  const cIdx = getCtr10kIndexBySlug(clean);
+  return cIdx >= 0 ? BASE_PLUS_50K_COUNT + cIdx : 0;
 }
 
 export function getLandingPageAt(index: number): LandingPageConfig | undefined {
   if (index < 0) return undefined;
   if (index < landingPages.length) return landingPages[index];
-  if (index < TOTAL_BASE_PAGES_COUNT) return getVirtual50kAt(index - landingPages.length) || undefined;
+  if (index < BASE_PLUS_50K_COUNT) return getVirtual50kAt(index - landingPages.length) || undefined;
+  if (index < TOTAL_BASE_PAGES_COUNT) return getCtr10kAt(index - BASE_PLUS_50K_COUNT) || undefined;
   return undefined;
 }
 
@@ -3375,9 +3395,13 @@ export function getLandingPageSlugAndPriorityAt(
             : "0.8";
     return { slug: lp.slug, priority, isRoadRoller: lp.category === "Road Roller" };
   }
-  if (index < TOTAL_BASE_PAGES_COUNT) {
+  if (index < BASE_PLUS_50K_COUNT) {
     const v = getVirtual50kSlugAndPriorityAt(index - landingPages.length);
     return v ? { slug: v.slug, priority: v.priority, isRoadRoller: false } : null;
+  }
+  if (index < TOTAL_BASE_PAGES_COUNT) {
+    const c = getCtr10kSlugAndPriorityAt(index - BASE_PLUS_50K_COUNT);
+    return c ? { slug: c.slug, priority: c.priority, isRoadRoller: false } : null;
   }
   return null;
 }
@@ -3386,6 +3410,10 @@ let _cachedTotalCategoryCounts: Record<string, number> | null = null;
 export function getTotalCategoryCounts(): Record<string, number> {
   if (_cachedTotalCategoryCounts) return _cachedTotalCategoryCounts;
   const counts = getVirtual50kCategoryCounts();
+  const ctrCounts = getCtr10kCategoryCounts();
+  for (const k of Object.keys(ctrCounts)) {
+    counts[k] = (counts[k] || 0) + ctrCounts[k];
+  }
   for (const lp of landingPages) {
     if (lp.category in counts) {
       counts[lp.category]++;
@@ -3926,7 +3954,7 @@ function truncateCleanSeo(text: string, maxLen: number): string {
 }
 
 function applyDomainSeoVariantLocal<T extends Record<string, any>>(page: T, origin?: string): T {
-  if (!page || !isDotComOrigin(origin) || page.category === "Road Roller") {
+  if (!page || !isDotComOrigin(origin) || page.category === "Road Roller" || page.preserveTitle) {
     return page;
   }
   const slug = String(page.slug || "");

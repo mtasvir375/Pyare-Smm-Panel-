@@ -51,7 +51,7 @@ function truncateClean(text: string, maxLen: number): string {
 }
 
 export function applyDomainSeoVariant<T extends Record<string, any>>(page: T, origin?: string): T {
-  if (!page || !isDotComOrigin(origin) || page.category === "Road Roller") {
+  if (!page || !isDotComOrigin(origin) || page.category === "Road Roller" || page.preserveTitle) {
     return page;
   }
 
