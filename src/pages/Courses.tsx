@@ -1529,7 +1529,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
             <DialogHeader>
               <DialogTitle className="text-2xl font-bold text-gray-900">Order Placed!</DialogTitle>
               <DialogDescription className="text-gray-500">
-                Your order has been successfully completed and sent to the provider.
+                Your order has been successfully Placed ✅
               </DialogDescription>
             </DialogHeader>
 
