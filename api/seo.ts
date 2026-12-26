@@ -4327,7 +4327,7 @@ export function getSitemapPartCount(origin?: string): number {
 
 export function generateSitemapIndexXml(origin = "https://www.pyaresmmpanel.com"): string {
   const cleanOrigin = origin.replace(/\/+$/, "");
-  const today = "2026-12-22";
+  const today = new Date().toISOString().slice(0, 10);
   const parts = getSitemapPartCount(cleanOrigin);
   const entries: string[] = [];
   for (let i = 1; i <= parts; i++) {
@@ -4338,7 +4338,7 @@ export function generateSitemapIndexXml(origin = "https://www.pyaresmmpanel.com"
 
 export function generateSitemapChunkXml(part: number, origin = "https://www.pyaresmmpanel.com"): string {
   const cleanOrigin = origin.replace(/\/+$/, "");
-  const today = "2026-12-22";
+  const today = new Date().toISOString().slice(0, 10);
   const isDotCom = isDotComOrigin(cleanOrigin);
   const totalCount = isDotCom
     ? TOTAL_BASE_PAGES_COUNT
