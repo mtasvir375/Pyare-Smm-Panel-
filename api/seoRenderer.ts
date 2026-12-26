@@ -104,8 +104,10 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
 
   const isRoadRoller = page.category === "Road Roller";
 
+  // Always strip homepage JSON-LD blocks (Product/FAQPage) so /p/ pages never emit duplicate FAQPage schema
+  html = html.replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, "");
+
   if (isRoadRoller) {
-    html = html.replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, "");
     html = html.replace(/<meta\s+name="application-name"\s+content="[^"]*"\s*\/?>/i, `<meta name="application-name" content="Katihar Road Roller Service" />`);
     html = html.replace(/<meta\s+name="author"\s+content="[^"]*"\s*\/?>/i, `<meta name="author" content="Katihar Road Roller Rental Service" />`);
     html = html.replace(/<meta\s+name="publisher"\s+content="[^"]*"\s*\/?>/i, `<meta name="publisher" content="Katihar Road Roller Rental Service" />`);

@@ -29,14 +29,26 @@ const COM_H1_ANGLES = [
 
 const COM_DESC_TEMPLATES = [
   (kw: string, cat: string) =>
-    `Scale ${cat} faster with ${kw} on PyareSMMPanel.com. Direct reseller rates, password-free public link orders, and 24/7 Paytm/PhonePe UPI top-ups.`,
+    `${kw} on PyareSMMPanel.com. Direct reseller ${cat} rates, password-free public link orders, and instant UPI QR top-ups.`,
   (kw: string, cat: string) =>
-    `Get reliable ${kw} for ${cat} creators and agencies. Transparent INR pricing, live status tracking, and auto-refund protection at PyareSMMPanel.com.`,
+    `Order ${kw} on PyareSMMPanel.com. Transparent INR ${cat} pricing, live tracking, refill support, and auto-refund protection.`,
   (kw: string, cat: string) =>
-    `Compare ${kw} packages on PyareSMMPanel.com — built for Indian ${cat} marketers who want quick start times, refill options, and instant UPI wallet credits.`,
+    `Compare ${kw} plans on PyareSMMPanel.com for Indian ${cat} creators — fast start times, refill options, and instant UPI.`,
   (kw: string, cat: string) =>
-    `Start your ${kw} campaign in under a minute on PyareSMMPanel.com. Zero login password required, wholesale ${cat} pricing, and automatic QR verification.`
+    `Start ${kw} in under a minute on PyareSMMPanel.com. No password needed, wholesale ${cat} rates, and auto QR verification.`
 ];
+
+function truncateClean(text: string, maxLen: number): string {
+  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  if (clean.length <= maxLen) return clean;
+  const sliced = clean.slice(0, maxLen);
+  const lastSpace = sliced.lastIndexOf(" ");
+  const cut = lastSpace > Math.floor(maxLen * 0.6) ? sliced.slice(0, lastSpace) : sliced;
+  return cut
+    .replace(/[\s,|–—\-:;(]+$/, "")
+    .replace(/\s+\b(at|and|for|with|on|to|of|in|by|or|the|a|an)$/i, "")
+    .trim();
+}
 
 export function applyDomainSeoVariant<T extends Record<string, any>>(page: T, origin?: string): T {
   if (!page || !isDotComOrigin(origin) || page.category === "Road Roller") {
@@ -50,10 +62,17 @@ export function applyDomainSeoVariant<T extends Record<string, any>>(page: T, or
   const cat = String(page.category || "Social Media").trim();
 
   const suffix = COM_TITLE_SUFFIXES[h % COM_TITLE_SUFFIXES.length];
-  const baseTitle = `${kw} | ${suffix}`;
-  const title = baseTitle.length <= 58 ? `${baseTitle} – PyareSMMPanel.com` : `${kw.slice(0, 38)} | PyareSMMPanel.com`;
+  const kwHasBrand = kw.toLowerCase().includes("pyaresmmpanel");
+  const title = kwHasBrand
+    ? `${truncateClean(kw, 48)} | ${suffix}`
+    : `${truncateClean(kw, 36)} | ${suffix} – PyareSMMPanel.com`.length <= 68
+      ? `${truncateClean(kw, 36)} | ${suffix} – PyareSMMPanel.com`
+      : `${truncateClean(kw, 44)} | PyareSMMPanel.com`;
 
-  const metaDesc = COM_DESC_TEMPLATES[h % COM_DESC_TEMPLATES.length](kw, cat).slice(0, 160);
+  const metaDesc = truncateClean(
+    COM_DESC_TEMPLATES[h % COM_DESC_TEMPLATES.length](kw, cat),
+    158
+  );
   const h1 = COM_H1_ANGLES[h % COM_H1_ANGLES.length](kw);
 
   const introVariations = [

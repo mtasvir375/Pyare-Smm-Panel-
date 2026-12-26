@@ -3904,14 +3904,26 @@ const COM_H1_ANGLES_SEO = [
 
 const COM_DESC_TEMPLATES_SEO = [
   (kw: string, cat: string) =>
-    `Scale ${cat} faster with ${kw} on PyareSMMPanel.com. Direct reseller rates, password-free public link orders, and 24/7 Paytm/PhonePe UPI top-ups.`,
+    `${kw} on PyareSMMPanel.com. Direct reseller ${cat} rates, password-free public link orders, and instant UPI QR top-ups.`,
   (kw: string, cat: string) =>
-    `Get reliable ${kw} for ${cat} creators and agencies. Transparent INR pricing, live status tracking, and auto-refund protection at PyareSMMPanel.com.`,
+    `Order ${kw} on PyareSMMPanel.com. Transparent INR ${cat} pricing, live tracking, refill support, and auto-refund protection.`,
   (kw: string, cat: string) =>
-    `Compare ${kw} packages on PyareSMMPanel.com — built for Indian ${cat} marketers who want quick start times, refill options, and instant UPI wallet credits.`,
+    `Compare ${kw} plans on PyareSMMPanel.com for Indian ${cat} creators — fast start times, refill options, and instant UPI.`,
   (kw: string, cat: string) =>
-    `Start your ${kw} campaign in under a minute on PyareSMMPanel.com. Zero login password required, wholesale ${cat} pricing, and automatic QR verification.`
+    `Start ${kw} in under a minute on PyareSMMPanel.com. No password needed, wholesale ${cat} rates, and auto QR verification.`
 ];
+
+function truncateCleanSeo(text: string, maxLen: number): string {
+  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  if (clean.length <= maxLen) return clean;
+  const sliced = clean.slice(0, maxLen);
+  const lastSpace = sliced.lastIndexOf(" ");
+  const cut = lastSpace > Math.floor(maxLen * 0.6) ? sliced.slice(0, lastSpace) : sliced;
+  return cut
+    .replace(/[\s,|–—\-:;(]+$/, "")
+    .replace(/\s+\b(at|and|for|with|on|to|of|in|by|or|the|a|an)$/i, "")
+    .trim();
+}
 
 function applyDomainSeoVariantLocal<T extends Record<string, any>>(page: T, origin?: string): T {
   if (!page || !isDotComOrigin(origin) || page.category === "Road Roller") {
@@ -3923,9 +3935,16 @@ function applyDomainSeoVariantLocal<T extends Record<string, any>>(page: T, orig
   const secKw = String(page.secondaryKeyword || `${page.category || "Social Media"} growth`).trim();
   const cat = String(page.category || "Social Media").trim();
   const suffix = COM_TITLE_SUFFIXES_SEO[h % COM_TITLE_SUFFIXES_SEO.length];
-  const baseTitle = `${kw} | ${suffix}`;
-  const title = baseTitle.length <= 58 ? `${baseTitle} – PyareSMMPanel.com` : `${kw.slice(0, 38)} | PyareSMMPanel.com`;
-  const metaDesc = COM_DESC_TEMPLATES_SEO[h % COM_DESC_TEMPLATES_SEO.length](kw, cat).slice(0, 160);
+  const kwHasBrand = kw.toLowerCase().includes("pyaresmmpanel");
+  const title = kwHasBrand
+    ? `${truncateCleanSeo(kw, 48)} | ${suffix}`
+    : `${truncateCleanSeo(kw, 36)} | ${suffix} – PyareSMMPanel.com`.length <= 68
+      ? `${truncateCleanSeo(kw, 36)} | ${suffix} – PyareSMMPanel.com`
+      : `${truncateCleanSeo(kw, 44)} | PyareSMMPanel.com`;
+  const metaDesc = truncateCleanSeo(
+    COM_DESC_TEMPLATES_SEO[h % COM_DESC_TEMPLATES_SEO.length](kw, cat),
+    158
+  );
   const h1 = COM_H1_ANGLES_SEO[h % COM_H1_ANGLES_SEO.length](kw);
   const introVariations = [
     `PyareSMMPanel.com par ${kw} ab seedha wholesale creator aur reseller rate par uplabdh hai. Chahe aap ${cat} influencer hon ya agency client handle karte hon, bina password diye sirf public link se turant order lagayein.`,
@@ -4053,8 +4072,10 @@ export function renderLandingPageHtml(baseHtml: string, slug?: string, origin = 
 
   const isRoadRoller = page.category === "Road Roller";
 
+  // Always strip homepage JSON-LD blocks (Product/FAQPage) so /p/ pages never emit duplicate FAQPage schema
+  html = html.replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, "");
+
   if (isRoadRoller) {
-    html = html.replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, "");
     html = html.replace(/<meta\s+name="application-name"\s+content="[^"]*"\s*\/?>/i, `<meta name="application-name" content="Katihar Road Roller Service" />`);
     html = html.replace(/<meta\s+name="author"\s+content="[^"]*"\s*\/?>/i, `<meta name="author" content="Katihar Road Roller Rental Service" />`);
     html = html.replace(/<meta\s+name="publisher"\s+content="[^"]*"\s*\/?>/i, `<meta name="publisher" content="Katihar Road Roller Rental Service" />`);
@@ -4364,7 +4385,9 @@ export default async function handler(req: any, res: any) {
         "Disallow: /",
         "",
         "User-agent: Googlebot",
+        "User-agent: Googlebot-Image",
         "User-agent: Google-InspectionTool",
+        "User-agent: GoogleOther",
         "User-agent: Bingbot",
         "User-agent: DuckDuckBot",
         "User-agent: Applebot",
@@ -4478,6 +4501,26 @@ export default async function handler(req: any, res: any) {
       res.setHeader("X-Robots-Tag", "noindex, nofollow");
       res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=86400");
       return res.status(410).send(removedHtml);
+    }
+
+    const cleanSlug = String(slug || "").trim().replace(/^\/+|\/+$/g, "");
+    if (cleanSlug && !resolveLandingPageBySlug(cleanSlug)) {
+      let notFoundHtml = baseHtml
+        .replace(/<title>[\s\S]*?<\/title>/i, `<title>Page Not Found | Pyare SMM Panel</title>`)
+        .replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, "");
+      if (/<meta\s+name="robots"[^>]*>/i.test(notFoundHtml)) {
+        notFoundHtml = notFoundHtml.replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, `<meta name="robots" content="noindex, nofollow" />`);
+      } else {
+        notFoundHtml = notFoundHtml.replace(/<\/head>/i, `    <meta name="robots" content="noindex, nofollow" />\n  </head>`);
+      }
+      notFoundHtml = notFoundHtml.replace(
+        /<div\s+id="root"\s*><\/div>/i,
+        `<div id="root"><main style="max-width:640px;margin:80px auto;padding:24px;text-align:center;font-family:system-ui,-apple-system,sans-serif;color:#111827;"><h1>404 — Page Not Found</h1><p>This page does not exist. Explore our services below.</p><p><a href="/" style="color:#4f46e5;font-weight:700;">Homepage</a> &middot; <a href="/services" style="color:#4f46e5;font-weight:700;">All Services</a></p></main></div>`
+      );
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("X-Robots-Tag", "noindex, nofollow");
+      res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=86400");
+      return res.status(404).send(notFoundHtml);
     }
 
     const renderedHtml = renderLandingPageHtml(baseHtml, slug, requestOrigin);

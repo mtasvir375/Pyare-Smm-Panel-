@@ -362,6 +362,23 @@ export default {
     const url = new URL(request.url);
     const pathname = url.pathname;
 
+    // 0. Canonical 301 redirect: apex pyaresmmpanel.com -> www.pyaresmmpanel.com (skip API/auth/webhooks & POST)
+    if (
+      url.hostname.toLowerCase() === "pyaresmmpanel.com" &&
+      (request.method === "GET" || request.method === "HEAD") &&
+      !pathname.startsWith("/api/") &&
+      !pathname.startsWith("/__/auth/")
+    ) {
+      const target = `https://www.pyaresmmpanel.com${pathname}${url.search}`;
+      return new Response(null, {
+        status: 301,
+        headers: {
+          location: target,
+          "cache-control": "public, max-age=86400"
+        }
+      });
+    }
+
     // 1. Firebase Auth Proxy (keeps Google Login seamless on both .com and .online)
     if (pathname.startsWith("/__/auth/")) {
       return proxyFirebaseAuth(request, url);
