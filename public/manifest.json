@@ -1,8 +1,10 @@
 {
+  "id": "/",
   "name": "Pyare SMM Panel",
   "short_name": "Pyare SMM",
   "description": "Best and Cheapest SMM Panel in India",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#6366f1",
@@ -11,13 +13,13 @@
       "src": "/favicon-192x192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/favicon.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

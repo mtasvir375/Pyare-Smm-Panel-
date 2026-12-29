@@ -5,6 +5,12 @@ import App from './App.tsx';
 import './index.css';
 import { AuthProvider } from './context/AuthContext.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
+import './hooks/usePWAInstall.ts';
+
+// Register lightweight installability service worker (separate from /sw.js)
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator && window.location.protocol === 'https:') {
+  navigator.serviceWorker.register('/pwa-sw.js', { scope: '/' }).catch(() => {});
+}
 
 // Native App feel: Prevent long-press browser copy/select menu on UI elements, while keeping inputs interactive
 if (typeof window !== 'undefined') {

@@ -21,8 +21,10 @@ import {
   Share2,
   Clock,
   CheckCircle2,
-  XCircle
+  XCircle,
+  Download
 } from "lucide-react";
+import { usePWAInstall } from "@/hooks/usePWAInstall";
 
 import axios from "axios";
 
@@ -85,6 +87,7 @@ export default function Profile() {
   const [isAddFundsOpen, setIsAddFundsOpen] = useState(false);
   const [isSuccessPopupOpen, setIsSuccessPopupOpen] = useState(false);
   const [isReferralOpen, setIsReferralOpen] = useState(false);
+  const { isInstallable, isInstalled, install } = usePWAInstall();
   const [successDetails, setSuccessDetails] = useState<{ amount: number; balance: number } | null>(null);
   const [paymentStep, setPaymentStep] = useState<"amount" | "payment">("amount");
   const [amount, setAmount] = useState("");
@@ -610,6 +613,24 @@ export default function Profile() {
       color: "text-pink-500", 
       onClick: () => setIsReferralOpen(true) 
     },
+    ...(!isInstalled
+      ? [
+          {
+            icon: Download,
+            label: "Download App",
+            color: "text-orange-500",
+            value: isInstallable ? "Install" : undefined,
+            onClick: async () => {
+              const outcome = await install();
+              if (outcome === "accepted") {
+                toast.success("Pyare SMM App installed successfully!");
+              } else if (outcome === "unavailable") {
+                toast.info("Open pyaresmmpanel.com in Chrome to get the instant Install popup.");
+              }
+            }
+          }
+        ]
+      : []),
   ];
 
   if (authLoading) {
