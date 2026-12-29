@@ -17,7 +17,7 @@ import {
   searchCtr10k
 } from "./landingPagesCtr10k";
 
-export const ONLINE_SITEMAP_CAP = 10000;
+export const ONLINE_SITEMAP_CAP = 0;
 
 export interface LandingPageConfig {
   slug: string;

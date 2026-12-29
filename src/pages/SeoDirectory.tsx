@@ -106,11 +106,18 @@ export default function SeoDirectory() {
       ? "https://www.pyaresmmpanel.online"
       : activeOrigin;
 
-  const categoryCounts = useMemo(() => getTotalCategoryCounts(), []);
+  const isOnlineHost =
+    !activeHost.includes("pyaresmmpanel.com") && activeHost.includes("pyaresmmpanel.online");
+
+  const categoryCounts = useMemo(
+    () => (isOnlineHost ? ({ All: 0 } as Record<string, number>) : getTotalCategoryCounts()),
+    [isOnlineHost]
+  );
 
   const results = useMemo(() => {
+    if (isOnlineHost) return [];
     return searchAllLandingPages(query, activeCategory, 48);
-  }, [query, activeCategory]);
+  }, [isOnlineHost, query, activeCategory]);
 
   useEffect(() => {
     const pageUrl = `${canonicalOrigin}/services`;

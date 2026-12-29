@@ -41,16 +41,12 @@ export function resolveSeoOrigin(hostHeader?: string, protoHeader?: string): str
   return "https://www.pyaresmmpanel.com";
 }
 
-export function isRemovedOnlineSlug(slug?: string, origin?: string): boolean {
+export function isRemovedOnlineSlug(_slug?: string, origin?: string): boolean {
   const cleanOrigin = String(origin || "").toLowerCase();
   if (isDotComOrigin(cleanOrigin) || !cleanOrigin.includes("pyaresmmpanel.online")) {
     return false;
   }
-  const clean = String(slug || "").trim().replace(/^\/+|\/+$/g, "");
-  if (!clean) return false;
-  const found = resolveLandingPageBySlug(clean);
-  if (!found) return true;
-  return getLandingPageIndexBySlug(found.slug) >= ONLINE_SITEMAP_CAP;
+  return true;
 }
 
 export function renderRemovedOnlinePageHtml(baseHtml: string): string {
@@ -351,6 +347,9 @@ export function generateSitemapChunkXml(part: number, origin = "https://www.pyar
     ? TOTAL_BASE_PAGES_COUNT
     : Math.min(ONLINE_SITEMAP_CAP, TOTAL_LANDING_PAGES_COUNT);
   const partsCount = getSitemapPartCount(cleanOrigin);
+  if (partsCount === 0 || totalCount === 0) {
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n`;
+  }
   const safePart = Math.max(1, Math.min(partsCount, Math.floor(part || 1)));
   const start = (safePart - 1) * SITEMAP_CHUNK_SIZE;
   const end = Math.min(totalCount, start + SITEMAP_CHUNK_SIZE);

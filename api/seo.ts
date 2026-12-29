@@ -3340,7 +3340,7 @@ export const landingPagesIndexBySlug: Map<string, number> = new Map(
   landingPages.map((lp, idx) => [lp.slug, idx])
 );
 
-export const ONLINE_SITEMAP_CAP = 10000;
+export const ONLINE_SITEMAP_CAP = 0;
 const BASE_PLUS_50K_COUNT = landingPages.length + VIRTUAL_50K_COUNT;
 export const TOTAL_BASE_PAGES_COUNT = BASE_PLUS_50K_COUNT + VIRTUAL_CTR_10K_COUNT;
 export const TOTAL_LANDING_PAGES_COUNT = TOTAL_BASE_PAGES_COUNT;
@@ -4037,16 +4037,12 @@ function applyDomainSeoVariantLocal<T extends Record<string, any>>(page: T, orig
   };
 }
 
-export function isRemovedOnlineSlug(slug?: string, origin?: string): boolean {
+export function isRemovedOnlineSlug(_slug?: string, origin?: string): boolean {
   const cleanOrigin = String(origin || "").toLowerCase();
   if (isDotComOrigin(cleanOrigin) || !cleanOrigin.includes("pyaresmmpanel.online")) {
     return false;
   }
-  const clean = String(slug || "").trim().replace(/^\/+|\/+$/g, "");
-  if (!clean) return false;
-  const found = resolveLandingPageBySlug(clean);
-  if (!found) return true;
-  return getLandingPageIndexBySlug(found.slug) >= ONLINE_SITEMAP_CAP;
+  return true;
 }
 
 export function renderRemovedOnlinePageHtml(baseHtml: string): string {
@@ -4344,6 +4340,9 @@ export function generateSitemapChunkXml(part: number, origin = "https://www.pyar
     ? TOTAL_BASE_PAGES_COUNT
     : Math.min(ONLINE_SITEMAP_CAP, TOTAL_LANDING_PAGES_COUNT);
   const partsCount = getSitemapPartCount(cleanOrigin);
+  if (partsCount === 0 || totalCount === 0) {
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n`;
+  }
   const safePart = Math.max(1, Math.min(partsCount, Math.floor(part || 1)));
   const start = (safePart - 1) * SITEMAP_CHUNK_SIZE;
   const end = Math.min(totalCount, start + SITEMAP_CHUNK_SIZE);

@@ -84,7 +84,7 @@ export default function LandingPage() {
     const isOnlineHost =
       !isDotComOrigin(activeOrigin) && activeOrigin.toLowerCase().includes("pyaresmmpanel.online");
     const found = slug ? resolveLandingPageBySlug(slug) : undefined;
-    if (isOnlineHost && slug && (!found || getLandingPageIndexBySlug(found.slug) >= ONLINE_SITEMAP_CAP)) {
+    if (isOnlineHost) {
       setRemovedOnOnline(true);
       setPageConfig(null);
       document.title = "Page Removed";
