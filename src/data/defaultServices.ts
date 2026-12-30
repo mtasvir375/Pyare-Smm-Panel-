@@ -47,6 +47,8 @@ export const DEFAULT_SETTINGS = {
   qrGenerateMode: "auto" as "auto" | "button",
   voiceGuideEnabled: false,
   voiceGuideId: "voice-1",
+  minDepositAmount: 1,
+  maxDepositAmount: 500000,
   qrAutoEnabled: false,
   selectedTheme: "amber",
   selectedFestivalTheme: "none",

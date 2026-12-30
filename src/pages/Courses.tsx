@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils";
 import imageCompression from "browser-image-compression";
 import { QRCodeSVG } from "qrcode.react";
 import { InstantZeroUtrPayment } from "@/components/payment/InstantZeroUtrPayment";
-import { playVoiceGuide, stopVoiceGuide, unlockVoiceGuide } from "@/lib/voiceGuide";
+import { playVoiceGuide, stopVoiceGuide, preloadVoiceGuide, isVoiceGuideRunningFor } from "@/lib/voiceGuide";
 
 const CATEGORIES = ["All", "Instagram", "YouTube", "Facebook", "TikTok", "Telegram", "Other"];
 
@@ -266,14 +266,28 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
     }
   }, [isAddFundsOpen]);
 
-  // Hindi Voice Guide synced to exact active screen inside Add Funds modal
+  const minDeposit = Math.max(1, Number(paymentSettings?.minDepositAmount) || 1);
+  const maxDeposit = Math.max(minDeposit, Number(paymentSettings?.maxDepositAmount) || 500000);
+  const numericDepositAmount = Number(depositAmount);
+  const isDepositInRange =
+    !!depositAmount &&
+    Number.isFinite(numericDepositAmount) &&
+    numericDepositAmount >= minDeposit &&
+    numericDepositAmount <= maxDeposit;
+
+  // Preload active Hindi voice clips as soon as voice guide is enabled so playback starts synchronously on tap
   const isVoiceGuideOn = !!paymentSettings?.voiceGuideEnabled;
   const activeVoiceId = paymentSettings?.voiceGuideId || "voice-1";
   const isQrVoiceScreen =
     isAddFundsOpen &&
-    !!depositAmount &&
-    Number(depositAmount) > 0 &&
+    isDepositInRange &&
     (paymentSettings?.qrGenerateMode !== "button" || qrTriggeredAmount === depositAmount.trim());
+
+  useEffect(() => {
+    if (isVoiceGuideOn) {
+      preloadVoiceGuide(activeVoiceId);
+    }
+  }, [isVoiceGuideOn, activeVoiceId]);
 
   useEffect(() => {
     if (!isAddFundsOpen || !isVoiceGuideOn || voiceMuted) {
@@ -281,7 +295,9 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
       return;
     }
     const screen = isQrVoiceScreen ? "qr" : "amount";
-    playVoiceGuide(activeVoiceId, screen);
+    if (!isVoiceGuideRunningFor(activeVoiceId, screen)) {
+      playVoiceGuide(activeVoiceId, screen, { maxPlays: 2, repeatDelayMs: 5000 });
+    }
   }, [isAddFundsOpen, isVoiceGuideOn, voiceMuted, isQrVoiceScreen, activeVoiceId]);
 
   useEffect(() => {
@@ -651,6 +667,14 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
       toast.error("Please enter an amount");
       return;
     }
+    if (!Number.isFinite(numericDepositAmount) || numericDepositAmount < minDeposit) {
+      toast.error(`Minimum deposit amount is ₹${minDeposit}.`);
+      return;
+    }
+    if (numericDepositAmount > maxDeposit) {
+      toast.error(`Maximum deposit amount is ₹${maxDeposit.toLocaleString("en-IN")}.`);
+      return;
+    }
 
     const cleanUtr = utr.replace(/\D/g, "");
     if (cleanUtr.length !== 12) {
@@ -707,8 +731,12 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
   };
 
   const handleRazorpayPayment = async () => {
-    if (!depositAmount || Number(depositAmount) < 1) {
-      toast.error("Minimum amount is ₹1");
+    if (!depositAmount || numericDepositAmount < minDeposit) {
+      toast.error(`Minimum deposit amount is ₹${minDeposit}.`);
+      return;
+    }
+    if (numericDepositAmount > maxDeposit) {
+      toast.error(`Maximum deposit amount is ₹${maxDeposit.toLocaleString("en-IN")}.`);
       return;
     }
 
@@ -760,8 +788,12 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
   };
 
   const handlePhonePePayment = async () => {
-    if (!depositAmount || Number(depositAmount) < 1) {
-      toast.error("Minimum amount is ₹1");
+    if (!depositAmount || numericDepositAmount < minDeposit) {
+      toast.error(`Minimum deposit amount is ₹${minDeposit}.`);
+      return;
+    }
+    if (numericDepositAmount > maxDeposit) {
+      toast.error(`Maximum deposit amount is ₹${maxDeposit.toLocaleString("en-IN")}.`);
       return;
     }
 
@@ -788,8 +820,12 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
   };
 
   const handlePaytmPayment = async () => {
-    if (!depositAmount || Number(depositAmount) < 1) {
-      toast.error("Minimum amount is ₹1");
+    if (!depositAmount || numericDepositAmount < minDeposit) {
+      toast.error(`Minimum deposit amount is ₹${minDeposit}.`);
+      return;
+    }
+    if (numericDepositAmount > maxDeposit) {
+      toast.error(`Maximum deposit amount is ₹${maxDeposit.toLocaleString("en-IN")}.`);
       return;
     }
 
@@ -906,8 +942,13 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
               className="rounded-full h-7 text-[10px] font-extrabold uppercase px-4 shadow-md bg-primary hover:brightness-110 text-primary-foreground border-none transition-all duration-200 active:scale-95 shadow-primary/25 cursor-pointer"
               onClick={async () => {
                 setVoiceMuted(false);
-                unlockVoiceGuide();
                 setIsAddFundsOpen(true);
+                if (paymentSettings?.voiceGuideEnabled) {
+                  playVoiceGuide(paymentSettings?.voiceGuideId || "voice-1", "amount", {
+                    maxPlays: 2,
+                    repeatDelayMs: 5000
+                  });
+                }
                 try {
                   const { getCachedSettings } = await import("@/lib/cache");
                   const settingsData = await getCachedSettings(false);
@@ -1250,7 +1291,10 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
                   onClick={() => {
                     if (voiceMuted) {
                       setVoiceMuted(false);
-                      unlockVoiceGuide();
+                      playVoiceGuide(activeVoiceId, isQrVoiceScreen ? "qr" : "amount", {
+                        maxPlays: 2,
+                        repeatDelayMs: 5000
+                      });
                     } else {
                       setVoiceMuted(true);
                       stopVoiceGuide();
@@ -1279,7 +1323,9 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
               <label className="text-xs font-bold text-gray-700">1. Enter Amount (₹)</label>
               <Input 
                 type="number" 
-                placeholder="e.g. 500" 
+                min={minDeposit}
+                max={maxDeposit}
+                placeholder={`e.g. ${Math.max(minDeposit, 100)}`} 
                 value={depositAmount}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -1292,15 +1338,37 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
                   if (
                     e.key === "Enter" &&
                     paymentSettings?.qrGenerateMode === "button" &&
-                    depositAmount &&
-                    Number(depositAmount) > 0
+                    depositAmount
                   ) {
                     e.preventDefault();
+                    if (!Number.isFinite(numericDepositAmount) || numericDepositAmount < minDeposit) {
+                      toast.error(`Minimum deposit amount is ₹${minDeposit}.`);
+                      return;
+                    }
+                    if (numericDepositAmount > maxDeposit) {
+                      toast.error(`Maximum deposit amount is ₹${maxDeposit.toLocaleString("en-IN")}.`);
+                      return;
+                    }
                     setQrTriggeredAmount(depositAmount.trim());
+                    if (isVoiceGuideOn && !voiceMuted) {
+                      playVoiceGuide(activeVoiceId, "qr", { maxPlays: 2, repeatDelayMs: 5000 });
+                    }
                   }
                 }}
                 className="rounded-xl h-9 text-base font-bold"
               />
+              <div className="flex items-center justify-between text-[11px] font-medium px-0.5">
+                <span className="text-gray-500">
+                  Min: ₹{minDeposit.toLocaleString("en-IN")} • Max: ₹{maxDeposit.toLocaleString("en-IN")}
+                </span>
+                {!!depositAmount && !isDepositInRange && (
+                  <span className="text-red-600 font-semibold">
+                    {numericDepositAmount < minDeposit
+                      ? `Min ₹${minDeposit}`
+                      : `Max ₹${maxDeposit.toLocaleString("en-IN")}`}
+                  </span>
+                )}
+              </div>
             </div>
 
             {(() => {
@@ -1308,8 +1376,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
               const isInstantQrEnabled = paymentSettings?.instantQrEnabled !== false;
               const isManualQrEnabled = paymentSettings?.manualQrEnabled !== false;
               const isButtonQrMode = paymentSettings?.qrGenerateMode === "button";
-              const parsedAmount = Number(depositAmount);
-              const hasValidAmount = !!depositAmount && parsedAmount > 0;
+              const hasValidAmount = isDepositInRange;
               const isQrReady = hasValidAmount && (!isButtonQrMode || qrTriggeredAmount === depositAmount.trim());
               
               // Count available methods
@@ -1335,12 +1402,22 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
                     <Button
                       type="button"
                       onClick={() => {
-                        if (!hasValidAmount) {
+                        if (!depositAmount || !Number.isFinite(numericDepositAmount) || numericDepositAmount <= 0) {
                           toast.error("Please enter a valid amount first.");
                           return;
                         }
-                        unlockVoiceGuide();
+                        if (numericDepositAmount < minDeposit) {
+                          toast.error(`Minimum deposit amount is ₹${minDeposit}.`);
+                          return;
+                        }
+                        if (numericDepositAmount > maxDeposit) {
+                          toast.error(`Maximum deposit amount is ₹${maxDeposit.toLocaleString("en-IN")}.`);
+                          return;
+                        }
                         setQrTriggeredAmount(depositAmount.trim());
+                        if (isVoiceGuideOn && !voiceMuted) {
+                          playVoiceGuide(activeVoiceId, "qr", { maxPlays: 2, repeatDelayMs: 5000 });
+                        }
                       }}
                       disabled={!hasValidAmount}
                       className="w-full h-11 rounded-xl text-sm font-bold shadow-md bg-primary hover:brightness-110 text-primary-foreground flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
@@ -1571,12 +1648,12 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
             })()}
           </div>
 
-          {paymentMethod === "manual" && paymentSettings?.manualQrEnabled !== false && (paymentSettings?.qrGenerateMode !== "button" || (!!depositAmount && Number(depositAmount) > 0 && qrTriggeredAmount === depositAmount.trim())) && (
+          {paymentMethod === "manual" && paymentSettings?.manualQrEnabled !== false && isDepositInRange && (paymentSettings?.qrGenerateMode !== "button" || qrTriggeredAmount === depositAmount.trim()) && (
             <DialogFooter>
               <Button 
                 className="w-full h-12 rounded-xl text-base font-bold shadow-lg bg-emerald-600 hover:bg-emerald-700 text-white" 
                 onClick={handleAddFunds}
-                disabled={isUploading || !depositAmount || Number(depositAmount) <= 0 || !utr || utr.replace(/\D/g, '').length !== 12}
+                disabled={isUploading || !isDepositInRange || !utr || utr.replace(/\D/g, '').length !== 12}
               >
                 {isUploading ? (
                   <>

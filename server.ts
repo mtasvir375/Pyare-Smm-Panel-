@@ -4284,8 +4284,20 @@ export async function startServer() {
       }
       const { amount, userId: reqUserId, userEmail } = req.body || {};
       const numAmount = Number(amount);
-      if (!Number.isFinite(numAmount) || numAmount < 1 || numAmount > 1000000) {
-        return res.status(400).json({ success: false, error: "Minimum deposit amount is ₹1." });
+      if (!Number.isFinite(numAmount) || numAmount <= 0) {
+        return res.status(400).json({ success: false, error: "Please enter a valid deposit amount." });
+      }
+      let paymentSettingsDoc: any = serverCache.settings?.data || null;
+      if (!paymentSettingsDoc || (paymentSettingsDoc.minDepositAmount === undefined && paymentSettingsDoc.maxDepositAmount === undefined)) {
+        paymentSettingsDoc = (await getTursoDoc("settings", "payment").catch(() => null)) || paymentSettingsDoc || {};
+      }
+      const minDeposit = Math.max(1, Number(paymentSettingsDoc?.minDepositAmount) || 1);
+      const maxDeposit = Math.max(minDeposit, Number(paymentSettingsDoc?.maxDepositAmount) || 500000);
+      if (numAmount < minDeposit) {
+        return res.status(400).json({ success: false, error: `Minimum deposit amount is ₹${minDeposit}.` });
+      }
+      if (numAmount > maxDeposit) {
+        return res.status(400).json({ success: false, error: `Maximum deposit amount is ₹${maxDeposit.toLocaleString("en-IN")}.` });
       }
       const requestedUid = String(reqUserId || authUser.uid).trim();
       if (!authUser.isAdmin && requestedUid !== authUser.uid) {
@@ -4796,7 +4808,7 @@ export async function startServer() {
       return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
     }
     try {
-      const { upiId, payeeName, botToken, chatId, instantQrEnabled, manualQrEnabled, qrGenerateMode, voiceGuideEnabled, voiceGuideId, action } = req.body || {};
+      const { upiId, payeeName, botToken, chatId, instantQrEnabled, manualQrEnabled, qrGenerateMode, voiceGuideEnabled, voiceGuideId, minDepositAmount, maxDepositAmount, action } = req.body || {};
       const updates: any = {};
 
       if (upiId !== undefined && String(upiId).trim().length > 0) {
@@ -4828,6 +4840,14 @@ export async function startServer() {
       if (["voice-1", "voice-2", "voice-3", "voice-4"].includes(String(voiceGuideId || ""))) {
         updates.voiceGuideId = String(voiceGuideId);
       }
+      const parsedMinDep = Number(minDepositAmount);
+      if (minDepositAmount !== undefined && Number.isFinite(parsedMinDep) && parsedMinDep >= 1) {
+        updates.minDepositAmount = Math.floor(parsedMinDep);
+      }
+      const parsedMaxDep = Number(maxDepositAmount);
+      if (maxDepositAmount !== undefined && Number.isFinite(parsedMaxDep) && parsedMaxDep >= 1) {
+        updates.maxDepositAmount = Math.floor(parsedMaxDep);
+      }
 
       if (Object.keys(updates).length > 0) {
         const fullCfg = saveTelegramConfig(updates);
@@ -4844,6 +4864,8 @@ export async function startServer() {
           if (updates.qrGenerateMode !== undefined) paymentDocUpdate.qrGenerateMode = updates.qrGenerateMode;
           if (updates.voiceGuideEnabled !== undefined) paymentDocUpdate.voiceGuideEnabled = updates.voiceGuideEnabled;
           if (updates.voiceGuideId !== undefined) paymentDocUpdate.voiceGuideId = updates.voiceGuideId;
+          if (updates.minDepositAmount !== undefined) paymentDocUpdate.minDepositAmount = updates.minDepositAmount;
+          if (updates.maxDepositAmount !== undefined) paymentDocUpdate.maxDepositAmount = updates.maxDepositAmount;
 
           if (Object.keys(paymentDocUpdate).length > 0) {
             await setDocSafe("settings", "payment", paymentDocUpdate);

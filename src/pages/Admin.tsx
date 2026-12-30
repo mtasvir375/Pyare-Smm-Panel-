@@ -350,6 +350,8 @@ export default function Admin() {
   const [voiceGuideEnabled, setVoiceGuideEnabled] = useState(false);
   const [voiceGuideId, setVoiceGuideId] = useState<VoiceGuideId>("voice-1");
   const [previewingVoiceKey, setPreviewingVoiceKey] = useState<string | null>(null);
+  const [minDepositAmount, setMinDepositAmount] = useState("1");
+  const [maxDepositAmount, setMaxDepositAmount] = useState("500000");
   const [razorpayEnabled, setRazorpayEnabled] = useState(false);
   const [razorpayKeyId, setRazorpayKeyId] = useState("");
   const [razorpayKeySecret, setRazorpayKeySecret] = useState("");
@@ -934,6 +936,10 @@ export default function Admin() {
           setQrGenerateMode(settingsData.qrGenerateMode === "button" ? "button" : "auto");
           setVoiceGuideEnabled(!!settingsData.voiceGuideEnabled);
           setVoiceGuideId(normalizeVoiceGuideId(settingsData.voiceGuideId));
+          const loadedMin = Math.max(1, Number(settingsData.minDepositAmount) || 1);
+          const loadedMax = Math.max(loadedMin, Number(settingsData.maxDepositAmount) || 500000);
+          setMinDepositAmount(String(loadedMin));
+          setMaxDepositAmount(String(loadedMax));
           setRazorpayEnabled(settingsData.razorpayEnabled || false);
           setRazorpayKeyId(settingsData.razorpayKeyId || "");
           setRazorpayKeySecret(settingsData.razorpayKeySecret || "");
@@ -1190,6 +1196,21 @@ export default function Admin() {
       const cleanKey = providerApiKey.trim();
       let cleanBackend = backendApiUrl.trim();
 
+      const parsedMinDeposit = minDepositAmount.trim() === "" ? 1 : Number(minDepositAmount);
+      const parsedMaxDeposit = maxDepositAmount.trim() === "" ? 500000 : Number(maxDepositAmount);
+      if (!Number.isFinite(parsedMinDeposit) || parsedMinDeposit < 1) {
+        toast.error("Minimum deposit amount kam se kam ₹1 hona chahiye.");
+        setSavingQr(false);
+        return;
+      }
+      if (!Number.isFinite(parsedMaxDeposit) || parsedMaxDeposit < parsedMinDeposit) {
+        toast.error("Maximum deposit amount minimum deposit se chhota nahi ho sakta.");
+        setSavingQr(false);
+        return;
+      }
+      const cleanMinDeposit = Math.floor(parsedMinDeposit);
+      const cleanMaxDeposit = Math.floor(parsedMaxDeposit);
+
       const settingsPayload = {
         paymentQrUrl: base64,
         upiId: upiId.trim(),
@@ -1211,6 +1232,8 @@ export default function Admin() {
         qrGenerateMode: qrGenerateMode,
         voiceGuideEnabled: voiceGuideEnabled,
         voiceGuideId: voiceGuideId,
+        minDepositAmount: cleanMinDeposit,
+        maxDepositAmount: cleanMaxDeposit,
         razorpayEnabled: razorpayEnabled,
         razorpayKeyId: razorpayKeyId.trim(),
         razorpayKeySecret: razorpayKeySecret.trim(),
@@ -1280,7 +1303,9 @@ export default function Admin() {
             manualQrEnabled,
             qrGenerateMode,
             voiceGuideEnabled,
-            voiceGuideId
+            voiceGuideId,
+            minDepositAmount: cleanMinDeposit,
+            maxDepositAmount: cleanMaxDeposit
           });
         } catch (e) {}
       }
@@ -5032,6 +5057,48 @@ export default function Admin() {
                             </div>
                           );
                         })}
+                      </div>
+                    </div>
+
+                    {/* Deposit Amount Limits (Min / Max) */}
+                    <div className="pt-3 border-t border-gray-200/70 space-y-3">
+                      <div className="space-y-0.5">
+                        <h4 className="font-bold text-xs text-gray-900">Deposit Amount Limits (Min / Max)</h4>
+                        <p className="text-[10px] text-gray-500 leading-relaxed">
+                          Set karein ki user ek baar mein kam se kam aur zyada se zyada kitna rupaya wallet mein add kar sakta hai.
+                        </p>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <label className="text-[11px] font-bold text-gray-700">Minimum Deposit (₹)</label>
+                          <div className="relative">
+                            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-gray-400">₹</span>
+                            <Input
+                              type="number"
+                              min={1}
+                              step={1}
+                              placeholder="e.g. 10"
+                              value={minDepositAmount}
+                              onChange={(e) => setMinDepositAmount(e.target.value)}
+                              className="rounded-xl h-11 pl-8 font-bold bg-white"
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="text-[11px] font-bold text-gray-700">Maximum Deposit (₹)</label>
+                          <div className="relative">
+                            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-gray-400">₹</span>
+                            <Input
+                              type="number"
+                              min={1}
+                              step={1}
+                              placeholder="e.g. 50000"
+                              value={maxDepositAmount}
+                              onChange={(e) => setMaxDepositAmount(e.target.value)}
+                              className="rounded-xl h-11 pl-8 font-bold bg-white"
+                            />
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>

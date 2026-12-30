@@ -255,6 +255,11 @@ export const getCachedSettings = async (forceRefresh = false) => {
             qrGenerateMode: res.data.qrGenerateMode === "button" ? "button" : "auto",
             voiceGuideEnabled: !!res.data.voiceGuideEnabled,
             voiceGuideId: ["voice-1", "voice-2", "voice-3", "voice-4"].includes(res.data.voiceGuideId) ? res.data.voiceGuideId : "voice-1",
+            minDepositAmount: Math.max(1, Number(res.data.minDepositAmount) || DEFAULT_SETTINGS.minDepositAmount),
+            maxDepositAmount: Math.max(
+              Math.max(1, Number(res.data.minDepositAmount) || DEFAULT_SETTINGS.minDepositAmount),
+              Number(res.data.maxDepositAmount) || DEFAULT_SETTINGS.maxDepositAmount
+            ),
             selectedTheme: (res.data.selectedTheme === "charcoal" || !res.data.selectedTheme) ? "amber" : res.data.selectedTheme,
             selectedFestivalTheme: res.data.selectedFestivalTheme || "none",
             mobileOnlyMode: res.data.mobileOnlyMode !== undefined ? !!res.data.mobileOnlyMode : false,
@@ -287,6 +292,11 @@ export const getCachedSettings = async (forceRefresh = false) => {
             ...tursoSettings,
             upiId: (tursoSettings.upiId && String(tursoSettings.upiId).trim()) ? String(tursoSettings.upiId).trim() : DEFAULT_SETTINGS.upiId,
             merchantName: tursoSettings.merchantName !== undefined ? tursoSettings.merchantName : DEFAULT_SETTINGS.merchantName,
+            minDepositAmount: Math.max(1, Number(tursoSettings.minDepositAmount) || DEFAULT_SETTINGS.minDepositAmount),
+            maxDepositAmount: Math.max(
+              Math.max(1, Number(tursoSettings.minDepositAmount) || DEFAULT_SETTINGS.minDepositAmount),
+              Number(tursoSettings.maxDepositAmount) || DEFAULT_SETTINGS.maxDepositAmount
+            ),
             selectedTheme: (tursoSettings.selectedTheme === "charcoal" || !tursoSettings.selectedTheme) ? "amber" : tursoSettings.selectedTheme,
             selectedFestivalTheme: tursoSettings.selectedFestivalTheme || "none",
             customCategories: Array.isArray(tursoSettings.customCategories) ? tursoSettings.customCategories : [],

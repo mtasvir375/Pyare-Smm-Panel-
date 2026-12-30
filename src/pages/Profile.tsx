@@ -251,7 +251,18 @@ export default function Profile() {
     qrAutoEnabled?: boolean;
     instantQrEnabled?: boolean;
     manualQrEnabled?: boolean;
+    minDepositAmount?: number;
+    maxDepositAmount?: number;
   } | null>(null);
+
+  const minDeposit = Math.max(1, Number(paymentSettings?.minDepositAmount) || 1);
+  const maxDeposit = Math.max(minDeposit, Number(paymentSettings?.maxDepositAmount) || 500000);
+  const numericAmount = Number(amount);
+  const isAmountInRange =
+    !!amount &&
+    Number.isFinite(numericAmount) &&
+    numericAmount >= minDeposit &&
+    numericAmount <= maxDeposit;
 
   useEffect(() => {
     const script = document.createElement("script");
@@ -273,8 +284,12 @@ export default function Profile() {
   }, [isSuccessPopupOpen]);
 
   const handleRazorpayPayment = async () => {
-    if (!amount || Number(amount) < 1) {
-      toast.error("Minimum amount is ₹1");
+    if (!amount || numericAmount < minDeposit) {
+      toast.error(`Minimum deposit amount is ₹${minDeposit}.`);
+      return;
+    }
+    if (numericAmount > maxDeposit) {
+      toast.error(`Maximum deposit amount is ₹${maxDeposit.toLocaleString("en-IN")}.`);
       return;
     }
 
@@ -326,8 +341,12 @@ export default function Profile() {
   };
 
   const handlePhonePePayment = async () => {
-    if (!amount || Number(amount) < 1) {
-      toast.error("Minimum amount is ₹1");
+    if (!amount || numericAmount < minDeposit) {
+      toast.error(`Minimum deposit amount is ₹${minDeposit}.`);
+      return;
+    }
+    if (numericAmount > maxDeposit) {
+      toast.error(`Maximum deposit amount is ₹${maxDeposit.toLocaleString("en-IN")}.`);
       return;
     }
 
@@ -354,8 +373,12 @@ export default function Profile() {
   };
 
   const handlePaytmPayment = async () => {
-    if (!amount || Number(amount) < 1) {
-      toast.error("Minimum amount is ₹1");
+    if (!amount || numericAmount < minDeposit) {
+      toast.error(`Minimum deposit amount is ₹${minDeposit}.`);
+      return;
+    }
+    if (numericAmount > maxDeposit) {
+      toast.error(`Maximum deposit amount is ₹${maxDeposit.toLocaleString("en-IN")}.`);
       return;
     }
 
@@ -477,8 +500,12 @@ export default function Profile() {
       toast.error("Please login to add funds");
       return;
     }
-    if (!amount || Number(amount) < 1) {
-      toast.error("Minimum amount is ₹1");
+    if (!amount || !Number.isFinite(numericAmount) || numericAmount < minDeposit) {
+      toast.error(`Minimum deposit amount is ₹${minDeposit}.`);
+      return;
+    }
+    if (numericAmount > maxDeposit) {
+      toast.error(`Maximum deposit amount is ₹${maxDeposit.toLocaleString("en-IN")}.`);
       return;
     }
 
@@ -513,6 +540,14 @@ export default function Profile() {
     if (isUploading) return;
     if (!amount || !user) {
       toast.error("Please enter an amount");
+      return;
+    }
+    if (!Number.isFinite(numericAmount) || numericAmount < minDeposit) {
+      toast.error(`Minimum deposit amount is ₹${minDeposit}.`);
+      return;
+    }
+    if (numericAmount > maxDeposit) {
+      toast.error(`Maximum deposit amount is ₹${maxDeposit.toLocaleString("en-IN")}.`);
       return;
     }
 
@@ -756,11 +791,25 @@ export default function Profile() {
                     <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-gray-400">₹</span>
                     <Input 
                       type="number" 
-                      placeholder="e.g. 500" 
+                      min={minDeposit}
+                      max={maxDeposit}
+                      placeholder={`e.g. ${Math.max(minDeposit, 100)}`} 
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
                       className="rounded-2xl h-14 pl-8 text-xl font-bold border-gray-100 focus:border-primary transition-all"
                     />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] font-medium px-1">
+                    <span className="text-gray-500">
+                      Min: ₹{minDeposit.toLocaleString("en-IN")} • Max: ₹{maxDeposit.toLocaleString("en-IN")}
+                    </span>
+                    {!!amount && !isAmountInRange && (
+                      <span className="text-red-600 font-semibold">
+                        {numericAmount < minDeposit
+                          ? `Min ₹${minDeposit}`
+                          : `Max ₹${maxDeposit.toLocaleString("en-IN")}`}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -778,7 +827,7 @@ export default function Profile() {
 
                 <Button 
                   className="w-full h-14 rounded-2xl text-lg font-bold shadow-lg shadow-primary/20"
-                  disabled={!amount || Number(amount) < 1 || isQrAutoLoading}
+                  disabled={!isAmountInRange || isQrAutoLoading}
                   onClick={handleAmountSubmit}
                 >
                   {isQrAutoLoading ? <RefreshCw className="w-5 h-5 animate-spin mr-2" /> : null}

@@ -2905,15 +2905,23 @@ export default async function handler(req: any, res: any) {
         const userId = authUser.isAdmin && reqUid ? String(reqUid).trim() : authUser.uid;
         const userEmail = authUser.email || (reqEmail ? String(reqEmail).trim() : "");
 
-        const numAmount = Number(amount);
-        if (!numAmount || !Number.isFinite(numAmount) || numAmount < 1 || numAmount > 500000) {
-          return res.status(400).json({ success: false, error: "Deposit amount must be between ₹1 and ₹500,000." });
-        }
-
         let settings: any = {};
         try {
           settings = (await getRestDoc("settings", "payment")) || {};
         } catch {}
+
+        const minDeposit = Math.max(1, Number(settings.minDepositAmount) || 1);
+        const maxDeposit = Math.max(minDeposit, Number(settings.maxDepositAmount) || 500000);
+        const numAmount = Number(amount);
+        if (!numAmount || !Number.isFinite(numAmount) || numAmount <= 0) {
+          return res.status(400).json({ success: false, error: "Please enter a valid deposit amount." });
+        }
+        if (numAmount < minDeposit) {
+          return res.status(400).json({ success: false, error: `Minimum deposit amount is ₹${minDeposit}.` });
+        }
+        if (numAmount > maxDeposit) {
+          return res.status(400).json({ success: false, error: `Maximum deposit amount is ₹${maxDeposit.toLocaleString("en-IN")}.` });
+        }
 
         const upiId = (settings.upiId || "mdsaudalam621@okicici").trim();
         const payeeName = (settings.merchantName || "Pyare SMM Panel").trim();
@@ -4329,7 +4337,13 @@ export default async function handler(req: any, res: any) {
           voiceGuideEnabled: body.voiceGuideEnabled !== undefined ? !!body.voiceGuideEnabled : !!curPayment.voiceGuideEnabled,
           voiceGuideId: ["voice-1", "voice-2", "voice-3", "voice-4"].includes(String(body.voiceGuideId || ""))
             ? String(body.voiceGuideId)
-            : (curPayment.voiceGuideId || "voice-1")
+            : (curPayment.voiceGuideId || "voice-1"),
+          ...(body.minDepositAmount !== undefined && Number.isFinite(Number(body.minDepositAmount)) && Number(body.minDepositAmount) >= 1
+            ? { minDepositAmount: Math.floor(Number(body.minDepositAmount)) }
+            : {}),
+          ...(body.maxDepositAmount !== undefined && Number.isFinite(Number(body.maxDepositAmount)) && Number(body.maxDepositAmount) >= 1
+            ? { maxDepositAmount: Math.floor(Number(body.maxDepositAmount)) }
+            : {})
         };
 
         const updatedTg = {
