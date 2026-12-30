@@ -4796,7 +4796,7 @@ export async function startServer() {
       return res.status(403).json({ success: false, error: "Access Denied: Admin authorization required." });
     }
     try {
-      const { upiId, payeeName, botToken, chatId, instantQrEnabled, manualQrEnabled, action } = req.body || {};
+      const { upiId, payeeName, botToken, chatId, instantQrEnabled, manualQrEnabled, qrGenerateMode, voiceGuideEnabled, voiceGuideId, action } = req.body || {};
       const updates: any = {};
 
       if (upiId !== undefined && String(upiId).trim().length > 0) {
@@ -4819,6 +4819,15 @@ export async function startServer() {
       if (manualQrEnabled !== undefined) {
         updates.manualQrEnabled = !!manualQrEnabled;
       }
+      if (qrGenerateMode === "auto" || qrGenerateMode === "button") {
+        updates.qrGenerateMode = qrGenerateMode;
+      }
+      if (voiceGuideEnabled !== undefined) {
+        updates.voiceGuideEnabled = !!voiceGuideEnabled;
+      }
+      if (["voice-1", "voice-2", "voice-3", "voice-4"].includes(String(voiceGuideId || ""))) {
+        updates.voiceGuideId = String(voiceGuideId);
+      }
 
       if (Object.keys(updates).length > 0) {
         const fullCfg = saveTelegramConfig(updates);
@@ -4832,6 +4841,9 @@ export async function startServer() {
           if (updates.chatId) paymentDocUpdate.telegramChatId = updates.chatId;
           if (updates.instantQrEnabled !== undefined) paymentDocUpdate.instantQrEnabled = updates.instantQrEnabled;
           if (updates.manualQrEnabled !== undefined) paymentDocUpdate.manualQrEnabled = updates.manualQrEnabled;
+          if (updates.qrGenerateMode !== undefined) paymentDocUpdate.qrGenerateMode = updates.qrGenerateMode;
+          if (updates.voiceGuideEnabled !== undefined) paymentDocUpdate.voiceGuideEnabled = updates.voiceGuideEnabled;
+          if (updates.voiceGuideId !== undefined) paymentDocUpdate.voiceGuideId = updates.voiceGuideId;
 
           if (Object.keys(paymentDocUpdate).length > 0) {
             await setDocSafe("settings", "payment", paymentDocUpdate);

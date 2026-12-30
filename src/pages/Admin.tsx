@@ -38,8 +38,19 @@ import {
   Terminal,
   Send,
   Bot,
-  Globe
+  Globe,
+  Volume2,
+  Play,
+  Square
 } from "lucide-react";
+import {
+  VOICE_GUIDE_OPTIONS,
+  normalizeVoiceGuideId,
+  playVoiceGuide,
+  stopVoiceGuide,
+  type VoiceGuideId,
+  type VoiceGuideScreen
+} from "@/lib/voiceGuide";
 import { TelegramBotTab } from "@/components/admin/TelegramBotTab";
 import { SeoTrackerTab } from "@/components/admin/SeoTrackerTab";
 import CategoryIcon from "@/components/CategoryIcon";
@@ -335,6 +346,10 @@ export default function Admin() {
   const [mobileOnlyMode, setMobileOnlyMode] = useState(false);
   const [instantQrEnabled, setInstantQrEnabled] = useState(true);
   const [manualQrEnabled, setManualQrEnabled] = useState(true);
+  const [qrGenerateMode, setQrGenerateMode] = useState<"auto" | "button">("auto");
+  const [voiceGuideEnabled, setVoiceGuideEnabled] = useState(false);
+  const [voiceGuideId, setVoiceGuideId] = useState<VoiceGuideId>("voice-1");
+  const [previewingVoiceKey, setPreviewingVoiceKey] = useState<string | null>(null);
   const [razorpayEnabled, setRazorpayEnabled] = useState(false);
   const [razorpayKeyId, setRazorpayKeyId] = useState("");
   const [razorpayKeySecret, setRazorpayKeySecret] = useState("");
@@ -916,6 +931,9 @@ export default function Admin() {
           }
           setInstantQrEnabled(settingsData.instantQrEnabled !== false);
           setManualQrEnabled(settingsData.manualQrEnabled !== false);
+          setQrGenerateMode(settingsData.qrGenerateMode === "button" ? "button" : "auto");
+          setVoiceGuideEnabled(!!settingsData.voiceGuideEnabled);
+          setVoiceGuideId(normalizeVoiceGuideId(settingsData.voiceGuideId));
           setRazorpayEnabled(settingsData.razorpayEnabled || false);
           setRazorpayKeyId(settingsData.razorpayKeyId || "");
           setRazorpayKeySecret(settingsData.razorpayKeySecret || "");
@@ -1190,6 +1208,9 @@ export default function Admin() {
         mobileOnlyMode: mobileOnlyMode,
         instantQrEnabled: instantQrEnabled,
         manualQrEnabled: manualQrEnabled,
+        qrGenerateMode: qrGenerateMode,
+        voiceGuideEnabled: voiceGuideEnabled,
+        voiceGuideId: voiceGuideId,
         razorpayEnabled: razorpayEnabled,
         razorpayKeyId: razorpayKeyId.trim(),
         razorpayKeySecret: razorpayKeySecret.trim(),
@@ -1256,7 +1277,10 @@ export default function Admin() {
             upiId: upiId.trim(),
             payeeName: merchantName.trim(),
             instantQrEnabled,
-            manualQrEnabled
+            manualQrEnabled,
+            qrGenerateMode,
+            voiceGuideEnabled,
+            voiceGuideId
           });
         } catch (e) {}
       }
@@ -4808,6 +4832,206 @@ export default function Admin() {
                             <span className="text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md">✕ OFF (Hidden from payment screen)</span>
                           )}
                         </div>
+                      </div>
+                    </div>
+
+                    {/* QR Generate Flow Mode Selector */}
+                    <div className="pt-3 border-t border-gray-200/70 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h4 className="font-bold text-xs text-gray-900">QR Generate Flow (Add Funds Modal)</h4>
+                          <p className="text-[10px] text-gray-500">
+                            Chunein ki user amount dalte hi QR apne aap bane ya "Generate QR" button dabane ke baad.
+                          </p>
+                        </div>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-orange-100 text-orange-700 shrink-0">
+                          {qrGenerateMode === "button" ? "Button Mode" : "Auto Mode"}
+                        </span>
+                      </div>
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <button
+                          type="button"
+                          onClick={() => setQrGenerateMode("auto")}
+                          className={cn(
+                            "p-3.5 rounded-2xl border-2 text-left transition-all flex items-start gap-3 bg-white",
+                            qrGenerateMode === "auto"
+                              ? "border-emerald-500 bg-emerald-50/50 shadow-xs"
+                              : "border-gray-200 hover:border-gray-300"
+                          )}
+                        >
+                          <div className={cn(
+                            "w-4 h-4 rounded-full border-2 mt-0.5 shrink-0 flex items-center justify-center",
+                            qrGenerateMode === "auto" ? "border-emerald-600" : "border-gray-300"
+                          )}>
+                            {qrGenerateMode === "auto" && <div className="w-2 h-2 rounded-full bg-emerald-600" />}
+                          </div>
+                          <div className="space-y-0.5">
+                            <p className="text-xs font-bold text-gray-900">Auto Generate (Amount dalte hi)</p>
+                            <p className="text-[10px] text-gray-500 leading-relaxed">
+                              Purana system — user jaise hi amount type karega QR code automatically generate ho jayega.
+                            </p>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setQrGenerateMode("button")}
+                          className={cn(
+                            "p-3.5 rounded-2xl border-2 text-left transition-all flex items-start gap-3 bg-white",
+                            qrGenerateMode === "button"
+                              ? "border-orange-500 bg-orange-50/50 shadow-xs"
+                              : "border-gray-200 hover:border-gray-300"
+                          )}
+                        >
+                          <div className={cn(
+                            "w-4 h-4 rounded-full border-2 mt-0.5 shrink-0 flex items-center justify-center",
+                            qrGenerateMode === "button" ? "border-orange-500" : "border-gray-300"
+                          )}>
+                            {qrGenerateMode === "button" && <div className="w-2 h-2 rounded-full bg-orange-500" />}
+                          </div>
+                          <div className="space-y-0.5">
+                            <p className="text-xs font-bold text-gray-900">"Generate QR" Button Click</p>
+                            <p className="text-[10px] text-gray-500 leading-relaxed">
+                              Naya system — amount dalne ke baad "Generate QR" button dabane par hi QR generate hoga.
+                            </p>
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Hindi Voice Guide Settings (ON/OFF + 4 Clean Voices with Live Preview) */}
+                    <div className="pt-3 border-t border-gray-200/70 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <Volume2 className="w-4 h-4 text-orange-600" />
+                            <h4 className="font-bold text-xs text-gray-900">Hindi Voice Guide (Add Funds Audio)</h4>
+                          </div>
+                          <p className="text-[10px] text-gray-500 leading-relaxed">
+                            ON rakhne par user ko Amount screen aur QR screen par clean Hindi voice guide sunayi degi. OFF rakhne par bina voice ke chalega.
+                          </p>
+                        </div>
+                        <div
+                          className={cn(
+                            "w-12 h-6 rounded-full p-1 cursor-pointer transition-colors duration-200 shrink-0",
+                            voiceGuideEnabled ? "bg-orange-500" : "bg-gray-200"
+                          )}
+                          onClick={() => {
+                            const next = !voiceGuideEnabled;
+                            setVoiceGuideEnabled(next);
+                            if (!next) {
+                              stopVoiceGuide();
+                              setPreviewingVoiceKey(null);
+                            }
+                          }}
+                        >
+                          <div
+                            className={cn(
+                              "w-4 h-4 bg-white rounded-full transition-transform duration-200 shadow-xs",
+                              voiceGuideEnabled ? "translate-x-6" : "translate-x-0"
+                            )}
+                          />
+                        </div>
+                      </div>
+
+                      <div className={cn("grid gap-2.5 md:grid-cols-2", !voiceGuideEnabled && "opacity-60")}>
+                        {VOICE_GUIDE_OPTIONS.map((v) => {
+                          const isSelected = voiceGuideId === v.id;
+                          const amountKey = `${v.id}:amount`;
+                          const qrKey = `${v.id}:qr`;
+                          const handlePreview = (screen: VoiceGuideScreen) => {
+                            const key = `${v.id}:${screen}`;
+                            if (previewingVoiceKey === key) {
+                              stopVoiceGuide();
+                              setPreviewingVoiceKey(null);
+                              return;
+                            }
+                            setPreviewingVoiceKey(key);
+                            playVoiceGuide(v.id, screen, {
+                              onEnded: () => setPreviewingVoiceKey((cur) => (cur === key ? null : cur)),
+                              onError: () => {
+                                setPreviewingVoiceKey((cur) => (cur === key ? null : cur));
+                                toast.error("Voice preview load nahi hua.");
+                              }
+                            });
+                          };
+
+                          return (
+                            <div
+                              key={v.id}
+                              onClick={() => setVoiceGuideId(v.id)}
+                              className={cn(
+                                "p-3 rounded-2xl border-2 bg-white cursor-pointer transition-all space-y-2",
+                                isSelected
+                                  ? "border-orange-500 bg-orange-50/40 shadow-xs"
+                                  : "border-gray-200 hover:border-gray-300"
+                              )}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-start gap-2.5">
+                                  <div
+                                    className={cn(
+                                      "w-4 h-4 rounded-full border-2 mt-0.5 shrink-0 flex items-center justify-center",
+                                      isSelected ? "border-orange-500" : "border-gray-300"
+                                    )}
+                                  >
+                                    {isSelected && <div className="w-2 h-2 rounded-full bg-orange-500" />}
+                                  </div>
+                                  <div>
+                                    <p className="text-xs font-bold text-gray-900">{v.label}</p>
+                                    <p className="text-[10px] text-gray-500">{v.gender} • {v.tone}</p>
+                                  </div>
+                                </div>
+                                {isSelected && (
+                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-orange-100 text-orange-700 shrink-0">
+                                    Selected
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-2 pl-6">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handlePreview("amount");
+                                  }}
+                                  className={cn(
+                                    "flex-1 h-7 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 border transition-colors",
+                                    previewingVoiceKey === amountKey
+                                      ? "bg-orange-500 text-white border-orange-500"
+                                      : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
+                                  )}
+                                >
+                                  {previewingVoiceKey === amountKey ? (
+                                    <><Square className="w-2.5 h-2.5 fill-current" /> Stop</>
+                                  ) : (
+                                    <><Play className="w-2.5 h-2.5 fill-current" /> Amount Voice</>
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handlePreview("qr");
+                                  }}
+                                  className={cn(
+                                    "flex-1 h-7 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 border transition-colors",
+                                    previewingVoiceKey === qrKey
+                                      ? "bg-emerald-600 text-white border-emerald-600"
+                                      : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
+                                  )}
+                                >
+                                  {previewingVoiceKey === qrKey ? (
+                                    <><Square className="w-2.5 h-2.5 fill-current" /> Stop</>
+                                  ) : (
+                                    <><Play className="w-2.5 h-2.5 fill-current" /> QR Voice</>
+                                  )}
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>

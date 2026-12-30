@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from "react";
 import { motion } from "motion/react";
-import { Search, Filter, Star, Users, BookOpen, QrCode, Upload, Share2, CheckCircle2, Image as ImageIcon, Wallet, AlertCircle, Copy, Check, Instagram, Youtube, Facebook, Music2, Send, Zap, RefreshCw, ChevronDown } from "lucide-react";
+import { Search, Filter, Star, Users, BookOpen, QrCode, Upload, Share2, CheckCircle2, Image as ImageIcon, Wallet, AlertCircle, Copy, Check, Instagram, Youtube, Facebook, Music2, Send, Zap, RefreshCw, ChevronDown, Volume2, VolumeX } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import imageCompression from "browser-image-compression";
 import { QRCodeSVG } from "qrcode.react";
 import { InstantZeroUtrPayment } from "@/components/payment/InstantZeroUtrPayment";
+import { playVoiceGuide, stopVoiceGuide, unlockVoiceGuide } from "@/lib/voiceGuide";
 
 const CATEGORIES = ["All", "Instagram", "YouTube", "Facebook", "TikTok", "Telegram", "Other"];
 
@@ -81,6 +82,8 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
   const [isSuccessPopupOpen, setIsSuccessPopupOpen] = useState(false);
   const [successDetails, setSuccessDetails] = useState<{ amount: number; balance: number } | null>(null);
   const [depositAmount, setDepositAmount] = useState("");
+  const [qrTriggeredAmount, setQrTriggeredAmount] = useState("");
+  const [voiceMuted, setVoiceMuted] = useState(false);
   const [utr, setUtr] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [isOrderSuccessOpen, setIsOrderSuccessOpen] = useState(false);
@@ -262,6 +265,30 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
       }).catch(console.error);
     }
   }, [isAddFundsOpen]);
+
+  // Hindi Voice Guide synced to exact active screen inside Add Funds modal
+  const isVoiceGuideOn = !!paymentSettings?.voiceGuideEnabled;
+  const activeVoiceId = paymentSettings?.voiceGuideId || "voice-1";
+  const isQrVoiceScreen =
+    isAddFundsOpen &&
+    !!depositAmount &&
+    Number(depositAmount) > 0 &&
+    (paymentSettings?.qrGenerateMode !== "button" || qrTriggeredAmount === depositAmount.trim());
+
+  useEffect(() => {
+    if (!isAddFundsOpen || !isVoiceGuideOn || voiceMuted) {
+      stopVoiceGuide();
+      return;
+    }
+    const screen = isQrVoiceScreen ? "qr" : "amount";
+    playVoiceGuide(activeVoiceId, screen);
+  }, [isAddFundsOpen, isVoiceGuideOn, voiceMuted, isQrVoiceScreen, activeVoiceId]);
+
+  useEffect(() => {
+    return () => {
+      stopVoiceGuide();
+    };
+  }, []);
 
   useEffect(() => {
     if (filteredServices.length > 0) {
@@ -878,6 +905,8 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
               size="sm" 
               className="rounded-full h-7 text-[10px] font-extrabold uppercase px-4 shadow-md bg-primary hover:brightness-110 text-primary-foreground border-none transition-all duration-200 active:scale-95 shadow-primary/25 cursor-pointer"
               onClick={async () => {
+                setVoiceMuted(false);
+                unlockVoiceGuide();
                 setIsAddFundsOpen(true);
                 try {
                   const { getCachedSettings } = await import("@/lib/cache");
@@ -1203,14 +1232,43 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
       <Dialog open={isAddFundsOpen} onOpenChange={(open) => {
         setIsAddFundsOpen(open);
         if (!open) {
+          stopVoiceGuide();
+          setVoiceMuted(false);
           setDepositAmount("");
+          setQrTriggeredAmount("");
           setUtr("");
           setQrAutoData(null);
         }
       }}>
         <DialogContent className="max-w-[90vw] sm:max-w-md rounded-3xl p-4 sm:p-6 overflow-y-auto max-h-[90vh]">
           <DialogHeader className="pb-2">
-            <DialogTitle className="text-lg sm:text-xl font-bold">Add Funds to Wallet</DialogTitle>
+            <div className="flex items-center justify-between gap-2 pr-6">
+              <DialogTitle className="text-lg sm:text-xl font-bold">Add Funds to Wallet</DialogTitle>
+              {isVoiceGuideOn && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (voiceMuted) {
+                      setVoiceMuted(false);
+                      unlockVoiceGuide();
+                    } else {
+                      setVoiceMuted(true);
+                      stopVoiceGuide();
+                    }
+                  }}
+                  title={voiceMuted ? "Turn on Hindi Voice Guide" : "Mute Hindi Voice Guide"}
+                  className={cn(
+                    "h-7 px-2.5 rounded-full text-[11px] font-bold flex items-center gap-1 border transition-colors shrink-0",
+                    voiceMuted
+                      ? "bg-gray-100 text-gray-500 border-gray-200"
+                      : "bg-orange-50 text-orange-600 border-orange-200"
+                  )}
+                >
+                  {voiceMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                  <span>{voiceMuted ? "Muted" : "Voice"}</span>
+                </button>
+              )}
+            </div>
             <DialogDescription className="text-xs font-medium text-gray-500">
               Enter amount, scan QR, and to verify payment instantly
             </DialogDescription>
@@ -1223,7 +1281,24 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
                 type="number" 
                 placeholder="e.g. 500" 
                 value={depositAmount}
-                onChange={(e) => setDepositAmount(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setDepositAmount(val);
+                  if (val.trim() !== qrTriggeredAmount) {
+                    setQrTriggeredAmount("");
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (
+                    e.key === "Enter" &&
+                    paymentSettings?.qrGenerateMode === "button" &&
+                    depositAmount &&
+                    Number(depositAmount) > 0
+                  ) {
+                    e.preventDefault();
+                    setQrTriggeredAmount(depositAmount.trim());
+                  }
+                }}
                 className="rounded-xl h-9 text-base font-bold"
               />
             </div>
@@ -1232,6 +1307,10 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
               const hasTraditionalAuto = !!(paymentSettings?.razorpayEnabled || paymentSettings?.phonepeEnabled || paymentSettings?.paytmEnabled);
               const isInstantQrEnabled = paymentSettings?.instantQrEnabled !== false;
               const isManualQrEnabled = paymentSettings?.manualQrEnabled !== false;
+              const isButtonQrMode = paymentSettings?.qrGenerateMode === "button";
+              const parsedAmount = Number(depositAmount);
+              const hasValidAmount = !!depositAmount && parsedAmount > 0;
+              const isQrReady = hasValidAmount && (!isButtonQrMode || qrTriggeredAmount === depositAmount.trim());
               
               // Count available methods
               const availableMethods = [
@@ -1252,7 +1331,26 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
               
               return (
                 <>
-                  {depositAmount && Number(depositAmount) > 0 && availableMethods.length > 1 && (
+                  {isButtonQrMode && !isQrReady && availableMethods.length > 0 && (
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        if (!hasValidAmount) {
+                          toast.error("Please enter a valid amount first.");
+                          return;
+                        }
+                        unlockVoiceGuide();
+                        setQrTriggeredAmount(depositAmount.trim());
+                      }}
+                      disabled={!hasValidAmount}
+                      className="w-full h-11 rounded-xl text-sm font-bold shadow-md bg-primary hover:brightness-110 text-primary-foreground flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
+                    >
+                      <QrCode className="w-4 h-4" />
+                      Generate QR
+                    </Button>
+                  )}
+
+                  {isQrReady && availableMethods.length > 1 && (
                     <div className="flex flex-wrap gap-2 mb-3 mt-1">
                       {isInstantQrEnabled && (
                         <button
@@ -1304,7 +1402,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
                     </div>
                   )}
 
-                  {effectiveMethod === "zero_utr" && isInstantQrEnabled && depositAmount && Number(depositAmount) > 0 && user && (
+                  {effectiveMethod === "zero_utr" && isInstantQrEnabled && isQrReady && user && (
                     <InstantZeroUtrPayment
                       amount={Number(depositAmount)}
                       userId={user.uid}
@@ -1325,7 +1423,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
                     />
                   )}
 
-                  {effectiveMethod === "auto" && hasTraditionalAuto && depositAmount && Number(depositAmount) > 0 && (
+                  {effectiveMethod === "auto" && hasTraditionalAuto && isQrReady && (
                     <div className="space-y-2 pt-2 animate-in fade-in slide-in-from-top-2">
                       <div className="relative flex items-center py-2">
                         <div className="flex-grow border-t border-gray-100"></div>
@@ -1386,7 +1484,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
                     </div>
                   )}
 
-                  {effectiveMethod === "manual" && isManualQrEnabled && depositAmount && Number(depositAmount) > 0 && paymentSettings?.upiId && (
+                  {effectiveMethod === "manual" && isManualQrEnabled && isQrReady && paymentSettings?.upiId && (
                     <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
                       <div className="flex flex-col items-center gap-2 p-4 bg-primary/5 rounded-3xl border-2 border-primary/10 relative overflow-hidden">
                         <div className="absolute top-0 right-0 p-2 opacity-5">
@@ -1473,7 +1571,7 @@ export default function Courses({ preserveDocumentTitle = false }: { preserveDoc
             })()}
           </div>
 
-          {paymentMethod === "manual" && paymentSettings?.manualQrEnabled !== false && (
+          {paymentMethod === "manual" && paymentSettings?.manualQrEnabled !== false && (paymentSettings?.qrGenerateMode !== "button" || (!!depositAmount && Number(depositAmount) > 0 && qrTriggeredAmount === depositAmount.trim())) && (
             <DialogFooter>
               <Button 
                 className="w-full h-12 rounded-xl text-base font-bold shadow-lg bg-emerald-600 hover:bg-emerald-700 text-white" 

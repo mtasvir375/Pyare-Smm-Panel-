@@ -4324,7 +4324,12 @@ export default async function handler(req: any, res: any) {
           ...(payeeName && { merchantName: payeeName }),
           ...(botToken && { telegramBotToken: botToken }),
           ...(chatId && { telegramChatId: chatId }),
-          instantQrEnabled: body.instantQrEnabled !== undefined ? body.instantQrEnabled : curPayment.instantQrEnabled
+          instantQrEnabled: body.instantQrEnabled !== undefined ? body.instantQrEnabled : curPayment.instantQrEnabled,
+          qrGenerateMode: body.qrGenerateMode === "button" ? "button" : body.qrGenerateMode === "auto" ? "auto" : (curPayment.qrGenerateMode || "auto"),
+          voiceGuideEnabled: body.voiceGuideEnabled !== undefined ? !!body.voiceGuideEnabled : !!curPayment.voiceGuideEnabled,
+          voiceGuideId: ["voice-1", "voice-2", "voice-3", "voice-4"].includes(String(body.voiceGuideId || ""))
+            ? String(body.voiceGuideId)
+            : (curPayment.voiceGuideId || "voice-1")
         };
 
         const updatedTg = {
